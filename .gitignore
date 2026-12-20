@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Next.js
+web/.next/
+web/out/
+
+# TypeScript / SDK build
+sdk/dist/
+*.tsbuildinfo
+
+# Rust / Soroban
+contracts/target/
+
+# Local env & secrets
+.env
+.env.local
+.env.*.local
+*.key
+*.pem
+.stellar-keys/
+
+# Local runtime data
+data/
+web/data/
+*.log
+.DS_Store
