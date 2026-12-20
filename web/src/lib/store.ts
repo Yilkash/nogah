@@ -1,0 +1,254 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
+export interface StoredHandle {
+  handle: string;
+  displayName: string;
+  category: string;
+  accountId: string;
+  verified: boolean;
+  network: 'mainnet' | 'testnet';
+  createdAt: string;
+}
+
+export interface MerchantProduct {
+  id: string;
+  name: string;
+  priceUsdc: number;
+  description: string;
+}
+
+export interface MerchantShop {
+  id: string;
+  slug: string;
+  handle: string;
+  name: string;
+  category: string;
+  city: string;
+  payoutAddress: string;
+  verified: boolean;
+  escrowMinutes: number;
+  products: MerchantProduct[];
+  createdAt: string;
+}
+
+export interface StoredOrder {
+  id: string;
+  shopSlug: string;
+  merchantHandle: string;
+  merchantName: string;
+  payoutAddress: string;
+  item: string;
+  amountUsdc: number;
+  assetPaid: 'USDC' | 'XLM' | 'NGN';
+  status: 'pending' | 'escrowed' | 'settled' | 'refunded';
+  network: 'mainnet' | 'testnet';
+  txHash?: string;
+  escrowId?: string;
+  payer?: string;
+  createdAt: string;
+}
+
+export interface StelPayDatabase {
+  handles: StoredHandle[];
+  shops: MerchantShop[];
+  orders: StoredOrder[];
+}
+
+function resolveDataDir(): string {
+  const configured = process.env.STELPAY_DATA_DIR?.trim();
+  if (configured) {
+    try {
+      fs.mkdirSync(configured, { recursive: true });
+      return configured;
+    } catch {
+      // Fall back to local project data directory when /data is not mounted
+    }
+  }
+  const fallback = path.join(process.cwd(), 'data');
+  fs.mkdirSync(fallback, { recursive: true });
+  return fallback;
+}
+
+// Registered demo merchant payout account (live on Stellar Testnet PayeeRegistry;
+// override via NEXT_PUBLIC_MERCHANT_PAYOUT_G when pointing seeded shops to a Mainnet treasury).
+const DEFAULT_DEMO_MERCHANT_G =
+  process.env.NEXT_PUBLIC_MERCHANT_PAYOUT_G?.trim() ||
+  'GBA4KE5JI3UHNZX64UWFX2NHYM7ICFI4CDRXQ7VHB3GDFW6L7IXOBJBU';
+
+function createSeedDatabase(): StelPayDatabase {
+  const now = new Date().toISOString();
+  return {
+    handles: [
+      {
+        handle: 'kola_shop',
+        displayName: 'Kola Provisions Lagos',
+        category: 'Grocery',
+        accountId: DEFAULT_DEMO_MERCHANT_G,
+        verified: true,
+        network: 'mainnet',
+        createdAt: now,
+      },
+      {
+        handle: 'mama_put',
+        displayName: 'Mama Put Kitchen',
+        category: 'Food & Dining',
+        accountId: DEFAULT_DEMO_MERCHANT_G,
+        verified: true,
+        network: 'mainnet',
+        createdAt: now,
+      },
+      {
+        handle: 'jos_tech',
+        displayName: 'Jos Hardware & Fiber',
+        category: 'Electronics',
+        accountId: DEFAULT_DEMO_MERCHANT_G,
+        verified: true,
+        network: 'mainnet',
+        createdAt: now,
+      },
+      {
+        handle: 'shady_fx',
+        displayName: 'Unverified Vendor',
+        category: 'Other',
+        accountId: DEFAULT_DEMO_MERCHANT_G,
+        verified: false,
+        network: 'testnet',
+        createdAt: now,
+      },
+    ],
+    shops: [
+      {
+        id: 'shop-kola',
+        slug: 'kola-provisions',
+        handle: 'kola_shop',
+        name: 'Kola Provisions Lagos',
+        category: 'Grocery',
+        city: 'Lagos, Nigeria',
+        payoutAddress: DEFAULT_DEMO_MERCHANT_G,
+        verified: true,
+        escrowMinutes: 60,
+        createdAt: now,
+        products: [
+          {
+            id: 'prod-1',
+            name: 'Weekly Pantry Box',
+            priceUsdc: 18.5,
+            description: 'Rice, garri, groundnut oil, and spices — same-day Lagos dispatch.',
+          },
+          {
+            id: 'prod-2',
+            name: 'Arabica Roast Beans (500g)',
+            priceUsdc: 9.0,
+            description: 'Freshly roasted single-origin highland coffee.',
+          },
+          {
+            id: 'prod-3',
+            name: 'Household Essentials Pack',
+            priceUsdc: 12.0,
+            description: 'Everyday staples packed for home or office delivery.',
+          },
+        ],
+      },
+      {
+        id: 'shop-mamaput',
+        slug: 'mama-put-kitchen',
+        handle: 'mama_put',
+        name: 'Mama Put Kitchen',
+        category: 'Food & Dining',
+        city: 'Abuja, Nigeria',
+        payoutAddress: DEFAULT_DEMO_MERCHANT_G,
+        verified: true,
+        escrowMinutes: 60,
+        createdAt: now,
+        products: [
+          {
+            id: 'prod-4',
+            name: 'Smoky Jollof & Grilled Chicken',
+            priceUsdc: 6.5,
+            description: 'Served hot with fried plantain and coleslaw.',
+          },
+          {
+            id: 'prod-5',
+            name: 'Team Lunch Platter (5 pax)',
+            priceUsdc: 28.0,
+            description: 'Office meal bundle with 60-minute buyer delivery protection.',
+          },
+        ],
+      },
+      {
+        id: 'shop-jostech',
+        slug: 'jos-hardware',
+        handle: 'jos_tech',
+        name: 'Jos Hardware & Fiber',
+        category: 'Electronics',
+        city: 'Jos, Nigeria',
+        payoutAddress: DEFAULT_DEMO_MERCHANT_G,
+        verified: true,
+        escrowMinutes: 60,
+        createdAt: now,
+        products: [
+          {
+            id: 'prod-6',
+            name: '65W GaN USB-C Charger',
+            priceUsdc: 22.0,
+            description: 'Dual-port fast laptop & phone adapter with 6-month warranty.',
+          },
+          {
+            id: 'prod-7',
+            name: 'Monthly Fiber Top-Up',
+            priceUsdc: 15.0,
+            description: 'Unlimited 50 Mbps broadband renewal — supports capped recurring pay.',
+          },
+        ],
+      },
+    ],
+    orders: [
+      {
+        id: 'ord-demo-101',
+        shopSlug: 'kola-provisions',
+        merchantHandle: 'kola_shop',
+        merchantName: 'Kola Provisions Lagos',
+        payoutAddress: DEFAULT_DEMO_MERCHANT_G,
+        item: 'Weekly Pantry Box',
+        amountUsdc: 18.5,
+        assetPaid: 'USDC',
+        status: 'settled',
+        network: 'testnet',
+        createdAt: now,
+      },
+    ],
+  };
+}
+
+function dbPath(): string {
+  return path.join(resolveDataDir(), 'stelpay-db.json');
+}
+
+export function readDb(): StelPayDatabase {
+  const file = dbPath();
+  if (!fs.existsSync(file)) {
+    const seed = createSeedDatabase();
+    writeDb(seed);
+    return seed;
+  }
+  try {
+    const raw = fs.readFileSync(file, 'utf8');
+    const parsed = JSON.parse(raw) as Partial<StelPayDatabase>;
+    const seed = createSeedDatabase();
+    return {
+      handles: Array.isArray(parsed.handles) ? parsed.handles : seed.handles,
+      shops: Array.isArray(parsed.shops) ? parsed.shops : seed.shops,
+      orders: Array.isArray(parsed.orders) ? parsed.orders : seed.orders,
+    };
+  } catch {
+    return createSeedDatabase();
+  }
+}
+
+export function writeDb(db: StelPayDatabase): void {
+  const file = dbPath();
+  const tmp = `${file}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(db, null, 2), 'utf8');
+  fs.renameSync(tmp, file);
+}

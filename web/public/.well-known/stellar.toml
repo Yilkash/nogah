@@ -1,0 +1,21 @@
+VERSION="2.0.0"
+
+FEDERATION_SERVER="https://stelpay.xyz/api/federation"
+NETWORK_PASSPHRASE="Public Global Stellar Network ; September 2015"
+
+[DOCUMENTATION]
+ORG_NAME="StelPay"
+ORG_URL="https://stelpay.xyz"
+ORG_DESCRIPTION="Everyday African & global payments, merchant checkout, and guardrailed AI spending vaults on Stellar Mainnet and Soroban."
+ORG_OFFICIAL_EMAIL="hello@stelpay.xyz"
+ORG_GITHUB="Yilkash/stelpay"
+
+[[CURRENCIES]]
+code="USDC"
+issuer="GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN"
+display_decimals=2
+name="USD Coin"
+desc="Circle native USDC on Stellar Mainnet"
+is_asset_anchored=true
+anchor_asset_type="fiat"
+anchor_asset="USD"
