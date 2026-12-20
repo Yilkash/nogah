@@ -1,4 +1,4 @@
-# StelPay Drips Wave — Open-Source Contributor Roadmap
+# Nogah Drips Wave — Open-Source Contributor Roadmap
 
 Curated, modular issues across `contracts/`, `sdk/`, and `web/` structured for Stellar Drips Wave contributors. Each task is self-contained, testable, and maps cleanly to a PR.
 
@@ -53,6 +53,6 @@ Curated, modular issues across `contracts/`, `sdk/`, and `web/` structured for S
 18. **`feat(web): integrate Soroswap / Aquarius multi-hop path quoting alongside Horizon DEX`**
     - Compare classic Horizon DEX path quotes with Soroban AMM pools and route checkout Auto-FX through the best net rate.
 19. **`feat(web): migrate JSON file store (`store.ts`) to PostgreSQL / Prisma with migrations`**
-    - Replace `data/stelpay-db.json` with a relational schema for merchants, handles, orders, and Switch webhook idempotency keys.
-20. **`feat(sdk): build React & Vue drop-in `<StelPayButton />` component packages`**
-    - Wrap `/checkout.js` and `@stelpay/sdk` into tree-shakeable React/Vue components with TypeScript event callbacks (`onSettled`, `onEscrowed`).
+    - Replace `data/nogah-db.json` with a relational schema for merchants, handles, orders, and Switch webhook idempotency keys.
+20. **`feat(sdk): build React & Vue drop-in `<NogahButton />` component packages`**
+    - Wrap `/checkout.js` and `@nogah/sdk` into tree-shakeable React/Vue components with TypeScript event callbacks (`onSettled`, `onEscrowed`).

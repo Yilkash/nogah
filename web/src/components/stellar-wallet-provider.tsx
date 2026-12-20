@@ -82,10 +82,10 @@ interface StellarWalletContextValue {
   sendPayment: (input: SendPaymentInput) => Promise<SendPaymentResult>;
 }
 
-const SESSION_SECRET_KEY = 'stelpay.testnet.ephemeral.secret.v1';
-const STORAGE_NET_KEY = 'stelpay.network.v1';
-const STORAGE_MODE_KEY = 'stelpay.mode.v1';
-const STORAGE_ADDR_KEY = 'stelpay.address.v1';
+const SESSION_SECRET_KEY = 'nogah.testnet.ephemeral.secret.v1';
+const STORAGE_NET_KEY = 'nogah.network.v1';
+const STORAGE_MODE_KEY = 'nogah.mode.v1';
+const STORAGE_ADDR_KEY = 'nogah.address.v1';
 
 const EMPTY_BALANCES: AccountBalances = {
   xlm: '0.0000',

@@ -98,7 +98,7 @@ export default function WalletAppPage() {
   } | null>(null);
   const [sendAsset, setSendAsset] = useState<'XLM' | 'USDC'>('XLM');
   const [sendAmount, setSendAmount] = useState('5');
-  const [sendMemo, setSendMemo] = useState('StelPay Transfer');
+  const [sendMemo, setSendMemo] = useState('Nogah Transfer');
   const [usePathAutoFx, setUsePathAutoFx] = useState(false);
   const [pathQuote, setPathQuote] = useState<{
     available: boolean;
@@ -372,19 +372,19 @@ export default function WalletAppPage() {
         destination: address,
         assetCode: balances.hasUsdcTrustline ? 'USDC' : 'XLM',
         network,
-        memo: 'StelPay Deposit',
+        memo: 'Nogah Deposit',
       })
     : '';
 
   return (
     <div className="mx-auto max-w-5xl px-5 py-8 sm:px-8 sm:py-10">
-      {/* Account Balance Stationery Sheet */}
+      {/* Mercury-Calm Account Balance Sheet */}
       <section className="coral-stock p-6 sm:p-8">
         {!address ? (
           <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
             <div>
               <h1 className="font-display text-3xl" style={{ color: 'var(--color-print)' }}>
-                Wallet workspace
+                Nogah treasury
               </h1>
               <p className="mt-2 max-w-xl text-sm" style={{ color: 'var(--color-muted)' }}>
                 Connect Freighter for Stellar Mainnet USDC and XLM, or start a Testnet demo wallet
@@ -423,12 +423,16 @@ export default function WalletAppPage() {
                       <Copy className="h-3.5 w-3.5" style={{ color: 'var(--color-muted)' }} />
                     )}
                   </button>
+                  <span className="text-xs" style={{ color: 'var(--color-muted)' }}>
+                    {balances.hasUsdcTrustline ? 'USDC trustline active' : 'XLM ready'}
+                  </span>
                 </div>
 
-                <div className="mt-5 flex flex-wrap items-baseline gap-10">
+                {/* Mercury-style Clean Asset Hierarchy */}
+                <div className="mt-5 grid gap-6 sm:grid-cols-2 sm:gap-10">
                   <div>
                     <div className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
-                      Circle USDC
+                      Circle USDC balance
                     </div>
                     <div
                       className="fig mt-1 text-4xl font-semibold"
@@ -437,9 +441,9 @@ export default function WalletAppPage() {
                       ${balances.usdc}
                     </div>
                   </div>
-                  <div>
+                  <div className="sm:border-l sm:pl-8" style={{ borderColor: 'var(--color-rule)' }}>
                     <div className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
-                      Native XLM
+                      Native Stellar XLM
                     </div>
                     <div
                       className="fig mt-1 text-4xl font-semibold"
@@ -451,7 +455,17 @@ export default function WalletAppPage() {
                 </div>
               </div>
 
+              {/* Mercury Quick Action Bar */}
               <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setTab('send')}
+                  className="coral-btn-ink"
+                  style={{ minHeight: 40, padding: '0 16px', fontSize: '0.875rem' }}
+                >
+                  <ArrowUpRight className="h-4 w-4" />
+                  Send
+                </button>
                 <button
                   type="button"
                   onClick={() => void refreshAccount()}
@@ -467,10 +481,10 @@ export default function WalletAppPage() {
                     type="button"
                     disabled={actionBusy}
                     onClick={() => void handleFriendbot()}
-                    className="coral-btn-ink"
-                    style={{ minHeight: 40, padding: '0 16px', fontSize: '0.875rem' }}
+                    className="coral-btn-card"
+                    style={{ minHeight: 40, padding: '0 14px', fontSize: '0.875rem' }}
                   >
-                    <Sparkles className="h-3.5 w-3.5" />
+                    <Sparkles className="h-3.5 w-3.5" style={{ color: 'var(--color-accent-2)' }} />
                     Fund 10,000 XLM
                   </button>
                 ) : null}
@@ -479,8 +493,8 @@ export default function WalletAppPage() {
                     type="button"
                     disabled={actionBusy}
                     onClick={() => void handleEnableUsdc()}
-                    className="coral-btn-ink"
-                    style={{ minHeight: 40, padding: '0 16px', fontSize: '0.875rem' }}
+                    className="coral-btn-card"
+                    style={{ minHeight: 40, padding: '0 14px', fontSize: '0.875rem' }}
                   >
                     Enable USDC trustline
                   </button>
@@ -535,7 +549,7 @@ export default function WalletAppPage() {
                   style={{ color: 'var(--color-print)' }}
                 />
                 <span className="fig text-xs" style={{ color: 'var(--color-muted)' }}>
-                  *stelpay.xyz
+                  *nogah.xyz
                 </span>
               </div>
               <input
@@ -793,8 +807,8 @@ export default function WalletAppPage() {
             Send with Confirmation of Payee
           </h2>
           <p className="mt-1.5 text-sm" style={{ color: 'var(--color-muted)' }}>
-            Resolve human-readable tags before signing, or pay USDC invoices from your XLM balance
-            through Stellar Horizon DEX.
+            Resolve human-readable Nogah tags before signing, or pay USDC invoices from your XLM
+            balance through Stellar Horizon DEX.
           </p>
 
           <form onSubmit={(e) => void handleSendSubmit(e)} className="mt-6 space-y-4">

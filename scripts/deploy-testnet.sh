@@ -6,9 +6,9 @@ CONTRACTS_DIR="$ROOT_DIR/contracts"
 DEPLOY_DIR="$ROOT_DIR/deployments"
 mkdir -p "$DEPLOY_DIR"
 
-IDENTITY="stelpay-testnet-deployer"
-AGENT_ID="stelpay-testnet-agent"
-MERCHANT_ID="stelpay-testnet-merchant"
+IDENTITY="nogah-testnet-deployer"
+AGENT_ID="nogah-testnet-agent"
+MERCHANT_ID="nogah-testnet-merchant"
 
 echo "==> Ensuring Stellar Testnet identities exist & are funded via Friendbot..."
 for id in "$IDENTITY" "$AGENT_ID" "$MERCHANT_ID"; do
@@ -32,8 +32,8 @@ echo "==> Building optimized Soroban WASM contracts..."
 cd "$CONTRACTS_DIR"
 stellar contract build
 
-REG_WASM="$CONTRACTS_DIR/target/wasm32v1-none/release/stelpay_payee_registry.wasm"
-VAULT_WASM="$CONTRACTS_DIR/target/wasm32v1-none/release/stelpay_spend_policy_vault.wasm"
+REG_WASM="$CONTRACTS_DIR/target/wasm32v1-none/release/nogah_payee_registry.wasm"
+VAULT_WASM="$CONTRACTS_DIR/target/wasm32v1-none/release/nogah_spend_policy_vault.wasm"
 
 echo "==> Deploying PayeeRegistry to Stellar Testnet..."
 REGISTRY_ID=$(stellar contract deploy \

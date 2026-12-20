@@ -72,7 +72,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const allowedOrigins = (process.env.STELPAY_ALLOWED_ORIGINS || '')
+    const allowedOrigins = (process.env.NOGAH_ALLOWED_ORIGINS || process.env.STELPAY_ALLOWED_ORIGINS || '')
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);

@@ -51,7 +51,7 @@ export interface StoredOrder {
   createdAt: string;
 }
 
-export interface StelPayDatabase {
+export interface NogahDatabase {
   handles: StoredHandle[];
   shops: MerchantShop[];
   orders: StoredOrder[];
@@ -59,7 +59,7 @@ export interface StelPayDatabase {
 }
 
 function resolveDataDir(): string {
-  const configured = process.env.STELPAY_DATA_DIR?.trim();
+  const configured = (process.env.NOGAH_DATA_DIR || process.env.STELPAY_DATA_DIR)?.trim();
   if (configured) {
     try {
       fs.mkdirSync(configured, { recursive: true });
@@ -79,7 +79,7 @@ const DEFAULT_DEMO_MERCHANT_G =
   process.env.NEXT_PUBLIC_MERCHANT_PAYOUT_G?.trim() ||
   'GBA4KE5JI3UHNZX64UWFX2NHYM7ICFI4CDRXQ7VHB3GDFW6L7IXOBJBU';
 
-function createSeedDatabase(): StelPayDatabase {
+function createSeedDatabase(): NogahDatabase {
   const now = new Date().toISOString();
   return {
     handles: [
@@ -227,10 +227,10 @@ function createSeedDatabase(): StelPayDatabase {
 }
 
 function dbPath(): string {
-  return path.join(resolveDataDir(), 'stelpay-db.json');
+  return path.join(resolveDataDir(), 'nogah-db.json');
 }
 
-export function readDb(): StelPayDatabase {
+export function readDb(): NogahDatabase {
   const file = dbPath();
   if (!fs.existsSync(file)) {
     const seed = createSeedDatabase();
@@ -238,13 +238,13 @@ export function readDb(): StelPayDatabase {
     return seed;
   }
   const raw = fs.readFileSync(file, 'utf8');
-  let parsed: Partial<StelPayDatabase>;
+  let parsed: Partial<NogahDatabase>;
   try {
-    parsed = JSON.parse(raw) as Partial<StelPayDatabase>;
+    parsed = JSON.parse(raw) as Partial<NogahDatabase>;
   } catch (err) {
     // Fail closed rather than silently overwriting a corrupted data file with seed data.
     throw new Error(
-      `StelPay database file at ${file} is unreadable or corrupted: ${
+      `Nogah database file at ${file} is unreadable or corrupted: ${
         err instanceof Error ? err.message : 'parse error'
       }`
     );
@@ -258,7 +258,7 @@ export function readDb(): StelPayDatabase {
   };
 }
 
-export function writeDb(db: StelPayDatabase): void {
+export function writeDb(db: NogahDatabase): void {
   const file = dbPath();
   const tmp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(db, null, 2), 'utf8');
@@ -271,7 +271,7 @@ let writeQueue: Promise<void> = Promise.resolve();
  * Serializes same-process read-modify-write mutations to prevent lost updates
  * under concurrent requests.
  */
-export async function mutateDb<T>(mutator: (db: StelPayDatabase) => T | Promise<T>): Promise<T> {
+export async function mutateDb<T>(mutator: (db: NogahDatabase) => T | Promise<T>): Promise<T> {
   let result!: T;
   const next = writeQueue.then(async () => {
     const db = readDb();

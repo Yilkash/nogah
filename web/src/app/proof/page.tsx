@@ -50,7 +50,7 @@ const INITIAL_PROOF: ProofPayload = {
 export default function ProofPage() {
   const [data, setData] = useState<ProofPayload>(INITIAL_PROOF);
   const [loading, setLoading] = useState(true);
-  const [fedQuery, setFedQuery] = useState('kola_shop*stelpay.xyz');
+  const [fedQuery, setFedQuery] = useState('kola_shop*nogah.xyz');
   const [fedResult, setFedResult] = useState<Record<string, unknown> | null>(null);
 
   async function loadProof() {
@@ -72,7 +72,7 @@ export default function ProofPage() {
 
   useEffect(() => {
     void loadProof();
-    void lookupFederation('kola_shop*stelpay.xyz');
+    void lookupFederation('kola_shop*nogah.xyz');
   }, []);
 
   return (

@@ -48,7 +48,7 @@ export interface CheckoutSessionOptions {
 }
 
 export function buildHostedCheckoutUrl(opts: CheckoutSessionOptions): string {
-  const base = (opts.baseUrl || 'https://stelpay.xyz').replace(/\/+$/, '');
+  const base = (opts.baseUrl || 'https://nogah.xyz').replace(/\/+$/, '');
   const qs = new URLSearchParams();
   qs.set('merchant', opts.merchantHandle.replace(/^@/, '').toLowerCase());
   qs.set('amount', opts.amount);

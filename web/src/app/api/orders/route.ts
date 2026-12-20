@@ -64,7 +64,7 @@ export async function POST(req: NextRequest) {
     const shop = dbSnapshot.shops.find((s) => s.slug === shopSlug || s.id === shopSlug);
     if (!shop) {
       return NextResponse.json(
-        { ok: false, error: 'Orders must reference a registered StelPay shop.' },
+        { ok: false, error: 'Orders must reference a registered Nogah shop.' },
         { status: 404 }
       );
     }
@@ -101,7 +101,7 @@ export async function POST(req: NextRequest) {
       merchantHandle: shop.handle,
       merchantName: shop.name,
       payoutAddress: shop.payoutAddress,
-      item: (body.item || shop.products[0]?.name || 'StelPay Checkout').trim().slice(0, 80),
+      item: (body.item || shop.products[0]?.name || 'Nogah Checkout').trim().slice(0, 80),
       amountUsdc: Number(amountUsdc.toFixed(2)),
       assetPaid: body.assetPaid === 'XLM' || body.assetPaid === 'NGN' ? body.assetPaid : 'USDC',
       status,

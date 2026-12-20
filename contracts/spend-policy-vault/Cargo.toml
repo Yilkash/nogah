@@ -1,9 +1,9 @@
 [package]
-name = "stelpay-spend-policy-vault"
+name = "nogah-spend-policy-vault"
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
-description = "StelPay guardrailed AI spending cards, buyer-protected escrow, split-pay, and capped recurring subscriptions on Stellar Soroban"
+description = "Nogah guardrailed AI spending cards, buyer-protected escrow, split-pay, and capped recurring subscriptions on Stellar Soroban"
 
 [lib]
 crate-type = ["cdylib", "rlib"]
@@ -13,4 +13,4 @@ soroban-sdk = { workspace = true }
 
 [dev-dependencies]
 soroban-sdk = { workspace = true, features = ["testutils"] }
-stelpay-payee-registry = { path = "../payee-registry" }
+nogah-payee-registry = { path = "../payee-registry" }

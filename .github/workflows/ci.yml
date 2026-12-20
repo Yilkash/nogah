@@ -1,4 +1,4 @@
-name: StelPay CI
+name: Nogah CI
 
 on:
   push:
@@ -26,7 +26,7 @@ jobs:
         run: cargo build --release --target wasm32v1-none
 
   sdk:
-    name: TypeScript SDK (@stelpay/sdk)
+    name: TypeScript SDK (@nogah/sdk)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

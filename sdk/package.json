@@ -1,7 +1,7 @@
 {
-  "name": "@stelpay/sdk",
+  "name": "@nogah/sdk",
   "version": "0.1.0",
-  "description": "TypeScript SDK for StelPay on Stellar Mainnet & Soroban — Confirmation of Payee, SEP-2 Federation, SEP-7 QR Pay, and guardrailed AI payment intents",
+  "description": "TypeScript SDK for Nogah on Stellar Mainnet & Soroban — Confirmation of Payee, SEP-2 Federation, SEP-7 QR Pay, and guardrailed AI payment intents",
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.js",

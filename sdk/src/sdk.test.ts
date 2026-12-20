@@ -12,9 +12,9 @@ import {
 
 test('normalizes handles and builds SEP-2 federation addresses', () => {
   assert.equal(normalizeHandle('@Mama_Put'), 'mama_put');
-  assert.equal(normalizeHandle('lagos-shop*stelpay.xyz'), 'lagos-shop');
+  assert.equal(normalizeHandle('lagos-shop*nogah.xyz'), 'lagos-shop');
   assert.equal(normalizeHandle('x'), null);
-  assert.equal(formatFederationAddress('@Kola_Shop'), 'kola_shop*stelpay.xyz');
+  assert.equal(formatFederationAddress('@Kola_Shop'), 'kola_shop*nogah.xyz');
 });
 
 test('converts decimal amounts to and from 7-decimal Stellar stroops', () => {

@@ -20,7 +20,7 @@ function verifyOwnershipSignature(params: {
   try {
     const kp = Keypair.fromPublicKey(params.accountId);
     const payload = Buffer.from(
-      `stelpay:federation:${params.handle}:${params.accountId}:${params.timestamp}`,
+      `nogah:federation:${params.handle}:${params.accountId}:${params.timestamp}`,
       'utf8'
     );
     const sigBuf = Buffer.from(params.signature, 'base64');
@@ -57,7 +57,7 @@ export async function GET(req: NextRequest) {
       });
     }
     return NextResponse.json(
-      { detail: 'SEP-2 query parameter `q` is required (e.g. ?q=kola_shop*stelpay.xyz&type=name).' },
+      { detail: 'SEP-2 query parameter `q` is required (e.g. ?q=kola_shop*nogah.xyz&type=name).' },
       { status: 400 }
     );
   }

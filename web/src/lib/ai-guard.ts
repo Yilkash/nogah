@@ -46,9 +46,9 @@ export function parseUntrustedPaymentPrompt(input: string): ParsedPaymentIntent 
     riskFlags.length >= 2 ? 'high' : riskFlags.length === 1 ? 'medium' : 'low';
   const blockedByScamCheck = riskFlags.length > 0;
 
-  // Extract handles (@kola_shop, kola_shop*stelpay.xyz)
+  // Extract handles (@kola_shop, kola_shop*nogah.xyz)
   const rawHandles = Array.from(
-    text.matchAll(/(?:@([a-zA-Z0-9_-]{2,32})|([a-zA-Z0-9_-]{2,32})\*stelpay\.xyz)/g)
+    text.matchAll(/(?:@([a-zA-Z0-9_-]{2,32})|([a-zA-Z0-9_-]{2,32})\*nogah\.xyz)/g)
   )
     .map((m) => normalizeHandle(m[1] || m[2] || ''))
     .filter((h): h is string => Boolean(h));
@@ -56,7 +56,7 @@ export function parseUntrustedPaymentPrompt(input: string): ParsedPaymentIntent 
   // Strip handles before parsing amounts so digits inside @handles (e.g. @kola_shop2)
   // are never mistaken for the transfer amount.
   const textWithoutHandles = text.replace(
-    /(?:@[a-zA-Z0-9_-]{2,32}|[a-zA-Z0-9_-]{2,32}\*stelpay\.xyz)/g,
+    /(?:@[a-zA-Z0-9_-]{2,32}|[a-zA-Z0-9_-]{2,32}\*nogah\.xyz)/g,
     ' '
   );
   // Extract amount & currency (prefer explicit currency-tagged numbers first)

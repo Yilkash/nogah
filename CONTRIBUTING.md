@@ -1,4 +1,4 @@
-# Contributing to StelPay
+# Contributing to Nogah
 
 We welcome open-source contributors across Rust/Soroban smart contracts, the TypeScript SDK, and the Next.js web application.
 
@@ -24,7 +24,7 @@ cd ../web && pnpm install && pnpm run typecheck && pnpm run build
 
 ## Commit Convention
 
-StelPay follows **Conventional Commits**:
+Nogah follows **Conventional Commits**:
 
 - `feat(contracts): add batch payee verification`
 - `feat(sdk): support SEP-10 web auth challenge builder`

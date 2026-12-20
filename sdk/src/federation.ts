@@ -1,9 +1,9 @@
-export const DEFAULT_FEDERATION_DOMAIN = 'stelpay.xyz';
+export const DEFAULT_FEDERATION_DOMAIN = 'nogah.xyz';
 
 const HANDLE_RE = /^[a-z0-9][a-z0-9_-]{1,30}[a-z0-9]$|^[a-z0-9]{2}$/;
 
 /**
- * Normalizes a human handle ("@Mama_Put", "mama_put*stelpay.xyz", or "mama_put")
+ * Normalizes a human handle ("@Mama_Put", "mama_put*nogah.xyz", or "mama_put")
  * into its canonical lowercase Soroban symbol handle ("mama_put").
  */
 export function normalizeHandle(raw: string): string | null {
@@ -14,7 +14,7 @@ export function normalizeHandle(raw: string): string | null {
 }
 
 /**
- * Formats a handle as a native SEP-2 Stellar Federation address ("mama_put*stelpay.xyz").
+ * Formats a handle as a native SEP-2 Stellar Federation address ("mama_put*nogah.xyz").
  */
 export function formatFederationAddress(
   handle: string,
@@ -22,7 +22,7 @@ export function formatFederationAddress(
 ): string {
   const norm = normalizeHandle(handle);
   if (!norm) {
-    throw new Error(`Invalid StelPay handle: ${handle}`);
+    throw new Error(`Invalid Nogah handle: ${handle}`);
   }
   return `${norm}*${domain.toLowerCase()}`;
 }
@@ -39,7 +39,7 @@ export interface FederationResolution {
  */
 export async function resolveFederationHandle(
   federationAddress: string,
-  endpointUrl: string = 'https://stelpay.xyz/api/federation'
+  endpointUrl: string = 'https://nogah.xyz/api/federation'
 ): Promise<FederationResolution> {
   const q = federationAddress.includes('*')
     ? federationAddress.trim().toLowerCase()

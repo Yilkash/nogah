@@ -1,7 +1,7 @@
-# StelPay — Product Truth
+# Nogah — Product Truth
 
-## What StelPay Is
-StelPay (`stelpay.xyz`) is a non-custodial African and global payments platform built natively on **Stellar Mainnet (Circle USDC, Horizon DEX, SEP-2 Federation, SEP-7 QR, Fee-Bump Sponsorship)** and **Soroban Protocol 30 smart contracts (`PayeeRegistry`, `SpendPolicyVault`)**.
+## What Nogah Is
+Nogah (`nogah.xyz`) is a non-custodial African and global payments platform built natively on **Stellar Mainnet (Circle USDC, Horizon DEX, SEP-2 Federation, SEP-7 QR, Fee-Bump Sponsorship)** and **Soroban Protocol 30 smart contracts (`PayeeRegistry`, `SpendPolicyVault`)**.
 
 ## Who Uses It
 - **Everyday African consumers & freelancers** (Nigeria, Kenya, Ghana, Côte d'Ivoire, Senegal, Uganda, Tanzania, Rwanda, Zambia, Benin) funding Stellar USDC wallets directly from local bank transfers and mobile money (zero bridges) and withdrawing to 360+ Nigerian banks.

@@ -1,14 +1,14 @@
 VERSION="2.0.0"
 
-FEDERATION_SERVER="https://stelpay.xyz/api/federation"
+FEDERATION_SERVER="https://nogah.xyz/api/federation"
 NETWORK_PASSPHRASE="Public Global Stellar Network ; September 2015"
 
 [DOCUMENTATION]
-ORG_NAME="StelPay"
-ORG_URL="https://stelpay.xyz"
-ORG_DESCRIPTION="Everyday African & global payments, merchant checkout, and guardrailed AI spending vaults on Stellar Mainnet and Soroban."
-ORG_OFFICIAL_EMAIL="hello@stelpay.xyz"
-ORG_GITHUB="Yilkash/stelpay"
+ORG_NAME="Nogah"
+ORG_URL="https://nogah.xyz"
+ORG_DESCRIPTION="Direct African bank and mobile money transfers into native Stellar Mainnet Circle USDC, with SEP-2 Confirmation of Payee and Soroban AI spending vaults."
+ORG_OFFICIAL_EMAIL="hello@nogah.xyz"
+ORG_GITHUB="Yilkash/nogah"
 
 [[CURRENCIES]]
 code="USDC"

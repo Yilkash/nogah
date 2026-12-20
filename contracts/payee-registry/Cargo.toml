@@ -1,9 +1,9 @@
 [package]
-name = "stelpay-payee-registry"
+name = "nogah-payee-registry"
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
-description = "StelPay on-chain Confirmation of Payee and verified merchant handle registry on Stellar Soroban"
+description = "Nogah on-chain Confirmation of Payee and verified merchant handle registry on Stellar Soroban"
 
 [lib]
 crate-type = ["cdylib", "rlib"]

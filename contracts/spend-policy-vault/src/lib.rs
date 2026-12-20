@@ -984,7 +984,7 @@ mod tests {
         testutils::{Address as _, Ledger as _},
         token::{Client as TokenClient, StellarAssetClient},
     };
-    use stelpay_payee_registry::{PayeeRegistry, PayeeRegistryClient as RealRegistryClient};
+    use nogah_payee_registry::{PayeeRegistry, PayeeRegistryClient as RealRegistryClient};
 
     struct Harness<'a> {
         env: Env,

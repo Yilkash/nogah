@@ -41,7 +41,7 @@ const INITIAL_SHOPS: ShopRecord[] = [
     id: 'shop-kola',
     slug: 'kola-provisions',
     handle: 'kola_shop',
-    federationAddress: 'kola_shop*stelpay.xyz',
+    federationAddress: 'kola_shop*nogah.xyz',
     name: 'Kola Provisions Lagos',
     category: 'Grocery',
     city: 'Lagos, Nigeria',
@@ -115,7 +115,7 @@ export default function ShopsStudioPage() {
 
   const embedSnippet = activeShop
     ? `<script
-  src="https://stelpay.xyz/checkout.js"
+  src="https://nogah.xyz/checkout.js"
   data-merchant="${activeShop.handle}"
   data-amount="${leadProduct?.priceUsdc ?? 10}"
   data-currency="USDC"

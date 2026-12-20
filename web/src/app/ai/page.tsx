@@ -65,6 +65,8 @@ const EXAMPLE_PROMPTS = [
   },
 ];
 
+const SPENT_TODAY_XLM = 10;
+
 export default function AiGuardPage() {
   const { address, network, setConnectModalOpen, sendPayment } = useStellarWallet();
 
@@ -97,7 +99,7 @@ export default function AiGuardPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           prompt: text,
-          policy: { maxPerTx, dailyCap, spentToday: 10, requireVerified },
+          policy: { maxPerTx, dailyCap, spentToday: SPENT_TODAY_XLM, requireVerified },
         }),
       });
       const data = await res.json();
@@ -156,6 +158,10 @@ export default function AiGuardPage() {
     }
   }
 
+  const safeDailyCap = Math.max(1, dailyCap);
+  const usedPct = Math.min(100, Math.round((SPENT_TODAY_XLM / safeDailyCap) * 100));
+  const remainingToday = Math.max(0, safeDailyCap - SPENT_TODAY_XLM);
+
   return (
     <div className="mx-auto max-w-5xl px-5 py-8 sm:px-8 sm:py-10">
       <div className="max-w-2xl">
@@ -168,7 +174,71 @@ export default function AiGuardPage() {
         </p>
       </div>
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-12">
+      {/* Ramp-Style Active Spend-Card Policy Controls Strip */}
+      <section className="coral-stock mt-7 p-5 sm:p-6">
+        <div className="grid gap-6 md:grid-cols-12 md:items-center">
+          <div className="md:col-span-5">
+            <div className="flex items-baseline justify-between gap-2 text-xs font-medium">
+              <span style={{ color: 'var(--color-muted)' }}>24-hour spending card budget</span>
+              <span className="fig" style={{ color: 'var(--color-print)' }}>
+                {SPENT_TODAY_XLM.toFixed(2)} / {safeDailyCap.toFixed(2)} XLM
+              </span>
+            </div>
+            <div
+              className="mt-2.5 h-2.5 w-full overflow-hidden rounded-full"
+              style={{ background: 'var(--color-paper-3)' }}
+              role="progressbar"
+              aria-valuenow={usedPct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label="Daily spending limit usage"
+            >
+              <div
+                className="h-full rounded-full transition-all"
+                style={{
+                  width: `${usedPct}%`,
+                  background: usedPct >= 90 ? 'var(--color-paid)' : 'var(--color-board)',
+                }}
+              />
+            </div>
+            <div className="fig mt-2 text-xs" style={{ color: 'var(--color-muted)' }}>
+              {remainingToday.toFixed(2)} XLM headroom remaining in rolling 24h window
+            </div>
+          </div>
+
+          <div
+            className="grid grid-cols-3 gap-4 border-t pt-4 md:col-span-7 md:border-t-0 md:border-l md:pt-0 md:pl-6"
+            style={{ borderColor: 'var(--color-rule)' }}
+          >
+            <div>
+              <div className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
+                Per-tx ceiling
+              </div>
+              <div className="fig mt-1 text-lg font-semibold" style={{ color: 'var(--color-print)' }}>
+                {maxPerTx} XLM
+              </div>
+            </div>
+            <div>
+              <div className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
+                Payee allowlist
+              </div>
+              <div className="mt-1 text-sm font-semibold" style={{ color: 'var(--color-print)' }}>
+                {requireVerified ? 'Verified SEP-2 only' : 'Open handles'}
+              </div>
+            </div>
+            <div>
+              <div className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
+                Enforced on
+              </div>
+              <div className="mt-1 text-sm font-semibold" style={{ color: 'var(--color-print)' }}>
+                Soroban VM
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-12">
         {/* Left: Natural-Language Payment Proposer */}
         <section className="coral-stock p-6 sm:p-7 lg:col-span-7">
           <h2 className="font-display text-xl" style={{ color: 'var(--color-print)' }}>
@@ -297,7 +367,7 @@ export default function AiGuardPage() {
                       <div className="text-sm font-medium" style={{ color: 'var(--color-print)' }}>
                         {parsed.guardrailVerdict.allowed
                           ? 'Policy check passed'
-                          : 'Blocked by StelPay guardrails'}
+                          : 'Blocked by Nogah guardrails'}
                       </div>
                       <p className="mt-1 text-sm" style={{ color: 'var(--color-ink-2)' }}>
                         {parsed.intent.summary}

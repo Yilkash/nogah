@@ -1,14 +1,14 @@
-# StelPay (`stelpay.xyz`)
+# Nogah (`nogah.xyz`)
 
 **African Bank & Mobile Money Rails + Guardrailed AI Payments on Stellar.**
 
-StelPay bridges everyday African fiat payments (bank transfers and mobile money across 10 countries) directly into native **Circle USDC on Stellar Mainnet** with **zero bridge hops**, while enforcing **Confirmation of Payee**, **60-minute buyer-protected escrow**, **Horizon DEX XLM → USDC auto-FX**, and **Soroban smart-contract AI spending limits** written in Rust.
+Nogah bridges everyday African fiat payments (bank transfers and mobile money across 10 countries) directly into native **Circle USDC on Stellar Mainnet** with **zero bridge hops**, while enforcing **Confirmation of Payee**, **60-minute buyer-protected escrow**, **Horizon DEX XLM → USDC auto-FX**, and **Soroban smart-contract AI spending limits** written in Rust.
 
 > **Core Security Rule:** *The AI understands and proposes; Soroban smart contracts and deterministic code verify payees and move the money.*
 
 ---
 
-## Why StelPay Exists
+## Why Nogah Exists
 
 Stellar already has ~5-second finality, native Circle USDC, a built-in decentralized orderbook (Horizon DEX), SEP-2 human-readable federation, SEP-7 payment QR URIs, and native Fee-Bump gas sponsorship. Yet everyday users and SMEs across Africa still hit four practical walls:
 
@@ -19,13 +19,13 @@ Stellar already has ~5-second finality, native Circle USDC, a built-in decentral
 
 ---
 
-## What StelPay Delivers
+## What Nogah Delivers
 
 | Pillar | Native Stellar Implementation |
 | --- | --- |
 | **Direct African Fiat ↔ Stellar USDC** | Integrates Switch (`onswitch.xyz`) native `stellar:usdc` settlement across **10 African countries** (NG, GH, KE, ZA, CI, UG, TZ, RW, SN, CM) plus payouts to **360+ Nigerian banks** with live NUBAN account-name lookup. Zero bridge hops. |
 | **Soroban AI Spending Cards** | `SpendPolicyVault` (Rust / Soroban SDK 27) holds non-custodial vault deposits and enforces per-tx caps (`Error #11`), rolling 24h caps (`Error #12`), expiry, and live cross-contract `PayeeRegistry` verification (`Error #15`). |
-| **SEP-2 Confirmation of Payee** | Live `/.well-known/stellar.toml` + `/api/federation` resolving `name*stelpay.xyz` tags backed by on-chain `PayeeRegistry` verification badges. |
+| **SEP-2 Confirmation of Payee** | Live `/.well-known/stellar.toml` + `/api/federation` resolving `name*nogah.xyz` tags backed by on-chain `PayeeRegistry` verification badges. |
 | **Horizon DEX Auto-FX & Gasless UX** | Customers holding XLM pay USDC invoices atomically via `pathPaymentStrictReceive` (`/api/stellar/path-quote`), wrapped with native Stellar `FeeBumpTransaction` gas sponsorship (`/api/stellar/sponsor`). |
 | **60-Min Escrow, Split-Pay & Subscriptions** | On-chain buyer-protected checkout escrow (`create_escrow`, `release_escrow`, `dispute_escrow`, `refund_escrow`), up to 20-way atomic `split_pay`, and capped recurring subscriptions. |
 | **2-Line Checkout & Printable QR Tills** | Merchants publish shops at `/shops`, embed `/checkout.js` in two lines of HTML, print SEP-7 Counter QR Tills, and share guest checkout links (`/pay/[slug]`) requiring zero customer signup. |
@@ -71,11 +71,11 @@ And on `/ai`, clicking **Simulate** triggers live Soroban RPC `simulateTransacti
 ## Repository Structure
 
 ```text
-stelpay/
+nogah/
 ├── contracts/                  # Soroban Rust workspace (soroban-sdk 27.0.6)
 │   ├── payee-registry/         # On-chain Confirmation of Payee & verified merchant handles
 │   └── spend-policy-vault/     # AI Spend Cards, 60-min Escrow, Atomic Split-Pay, Subscriptions
-├── sdk/                        # @stelpay/sdk TypeScript SDK (SEP-2, SEP-7, Checkout, Guardrails)
+├── sdk/                        # @nogah/sdk TypeScript SDK (SEP-2, SEP-7, Checkout, Guardrails)
 ├── web/                        # Next.js 15 App Router web wallet, AI Guard Lab, Merchant Studio, Proof
 │   ├── public/.well-known/     # SEP-1 stellar.toml
 │   └── public/checkout.js      # Zero-dependency 2-line merchant checkout widget
@@ -115,4 +115,4 @@ Open [http://localhost:3000](http://localhost:3000) to explore the landing page,
 
 ## License
 
-MIT © StelPay Contributors
+MIT © Nogah Contributors

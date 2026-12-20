@@ -41,10 +41,10 @@ interface SimOutcome {
 }
 
 const CORRIDORS = [
-  { code: 'NG', label: 'Nigeria (NGN)', symbol: '₦', bank: 'GTBank Nigeria', amount: 16000 },
-  { code: 'KE', label: 'Kenya (KES)', symbol: 'KSh ', bank: 'M-Pesa Kenya', amount: 2600 },
-  { code: 'GH', label: 'Ghana (GHS)', symbol: '₵', bank: 'MTN MoMo Ghana', amount: 300 },
-  { code: 'CI', label: "Côte d'Ivoire (XOF)", symbol: 'CFA ', bank: 'Wave Abidjan', amount: 6500 },
+  { code: 'NG', currency: 'NGN', label: 'NGN — Nigeria', symbol: '₦', bank: 'GTBank Nigeria', amount: 16000 },
+  { code: 'KE', currency: 'KES', label: 'KES — Kenya', symbol: 'KSh ', bank: 'M-Pesa Kenya', amount: 2600 },
+  { code: 'GH', currency: 'GHS', label: 'GHS — Ghana', symbol: '₵', bank: 'MTN MoMo Ghana', amount: 300 },
+  { code: 'CI', currency: 'XOF', label: "XOF — Côte d'Ivoire", symbol: 'CFA ', bank: 'Wave Abidjan', amount: 6500 },
 ];
 
 const FLOW_STOPS = [
@@ -54,7 +54,7 @@ const FLOW_STOPS = [
 ];
 
 const EMBED_CODE = `<script
-  src="https://stelpay.xyz/checkout.js"
+  src="https://nogah.xyz/checkout.js"
   data-merchant="kola_shop"
   data-amount="18.50"
   data-currency="USDC"
@@ -64,7 +64,7 @@ const EMBED_CODE = `<script
 export default function HomePage() {
   const { address, setConnectModalOpen } = useStellarWallet();
 
-  // Live Hero corridor quote
+  // Live Wise-style Hero corridor quote
   const [corridor, setCorridor] = useState('NG');
   const [fiatAmt, setFiatAmt] = useState('16000');
   const [heroQuote, setHeroQuote] = useState<QuoteData | null>(null);
@@ -145,16 +145,17 @@ export default function HomePage() {
   }
 
   const settledUsdc = heroQuote ? heroQuote.destinationAmount.toFixed(2) : '10.31';
+  const displayRate = heroQuote ? heroQuote.rate.toLocaleString() : '1,540';
 
   return (
     <div>
-      {/* HERO — Warm Daylight Felt Desk + Tactile Cotton Settlement Stationery */}
+      {/* HERO — Warm Daylight Felt Desk + Wise-Clarity Two-Box Settlement Converter */}
       <section
         className="coral-desk border-b"
         style={{
           borderColor: 'var(--color-rule)',
-          paddingTop: 'clamp(44px, 5.5vw, 72px)',
-          paddingBottom: 'clamp(56px, 6.5vw, 88px)',
+          paddingTop: 'clamp(40px, 5vw, 68px)',
+          paddingBottom: 'clamp(52px, 6vw, 84px)',
         }}
       >
         <div className="coral-container grid gap-12 lg:grid-cols-12 lg:items-center">
@@ -210,57 +211,71 @@ export default function HomePage() {
             </p>
           </div>
 
-          {/* Right 7 columns — Tactile Cotton Stationery Composition on Felt Desk */}
+          {/* Right 7 columns — Wise-Inspired Transparent Two-Box Converter on Tactile Cotton Stock */}
           <div className="lg:col-span-7">
             <div className="relative mx-auto max-w-[640px] pb-4 lg:pb-8">
-              {/* Primary Cotton Settlement Voucher (subtle physical angle on desk) */}
               <div
-                className="coral-stock relative z-10 p-6 sm:p-8"
-                style={{ transform: 'rotate(0.6deg)' }}
+                className="coral-stock relative z-10 p-6 sm:p-7"
+                style={{ transform: 'rotate(0.5deg)' }}
               >
-                <div
-                  className="flex flex-wrap items-start justify-between gap-4 border-b pb-5"
-                  style={{ borderColor: 'var(--color-rule)' }}
-                >
+                <div className="flex items-start justify-between gap-4">
                   <div>
                     <div
                       className="font-display text-lg font-semibold"
                       style={{ color: 'var(--color-print)' }}
                     >
-                      Settlement voucher
+                      Live corridor settlement
                     </div>
-                    <div className="mt-0.5 text-sm" style={{ color: 'var(--color-muted)' }}>
-                      Switch African local rails to Stellar Mainnet Circle USDC
+                    <div className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
+                      Real-time Switch quote straight to Circle USDC on Stellar Mainnet
                     </div>
                   </div>
                   <span
-                    className="coral-stamp text-[1.65rem] leading-none"
+                    className="coral-stamp text-[1.5rem] leading-none"
                     aria-label="Settled on Stellar"
                   >
                     Settled
                   </span>
                 </div>
 
-                {/* Live Interactive African Corridor Selector + Fiat Input */}
-                <div className="mt-5 grid gap-3 sm:grid-cols-12 sm:items-end">
-                  <div className="sm:col-span-5">
-                    <label
-                      htmlFor="desk-corridor"
-                      className="block text-xs font-medium"
-                      style={{ color: 'var(--color-muted)' }}
-                    >
-                      Origin corridor
-                    </label>
+                {/* Stage 1: You send exactly (Wise-clarity input bar) */}
+                <div
+                  className="mt-5 rounded-[8px] border p-4"
+                  style={{ background: 'var(--color-paper)', borderColor: 'var(--color-rule-2)' }}
+                >
+                  <div className="flex items-center justify-between text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
+                    <label htmlFor="desk-amount">You send via {selectedCorridor.bank}</label>
+                    <span>Local bank / mobile money</span>
+                  </div>
+                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3 sm:flex-nowrap">
+                    <div className="flex min-w-0 flex-1 items-baseline gap-1.5">
+                      <span
+                        className="fig text-lg font-medium"
+                        style={{ color: 'var(--color-muted)' }}
+                      >
+                        {selectedCorridor.symbol}
+                      </span>
+                      <input
+                        id="desk-amount"
+                        type="number"
+                        min={1}
+                        value={fiatAmt}
+                        onChange={(e) => setFiatAmt(e.target.value)}
+                        className="fig w-full min-w-0 bg-transparent text-3xl font-semibold focus:outline-none"
+                        style={{ color: 'var(--color-print)' }}
+                      />
+                    </div>
                     <select
                       id="desk-corridor"
+                      aria-label="Origin corridor"
                       value={corridor}
                       onChange={(e) => {
                         const next = CORRIDORS.find((c) => c.code === e.target.value);
                         setCorridor(e.target.value);
                         if (next) setFiatAmt(String(next.amount));
                       }}
-                      className="coral-input mt-1.5"
-                      style={{ minHeight: 42, padding: '0 12px', fontSize: '0.875rem' }}
+                      className="coral-input shrink-0"
+                      style={{ width: 'auto', minHeight: 40, padding: '0 12px', fontSize: '0.875rem' }}
                     >
                       {CORRIDORS.map((c) => (
                         <option key={c.code} value={c.code}>
@@ -269,89 +284,83 @@ export default function HomePage() {
                       ))}
                     </select>
                   </div>
+                </div>
 
-                  <div className="sm:col-span-4">
-                    <label
-                      htmlFor="desk-amount"
-                      className="block text-xs font-medium"
-                      style={{ color: 'var(--color-muted)' }}
-                    >
-                      Deposit amount
-                    </label>
-                    <input
-                      id="desk-amount"
-                      type="number"
-                      min={1}
-                      value={fiatAmt}
-                      onChange={(e) => setFiatAmt(e.target.value)}
-                      className="coral-input fig mt-1.5"
-                      style={{ minHeight: 42, padding: '0 12px', fontSize: '0.875rem' }}
-                    />
+                {/* Wise Transparent Fee & Rate Breakdown Rail */}
+                <div
+                  className="my-3.5 ml-4 space-y-2 border-l pl-4 text-xs"
+                  style={{ borderColor: 'var(--color-rule-2)', color: 'var(--color-ink-2)' }}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <span style={{ color: 'var(--color-muted)' }}>Live settlement rate</span>
+                    <span className="fig font-medium" style={{ color: 'var(--color-print)' }}>
+                      1 USDC = {displayRate} {selectedCorridor.currency}
+                    </span>
                   </div>
-
-                  <div className="sm:col-span-3 sm:text-right">
-                    <div className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
-                      You receive
-                    </div>
-                    <div
-                      className="fig mt-1 text-xl font-semibold"
-                      style={{ color: 'var(--color-print)' }}
-                    >
-                      {settledUsdc}{' '}
-                      <span className="text-xs font-normal" style={{ color: 'var(--color-muted)' }}>
-                        USDC
-                      </span>
-                    </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <span style={{ color: 'var(--color-muted)' }}>Cross-chain bridge fee</span>
+                    <span className="fig font-medium" style={{ color: 'var(--color-print)' }}>
+                      $0.00 (native stellar:usdc)
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <span style={{ color: 'var(--color-muted)' }}>Mainnet DEX reference</span>
+                    <span className="fig" style={{ color: 'var(--color-muted)' }}>
+                      {dexXlm} XLM → 10.00 USDC (~5s)
+                    </span>
                   </div>
                 </div>
 
-                {/* Itemized Settlement Ledger Lines */}
-                <dl
-                  className="mt-5 divide-y border-t text-sm"
-                  style={{ borderColor: 'var(--color-rule)' }}
+                {/* Stage 2: Recipient gets (Exact USDC + Verified Payee) */}
+                <div
+                  className="rounded-[8px] border p-4"
+                  style={{ background: 'var(--color-cotton)', borderColor: 'var(--color-rule-2)' }}
                 >
-                  <div
-                    className="flex items-center justify-between gap-4 py-3"
-                    style={{ borderColor: 'var(--color-rule)' }}
-                  >
-                    <dt style={{ color: 'var(--color-muted)' }}>Source rail</dt>
-                    <dd className="font-medium" style={{ color: 'var(--color-print)' }}>
-                      {selectedCorridor.bank}
-                    </dd>
+                  <div className="flex items-center justify-between text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
+                    <span>Recipient receives</span>
+                    <span className="fig" style={{ color: 'var(--color-print)' }}>
+                      kola_shop*nogah.xyz
+                    </span>
                   </div>
-                  <div
-                    className="flex items-center justify-between gap-4 py-3"
-                    style={{ borderColor: 'var(--color-rule)' }}
-                  >
-                    <dt style={{ color: 'var(--color-muted)' }}>Verified recipient</dt>
-                    <dd className="fig text-xs" style={{ color: 'var(--color-print)' }}>
-                      kola_shop*stelpay.xyz
-                    </dd>
+                  <div className="mt-2 flex flex-wrap items-baseline justify-between gap-3">
+                    <div
+                      className="fig text-3xl font-semibold"
+                      style={{ color: 'var(--color-print)' }}
+                    >
+                      {settledUsdc}{' '}
+                      <span className="text-base font-normal" style={{ color: 'var(--color-muted)' }}>
+                        USDC
+                      </span>
+                    </div>
+                    <span className="coral-outline-tag">
+                      <ShieldCheck className="h-3 w-3" style={{ color: 'var(--color-accent-2)' }} />
+                      Circle Mainnet
+                    </span>
                   </div>
-                  <div
-                    className="flex items-center justify-between gap-4 py-3"
-                    style={{ borderColor: 'var(--color-rule)' }}
-                  >
-                    <dt style={{ color: 'var(--color-muted)' }}>Settlement route</dt>
-                    <dd className="fig text-xs" style={{ color: 'var(--color-print)' }}>
-                      stellar:usdc (0 bridges)
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-4 pt-3">
-                    <dt style={{ color: 'var(--color-muted)' }}>Mainnet DEX reference</dt>
-                    <dd className="fig text-xs" style={{ color: 'var(--color-ink-2)' }}>
-                      {dexXlm} XLM → 10.00 USDC
-                    </dd>
-                  </div>
-                </dl>
+                </div>
+
+                <div className="mt-4">
+                  {address ? (
+                    <Link href="/app" className="coral-btn-ink w-full">
+                      <span>Continue in Wallet workspace</span>
+                      <ArrowRight className="h-4 w-4" />
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConnectModalOpen(true)}
+                      className="coral-btn-ink w-full"
+                    >
+                      <span>Start transfer on Nogah</span>
+                      <ArrowRight className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
               </div>
 
-              {/* Two Tactile Correspondence Index Cards Tucked Below the Voucher */}
+              {/* Two Tactile Correspondence Index Cards Tucked Below the Converter */}
               <div className="relative z-20 -mt-3 grid gap-4 px-2 sm:grid-cols-2 sm:px-4">
-                <div
-                  className="coral-stock p-4"
-                  style={{ transform: 'rotate(-1.1deg)' }}
-                >
+                <div className="coral-stock p-4" style={{ transform: 'rotate(-1deg)' }}>
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
                       Soroban AI spending card
@@ -371,10 +380,7 @@ export default function HomePage() {
                   </div>
                 </div>
 
-                <div
-                  className="coral-stock p-4"
-                  style={{ transform: 'rotate(0.9deg)' }}
-                >
+                <div className="coral-stock p-4" style={{ transform: 'rotate(0.8deg)' }}>
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
                       Confirmation of payee
@@ -443,7 +449,6 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Two Cotton Stationery Sheets Rewriting Live Per Selected Groove Stop */}
           {activeFlow === 'deposit' ? (
             <div className="mt-10 grid gap-8 lg:grid-cols-12 lg:items-start">
               <div className="coral-stock p-6 sm:p-8 lg:col-span-7">
@@ -548,7 +553,6 @@ export default function HomePage() {
 
           {activeFlow === 'guard' ? (
             <div className="mt-10 grid gap-8 lg:grid-cols-12 lg:items-start">
-              {/* Left sheet: Real Soroban RPC Attack Simulator */}
               <div className="coral-stock p-6 sm:p-8 lg:col-span-7">
                 <h3 className="font-display text-xl" style={{ color: 'var(--color-print)' }}>
                   Live Soroban RPC attack test
@@ -633,13 +637,12 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* Right sheet: Live SEP-2 Confirmation of Payee */}
               <div className="coral-stock p-6 sm:p-8 lg:col-span-5">
                 <h3 className="font-display text-xl" style={{ color: 'var(--color-print)' }}>
                   SEP-2 Confirmation of Payee
                 </h3>
                 <p className="mt-1.5 text-sm" style={{ color: 'var(--color-muted)' }}>
-                  Verify who owns a payment tag before signing.
+                  Verify who owns a Nogah payment tag before signing.
                 </p>
 
                 <div className="coral-groove-full mt-5">
@@ -698,7 +701,6 @@ export default function HomePage() {
 
           {activeFlow === 'checkout' ? (
             <div className="mt-10 grid gap-8 lg:grid-cols-12 lg:items-start">
-              {/* Left sheet: Guest Checkout Receipt Preview */}
               <div className="coral-stock p-6 sm:p-8 lg:col-span-6">
                 <div className="flex items-start justify-between gap-4">
                   <div>
@@ -713,7 +715,7 @@ export default function HomePage() {
                       Kola Provisions Lagos
                     </h3>
                     <div className="fig mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
-                      kola_shop*stelpay.xyz
+                      kola_shop*nogah.xyz
                     </div>
                   </div>
                   <div className="fig text-2xl font-semibold" style={{ color: 'var(--color-print)' }}>
@@ -752,7 +754,6 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* Right sheet: Live Stellar Mainnet Horizon DEX Auto-FX */}
               <div className="coral-stock p-6 sm:p-8 lg:col-span-6">
                 <h3 className="font-display text-xl" style={{ color: 'var(--color-print)' }}>
                   Stellar Mainnet Horizon DEX Auto-FX
@@ -814,10 +815,7 @@ export default function HomePage() {
       </section>
 
       {/* SECTION 3 — Coral Dark Charcoal Board Band: One Huge Figure + Cotton Card Embed */}
-      <section
-        className="coral-board"
-        style={{ paddingBlock: 'var(--section-gap)' }}
-      >
+      <section className="coral-board" style={{ paddingBlock: 'var(--section-gap)' }}>
         <div className="coral-container grid gap-12 lg:grid-cols-12 lg:items-center">
           <div className="lg:col-span-5">
             <div className="flex flex-wrap items-baseline gap-4">
@@ -868,7 +866,6 @@ export default function HomePage() {
             </ul>
           </div>
 
-          {/* Right 7 columns — Cotton Stationery Sheet Laid on the Dark Charcoal Board */}
           <div className="lg:col-span-7">
             <div className="coral-stock-board p-6 sm:p-8">
               <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
@@ -1106,7 +1103,7 @@ export default function HomePage() {
           >
             <div className="flex flex-wrap items-center gap-6">
               <span className="font-display font-semibold" style={{ color: 'var(--color-ink)' }}>
-                StelPay
+                Nogah
               </span>
               <Link href="/app" className="hover:underline">
                 Wallet
@@ -1121,7 +1118,7 @@ export default function HomePage() {
                 Proof ledger
               </Link>
               <a
-                href="https://github.com/Yilkash/stelpay"
+                href="https://github.com/Yilkash/nogah"
                 target="_blank"
                 rel="noreferrer"
                 className="hover:underline"
@@ -1129,7 +1126,7 @@ export default function HomePage() {
                 GitHub
               </a>
             </div>
-            <div className="text-xs">stelpay.xyz, open-source MIT on Stellar</div>
+            <div className="text-xs">nogah.xyz, open-source MIT on Stellar</div>
           </div>
         </div>
       </footer>

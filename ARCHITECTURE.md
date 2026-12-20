@@ -1,15 +1,15 @@
-# StelPay Architecture
+# Nogah Architecture
 
 ## System Overview
 
-StelPay is organized as a modular three-layer monorepo designed natively for Stellar Protocol 30:
+Nogah is organized as a modular three-layer monorepo designed natively for Stellar Protocol 30:
 
 ```text
 ┌─────────────────────────────────────────────────────────────────────────┐
 │  Clients & Integrations                                                 │
 │  • Next.js 15 App (/app, /ai, /shops, /pay/[id], /proof)                │
 │  • 2-Line Embed Widget (public/checkout.js)                             │
-│  • TypeScript SDK (@stelpay/sdk)                                        │
+│  • TypeScript SDK (@nogah/sdk)                                        │
 │  • External Wallets (Freighter, Lobstr via SEP-2 & SEP-7)               │
 └───────────────────────────────┬─────────────────────────────────────────┘
                                 │

@@ -16,7 +16,7 @@ export interface StellarNetworkSpec {
   vaultContractId: string;
 }
 
-export const STELLAR_FEDERATION_DOMAIN = 'stelpay.xyz';
+export const STELLAR_FEDERATION_DOMAIN = 'nogah.xyz';
 
 // Deployed Stellar Testnet Soroban contracts (verified on Stellar.Expert);
 // Mainnet contracts are configured via NEXT_PUBLIC_MAINNET_* env vars after scripts/deploy-mainnet.sh.

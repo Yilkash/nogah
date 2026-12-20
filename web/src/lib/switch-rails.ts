@@ -197,7 +197,7 @@ export async function initiateStellarOnramp(params: {
       channel: rail.channel,
       beneficiary: {
         address: params.stellarAddress,
-        holder_name: params.holderName || 'StelPay User',
+        holder_name: params.holderName || 'Nogah User',
       },
     });
     const bank = (data.bank as Record<string, string> | undefined) || {};
@@ -211,7 +211,7 @@ export async function initiateStellarOnramp(params: {
       estimatedUsdc: Number((data.destination as { amount?: number } | undefined)?.amount || 0),
       bankName: bank.bank_name || String(data.bank_name || 'Switch Virtual Account'),
       accountNumber: bank.account_number || String(data.account_number || ''),
-      accountName: bank.account_name || String(data.account_name || 'StelPay Settlement'),
+      accountName: bank.account_name || String(data.account_name || 'Nogah Settlement'),
       paymentUrl: String(data.payment_url || data.checkout_url || '') || null,
       destinationStellar: params.stellarAddress,
       expiresAt: String(data.expiry || new Date(Date.now() + 30 * 60_000).toISOString()),
@@ -233,7 +233,7 @@ export async function initiateStellarOnramp(params: {
     estimatedUsdc: quote.destinationAmount,
     bankName: rail.channel === 'BANK' ? 'Sandbox Preview (Set SWITCH_API_KEY for live bank)' : `${rail.channelLabel} Sandbox Preview`,
     accountNumber: 'PREVIEW-DO-NOT-SEND',
-    accountName: `StelPay Sandbox / ${params.holderName || 'Demo User'}`,
+    accountName: `Nogah Sandbox / ${params.holderName || 'Demo User'}`,
     paymentUrl: null,
     destinationStellar: params.stellarAddress,
     expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),

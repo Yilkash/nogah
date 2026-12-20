@@ -28,6 +28,24 @@ const WORKSPACE_NAV = [
   { href: '/proof', label: 'Proof ledger', icon: FileCheck2 },
 ];
 
+function NogahMark() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      fill="none"
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      <path
+        d="M8 0.75L9.75 6.25L15.25 8L9.75 9.75L8 15.25L6.25 9.75L0.75 8L6.25 6.25L8 0.75Z"
+        fill="var(--color-accent-2)"
+      />
+    </svg>
+  );
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -131,11 +149,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="coral-container flex h-[72px] items-center justify-between gap-6">
               <Link
                 href="/"
-                aria-label="StelPay home"
-                className="font-display text-[1.25rem] font-semibold tracking-tight"
+                aria-label="Nogah home"
+                className="inline-flex items-center gap-2 font-display text-[1.25rem] font-semibold tracking-tight"
                 style={{ color: 'var(--color-ink)' }}
               >
-                StelPay
+                <NogahMark />
+                <span>Nogah</span>
               </Link>
 
               <nav aria-label="Primary" className="hidden items-center gap-8 md:flex">
@@ -199,10 +218,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="coral-container flex h-16 items-center justify-between gap-4">
               <Link
                 href="/"
-                className="font-display text-lg font-semibold"
+                className="inline-flex items-center gap-2 font-display text-lg font-semibold"
                 style={{ color: 'var(--color-ink)' }}
               >
-                StelPay checkout
+                <NogahMark />
+                <span>Nogah checkout</span>
               </Link>
               <div className="flex items-center gap-3">
                 <div className="coral-groove" role="group" aria-label="Network switcher">
@@ -246,7 +266,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <main className="flex-1">{children}</main>
         </div>
       ) : (
-        /* OPERATE-MODE DAYLIGHT CORAL DASHBOARD SHELL (/app, /ai, /shops, /proof) */
+        /* OPERATE-MODE DAYLIGHT MERCURY-CALM SIDEBAR SHELL (/app, /ai, /shops, /proof) */
         <div className="flex min-h-screen" style={{ background: 'var(--color-paper)' }}>
           {/* Desktop Daylight Sidebar */}
           <aside
@@ -259,11 +279,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div>
               <Link
                 href="/"
-                aria-label="StelPay home"
-                className="block px-2.5 font-display text-[1.25rem] font-semibold"
+                aria-label="Nogah home"
+                className="inline-flex items-center gap-2 px-2.5 font-display text-[1.25rem] font-semibold"
                 style={{ color: 'var(--color-ink)' }}
               >
-                StelPay
+                <NogahMark />
+                <span>Nogah</span>
               </Link>
 
               <nav aria-label="Workspace navigation" className="mt-8 space-y-1.5">
@@ -389,10 +410,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               <Link
                 href="/"
-                className="font-display text-lg font-semibold"
+                className="inline-flex items-center gap-2 font-display text-lg font-semibold"
                 style={{ color: 'var(--color-ink)' }}
               >
-                StelPay
+                <NogahMark />
+                <span>Nogah</span>
               </Link>
               <div className="flex items-center gap-2">
                 {address ? (
@@ -477,10 +499,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   className="font-display text-2xl font-semibold"
                   style={{ color: 'var(--color-ink)' }}
                 >
-                  Connect to Stellar
+                  Connect to Nogah
                 </h2>
                 <p className="mt-1.5 text-sm" style={{ color: 'var(--color-muted)' }}>
-                  Non-custodial signing on Mainnet or Testnet. Connecting opens your Wallet
+                  Non-custodial signing on Stellar Mainnet or Testnet. Connecting opens your Wallet
                   dashboard directly.
                 </p>
               </div>
