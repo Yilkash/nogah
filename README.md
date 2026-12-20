@@ -36,7 +36,7 @@ Stellar already has ~5-second finality, native Circle USDC, a built-in decentral
 
 ### Stellar Testnet (`Test SDF Network ; September 2015`, Protocol 30 — LIVE)
 
-Both Soroban Rust smart contracts are compiled to optimized `wasm32v1-none` binaries, verified with **9/9 Rust unit tests**, and deployed live on Stellar Testnet:
+Both Soroban Rust smart contracts are compiled to optimized `wasm32v1-none` binaries, verified with **11/11 Rust unit tests**, and deployed live on Stellar Testnet:
 
 - **`PayeeRegistry`** (`8,842 bytes` WASM, hash `d33ea37ce1a713657c14ed70d805c08214736172004030017dd5ea5bbf96acba`):
   [`CB36TAAHRX6E32LWSXY2H54F5JTVEPDBM3KIIK7Z5N4NLKZMRLQ3SQ37`](https://stellar.expert/explorer/testnet/contract/CB36TAAHRX6E32LWSXY2H54F5JTVEPDBM3KIIK7Z5N4NLKZMRLQ3SQ37)

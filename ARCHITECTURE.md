@@ -36,16 +36,16 @@ StelPay is organized as a modular three-layer monorepo designed natively for Ste
 
 ## Security & Trust Boundary
 
-1. **Non-Custodial Client Signing:** Freighter or client-side browser wallets hold signing keys strictly in the browser. The server never stores user secret keys.
-2. **Untrusted AI Input:** Natural-language input is parsed into structured intent proposals and screened for prompt-injection and urgency-redirect patterns before ever rendering a confirmation card.
+1. **Non-Custodial Client Signing:** Freighter manages real Stellar Mainnet keys. The ephemeral browser demo wallet is stored strictly in `sessionStorage` inside a private ref closure (never React context or `localStorage`) and is restricted to Stellar Testnet.
+2. **Untrusted AI Input:** Natural-language input is stripped of `@handles` before numeric parsing and screened for prompt-injection and urgency-redirect patterns before ever rendering a confirmation card.
 3. **On-Chain Enforcement (`SpendPolicyVault`):** Even if an AI agent key is compromised, `execute_agent_payment` enforces:
    - Active, non-expired policy owned by `owner` for `agent` and `token`.
    - `amount <= max_per_tx` (`VaultError::ExceedsPerTxCap = 11`).
-   - Rolling 24-hour `window_spent + amount <= daily_cap` (`VaultError::ExceedsDailyCap = 12`).
+   - 24-hour fixed-window spending budget (`window_spent + amount <= daily_cap`, `VaultError::ExceedsDailyCap = 12`).
    - Optional pinned merchant handle (`VaultError::PayeeNotAllowed = 16`).
-   - Live cross-contract `PayeeRegistry::resolve_handle` check rejecting paused (`#14`) or unverified (`#15`) payees and resolving the canonical on-chain `payout_address`.
-4. **Escrow State Machine:** `create_escrow` locks buyer tokens in `SpendPolicyVault` until either the buyer calls `release_escrow`, the protection window expires (if undisputed), or a disputed order is resolved via `refund_escrow`.
-5. **Fee-Bump Sponsorship Guard:** `/api/stellar/sponsor` validates that the incoming XDR is an inner `Transaction` containing 1–5 operations and caps the sponsored outer fee at `0.1 XLM` (`1,000,000` stroops).
+   - Live cross-contract `PayeeRegistry::resolve_handle` check rejecting paused (`#14`) or unverified (`#15`) payees and resolving the canonical on-chain `payout_address`. Rotating a verified payout address resets `verified = false` until re-verified by admin, and non-owner payout addresses must `require_auth()`.
+4. **Escrow & Subscription State Machines:** `create_escrow` locks buyer tokens in `SpendPolicyVault` with symmetrical dispute resolution (buyer can release anytime; merchant after `unlock_at` if undisputed; admin can either `refund_escrow` or `release_escrow` on disputed orders). `charge_subscription` dynamically authorizes against the latest `PayeeRegistry` payout address so payout rotation never bricks active subscriptions.
+5. **Fee-Bump Sponsorship Guard:** `/api/stellar/sponsor` validates that incoming XDR is an inner `Transaction` containing 1–5 allowlisted operations (`payment` for XLM/Circle USDC, `pathPaymentStrictReceive` for Circle USDC, or `changeTrust` for Circle USDC), enforces per-IP and per-account rate limits, and caps the per-operation `baseFee` so total sponsored fees remain bounded (`<= 0.006 XLM`).
 
 ## Soroban Storage & TTL Lifecycle
 
