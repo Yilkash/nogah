@@ -174,7 +174,7 @@ export default function ShopsStudioPage() {
     <div className="mx-auto max-w-5xl px-5 py-8 sm:px-8 sm:py-10">
       <div className="no-print flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <h1 className="font-display text-3xl font-medium sm:text-4xl" style={{ color: 'var(--color-ink)' }}>
+          <h1 className="font-display text-3xl sm:text-4xl" style={{ color: 'var(--color-ink)' }}>
             Merchant studio
           </h1>
           <p className="mt-2 max-w-xl text-base" style={{ color: 'var(--color-muted)' }}>
@@ -186,7 +186,7 @@ export default function ShopsStudioPage() {
         <button
           type="button"
           onClick={() => setShowCreate((v) => !v)}
-          className="dusk-btn-primary shrink-0"
+          className="coral-btn-ink shrink-0"
         >
           <Plus className="h-4 w-4" />
           {showCreate ? 'Close form' : 'Create shop'}
@@ -194,16 +194,17 @@ export default function ShopsStudioPage() {
       </div>
 
       {showCreate ? (
-        <form onSubmit={(e) => void handleCreateShop(e)} className="no-print dusk-panel mt-7 p-6">
-          <h2 className="font-display text-xl font-medium" style={{ color: 'var(--color-ink)' }}>
+        <form onSubmit={(e) => void handleCreateShop(e)} className="no-print coral-stock mt-7 p-6 sm:p-7">
+          <h2 className="font-display text-xl" style={{ color: 'var(--color-print)' }}>
             Register a Stellar merchant
           </h2>
           {createErr ? (
             <div
-              className="mt-3 rounded-xl px-4 py-2.5 text-sm"
+              className="mt-3 rounded-[6px] border px-4 py-2.5 text-sm"
               style={{
-                background: 'color-mix(in oklab, var(--color-accent-2) 14%, transparent)',
-                color: 'var(--color-accent-2)',
+                background: 'var(--color-paper)',
+                borderColor: 'var(--color-paid)',
+                color: 'var(--color-paid)',
               }}
             >
               {createErr}
@@ -212,69 +213,81 @@ export default function ShopsStudioPage() {
 
           <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div>
-              <label className="block text-xs" style={{ color: 'var(--color-muted)' }}>Shop name</label>
+              <label className="block text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
+                Shop name
+              </label>
               <input
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Zaria Fabrics Studio"
-                className="dusk-input mt-1"
+                className="coral-input mt-1"
               />
             </div>
             <div>
-              <label className="block text-xs" style={{ color: 'var(--color-muted)' }}>SEP-2 handle</label>
+              <label className="block text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
+                SEP-2 handle
+              </label>
               <input
                 required
                 value={handle}
                 onChange={(e) => setHandle(e.target.value)}
                 placeholder="zaria_fabrics"
-                className="dusk-input mt-1 font-mono text-sm"
+                className="coral-input fig mt-1 text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs" style={{ color: 'var(--color-muted)' }}>City</label>
-              <input value={city} onChange={(e) => setCity(e.target.value)} className="dusk-input mt-1" />
+              <label className="block text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
+                City
+              </label>
+              <input value={city} onChange={(e) => setCity(e.target.value)} className="coral-input mt-1" />
             </div>
             <div>
-              <label className="block text-xs" style={{ color: 'var(--color-muted)' }}>Category</label>
-              <input value={category} onChange={(e) => setCategory(e.target.value)} className="dusk-input mt-1" />
+              <label className="block text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
+                Category
+              </label>
+              <input value={category} onChange={(e) => setCategory(e.target.value)} className="coral-input mt-1" />
             </div>
             <div>
-              <label className="block text-xs" style={{ color: 'var(--color-muted)' }}>First item</label>
+              <label className="block text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
+                First item
+              </label>
               <input
                 value={firstItem}
                 onChange={(e) => setFirstItem(e.target.value)}
                 placeholder="Indigo Cotton Bundle"
-                className="dusk-input mt-1"
+                className="coral-input mt-1"
               />
             </div>
             <div>
-              <label className="block text-xs" style={{ color: 'var(--color-muted)' }}>Price (USDC)</label>
+              <label className="block text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
+                Price (USDC)
+              </label>
               <input
                 type="number"
                 min="1"
                 step="0.5"
                 value={firstPrice}
                 onChange={(e) => setFirstPrice(e.target.value)}
-                className="dusk-input mt-1 font-mono num"
+                className="coral-input fig mt-1"
               />
             </div>
           </div>
 
           <div className="mt-4">
-            <label className="block text-xs" style={{ color: 'var(--color-muted)' }}>
+            <label className="block text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
               Stellar payout address (G…)
             </label>
             <input
               value={payoutAddress}
               onChange={(e) => setPayoutAddress(e.target.value)}
               placeholder="GBA4KE5JI3UHNZX64UWFX2NHYM7ICFI4CDRXQ7VHB3GDFW6L7IXOBJBU"
-              className="dusk-input mt-1 font-mono text-xs"
+              className="coral-input fig mt-1 text-xs"
             />
           </div>
 
           <div className="mt-5 flex justify-end">
-            <button type="submit" disabled={creating} className="dusk-btn-primary">
+            <button type="submit" disabled={creating} className="coral-btn-ink">
               {creating ? 'Creating…' : 'Publish shop'}
             </button>
           </div>
@@ -282,67 +295,64 @@ export default function ShopsStudioPage() {
       ) : null}
 
       <div className="mt-8 grid gap-6 lg:grid-cols-12">
-        {/* Left: Ruled Shop List */}
-        <aside className="no-print lg:col-span-4">
-          <div className="divide-y border-y" style={{ borderColor: 'var(--color-rule)' }}>
-            {shops.map((shop) => {
-              const active = activeShop?.slug === shop.slug;
-              return (
-                <button
-                  key={shop.id}
-                  type="button"
-                  onClick={() => setSelectedSlug(shop.slug)}
-                  className="block w-full py-4 text-left transition-colors"
-                  style={{ borderColor: 'var(--color-rule)' }}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-2.5">
-                      <span
-                        className="h-2 w-2 rounded-full"
-                        style={{
-                          background: 'var(--color-accent)',
-                          opacity: active ? 1 : 0.2,
-                        }}
-                      />
-                      <span
-                        className="font-display text-base font-medium"
-                        style={{ color: active ? 'var(--color-ink)' : 'var(--color-muted)' }}
-                      >
-                        {shop.name}
-                      </span>
-                    </span>
-                    {shop.verified ? (
-                      <CheckCircle2 className="h-4 w-4 shrink-0" style={{ color: 'var(--color-accent)' }} />
-                    ) : null}
-                  </div>
-                  <div className="mt-1 pl-4.5 font-mono text-xs" style={{ color: 'var(--color-muted)' }}>
-                    {shop.federationAddress}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+        {/* Left: Merchant Index Cards */}
+        <aside className="no-print space-y-2.5 lg:col-span-4">
+          {shops.map((shop) => {
+            const active = activeShop?.slug === shop.slug;
+            return (
+              <button
+                key={shop.id}
+                type="button"
+                onClick={() => setSelectedSlug(shop.slug)}
+                className={`block w-full rounded-[8px] px-4 py-3.5 text-left transition-colors ${
+                  active ? 'coral-stock' : 'border'
+                }`}
+                style={{
+                  borderColor: active ? undefined : 'var(--color-rule)',
+                  background: active ? undefined : 'var(--color-paper-2)',
+                }}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className="font-display text-base font-semibold"
+                    style={{ color: active ? 'var(--color-print)' : 'var(--color-ink-2)' }}
+                  >
+                    {shop.name}
+                  </span>
+                  {shop.verified ? (
+                    <CheckCircle2
+                      className="h-4 w-4 shrink-0"
+                      style={{ color: active ? 'var(--color-accent-2)' : 'var(--color-muted)' }}
+                    />
+                  ) : null}
+                </div>
+                <div className="fig mt-1 text-xs" style={{ color: 'var(--color-muted)' }}>
+                  {shop.federationAddress}
+                </div>
+              </button>
+            );
+          })}
         </aside>
 
-        {/* Right: Active Shop Bone Well QR Till + Embed */}
+        {/* Right: Active Merchant Cotton Sheet + Counter QR Till + Embed */}
         {activeShop ? (
           <div className="space-y-6 lg:col-span-8">
-            <section className="dusk-panel p-6">
+            <section className="coral-stock p-6 sm:p-7">
               <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-                <div>
-                  <h2 className="font-display text-2xl font-medium" style={{ color: 'var(--color-ink)' }}>
+                <div className="min-w-0 flex-1">
+                  <h2 className="font-display text-2xl" style={{ color: 'var(--color-print)' }}>
                     {activeShop.name}
                   </h2>
-                  <p className="mt-1 font-mono text-xs" style={{ color: 'var(--color-muted)' }}>
+                  <p className="fig mt-1 text-xs" style={{ color: 'var(--color-muted)' }}>
                     {activeShop.federationAddress} → {shortKey(activeShop.payoutAddress, 8, 6)}
                   </p>
                 </div>
 
-                <div className="no-print flex flex-wrap gap-2">
+                <div className="no-print flex shrink-0 items-center gap-2">
                   <Link
                     href={`/pay/${activeShop.slug}`}
-                    className="dusk-btn-primary"
-                    style={{ minHeight: 38, padding: '0 16px', fontSize: '0.8125rem' }}
+                    className="coral-btn-ink whitespace-nowrap"
+                    style={{ minHeight: 38, padding: '0 14px', fontSize: '0.8125rem' }}
                   >
                     Guest checkout
                     <ExternalLink className="h-3.5 w-3.5" />
@@ -350,7 +360,7 @@ export default function ShopsStudioPage() {
                   <button
                     type="button"
                     onClick={() => window.print()}
-                    className="dusk-btn-ghost"
+                    className="coral-btn-card whitespace-nowrap"
                     style={{ minHeight: 38, padding: '0 14px', fontSize: '0.8125rem' }}
                   >
                     <Printer className="h-3.5 w-3.5" />
@@ -360,19 +370,20 @@ export default function ShopsStudioPage() {
               </div>
 
               <div className="mt-6 grid gap-6 md:grid-cols-2 md:items-center">
-                {/* Warm Bone Well for printable Counter QR Till */}
-                <div className="dusk-well flex flex-col items-center p-6 text-center">
-                  <div className="text-xs font-medium" style={{ color: 'var(--color-well-muted)' }}>
+                <div
+                  className="flex flex-col items-center rounded-[8px] border p-5 text-center"
+                  style={{
+                    background: 'var(--color-paper)',
+                    borderColor: 'var(--color-rule)',
+                  }}
+                >
+                  <div className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
                     Counter SEP-7 QR till
                   </div>
                   <div className="mt-3">
-                    <QrCodeBox
-                      value={sep7TillUri}
-                      size={172}
-                      label={activeShop.name}
-                    />
+                    <QrCodeBox value={sep7TillUri} size={172} label={activeShop.name} />
                   </div>
-                  <p className="mt-3 font-mono text-xs" style={{ color: 'var(--color-well-muted)' }}>
+                  <p className="fig mt-3 text-xs" style={{ color: 'var(--color-muted)' }}>
                     {activeShop.federationAddress}
                   </p>
                 </div>
@@ -389,7 +400,7 @@ export default function ShopsStudioPage() {
                         style={{ borderColor: 'var(--color-rule)' }}
                       >
                         <div>
-                          <div className="text-sm font-medium" style={{ color: 'var(--color-ink)' }}>
+                          <div className="text-sm font-medium" style={{ color: 'var(--color-print)' }}>
                             {prod.name}
                           </div>
                           <div className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
@@ -398,11 +409,8 @@ export default function ShopsStudioPage() {
                         </div>
                         <Link
                           href={`/pay/${activeShop.slug}?amount=${prod.priceUsdc}&item=${encodeURIComponent(prod.name)}`}
-                          className="shrink-0 rounded-full px-3 py-1 font-mono text-xs font-medium num"
-                          style={{
-                            background: 'color-mix(in oklab, var(--color-accent) 14%, transparent)',
-                            color: 'var(--color-accent)',
-                          }}
+                          className="coral-btn-card fig shrink-0"
+                          style={{ minHeight: 32, padding: '0 12px', fontSize: '0.75rem' }}
                         >
                           ${prod.priceUsdc.toFixed(2)}
                         </Link>
@@ -413,11 +421,11 @@ export default function ShopsStudioPage() {
               </div>
             </section>
 
-            {/* Embed Snippet */}
-            <section className="no-print dusk-panel p-6">
+            {/* One-Tag Embed Sheet */}
+            <section className="no-print coral-stock p-6 sm:p-7">
               <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2 text-sm font-medium" style={{ color: 'var(--color-ink)' }}>
-                  <Code2 className="h-4 w-4" style={{ color: 'var(--color-accent)' }} />
+                <div className="flex items-center gap-2 text-sm font-medium" style={{ color: 'var(--color-print)' }}>
+                  <Code2 className="h-4 w-4" style={{ color: 'var(--color-accent-2)' }} />
                   One-tag checkout embed
                 </div>
                 <button
@@ -427,19 +435,23 @@ export default function ShopsStudioPage() {
                     setCopiedCode(true);
                     setTimeout(() => setCopiedCode(false), 1600);
                   }}
-                  className="inline-flex items-center gap-1.5 text-xs font-medium"
-                  style={{ color: 'var(--color-accent)' }}
+                  className="coral-btn-card"
+                  style={{ minHeight: 34, padding: '0 12px', fontSize: '0.75rem' }}
                 >
-                  {copiedCode ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copiedCode ? (
+                    <Check className="h-3.5 w-3.5" style={{ color: 'var(--color-accent-2)' }} />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
                   {copiedCode ? 'Copied' : 'Copy HTML'}
                 </button>
               </div>
               <pre
-                className="mt-4 overflow-x-auto rounded-xl p-4 font-mono text-xs leading-relaxed"
+                className="fig mt-4 overflow-x-auto rounded-[6px] border p-4 text-xs leading-relaxed"
                 style={{
                   background: 'var(--color-paper)',
-                  border: '1px solid var(--color-rule)',
-                  color: 'var(--color-ink-2)',
+                  borderColor: 'var(--color-rule)',
+                  color: 'var(--color-print)',
                 }}
               >
                 {embedSnippet}

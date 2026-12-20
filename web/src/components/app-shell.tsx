@@ -7,6 +7,8 @@ import {
   ArrowRight,
   Check,
   Copy,
+  ExternalLink,
+  FileCheck2,
   KeyRound,
   LogOut,
   Menu,
@@ -15,17 +17,15 @@ import {
   Terminal,
   Wallet,
   X,
-  FileCheck2,
-  ExternalLink,
 } from 'lucide-react';
 import { useStellarWallet } from './stellar-wallet-provider';
 import { shortKey } from '@/lib/stellar';
 
 const WORKSPACE_NAV = [
   { href: '/app', label: 'Wallet', icon: Wallet },
-  { href: '/ai', label: 'AI Guard Lab', icon: Terminal },
-  { href: '/shops', label: 'Merchant Studio', icon: Store },
-  { href: '/proof', label: 'Proof Ledger', icon: FileCheck2 },
+  { href: '/ai', label: 'AI guard lab', icon: Terminal },
+  { href: '/shops', label: 'Merchant studio', icon: Store },
+  { href: '/proof', label: 'Proof ledger', icon: FileCheck2 },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -48,7 +48,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isLanding = pathname === '/';
   const isCheckout = pathname.startsWith('/pay/');
 
-  const [scrolled, setScrolled] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [copiedKey, setCopiedKey] = useState(false);
 
@@ -57,13 +56,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [importSecret, setImportSecret] = useState('');
   const [showImport, setShowImport] = useState(false);
-
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 40);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
 
   useEffect(() => {
     setMobileNavOpen(false);
@@ -125,40 +117,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <>
       {isLanding ? (
-        /* MARKETING CHROME — Dusk transparent over horizon, turning frosted slate on scroll */
+        /* MARKETING CHROME — Daylight Coral felt-desk header */
         <div className="flex min-h-screen flex-col">
           <header
-            className="no-print fixed inset-x-0 top-0 z-[300] transition-colors duration-200"
+            className="no-print sticky top-0 z-[300] border-b"
             style={{
-              background: scrolled
-                ? 'color-mix(in oklab, var(--color-paper) 82%, transparent)'
-                : 'transparent',
-              backdropFilter: scrolled ? 'blur(18px) saturate(1.2)' : 'none',
-              WebkitBackdropFilter: scrolled ? 'blur(18px) saturate(1.2)' : 'none',
-              borderBottom: scrolled ? '1px solid var(--color-rule)' : '1px solid transparent',
+              background: 'color-mix(in oklab, var(--color-desk) 92%, transparent)',
+              backdropFilter: 'blur(12px)',
+              WebkitBackdropFilter: 'blur(12px)',
+              borderColor: 'var(--color-rule)',
             }}
           >
-            <div className="dusk-container flex h-[72px] items-center justify-between gap-6">
+            <div className="coral-container flex h-[72px] items-center justify-between gap-6">
               <Link
                 href="/"
                 aria-label="StelPay home"
-                className="flex items-center gap-2.5 text-[1.0625rem] font-semibold tracking-tight"
-                style={{ color: scrolled ? 'var(--color-ink)' : 'var(--color-day-ink)' }}
+                className="font-display text-[1.25rem] font-semibold tracking-tight"
+                style={{ color: 'var(--color-ink)' }}
               >
-                <span
-                  className="h-3 w-3 rounded-full"
-                  style={{
-                    background: scrolled
-                      ? 'radial-gradient(circle at 35% 35%, var(--color-accent-2), var(--color-accent))'
-                      : 'var(--color-day-ink)',
-                  }}
-                />
-                <span className="font-display">StelPay</span>
+                StelPay
               </Link>
 
-              <nav aria-label="Primary" className="hidden items-center gap-7 md:flex">
+              <nav aria-label="Primary" className="hidden items-center gap-8 md:flex">
                 {[
-                  { href: '#rails', label: 'Rails' },
+                  { href: '#how-it-works', label: 'How it settles' },
                   { href: '/ai', label: 'AI guard' },
                   { href: '/shops', label: 'Merchants' },
                   { href: '/proof', label: 'Proof' },
@@ -166,8 +148,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Link
                     key={link.href}
                     href={link.href}
-                    className="text-[0.9375rem] font-medium transition-opacity hover:opacity-75"
-                    style={{ color: scrolled ? 'var(--color-ink-2)' : 'var(--color-day-ink)' }}
+                    className="text-[0.9375rem] font-medium transition-colors hover:underline"
+                    style={{
+                      color: 'var(--color-ink-2)',
+                      textDecorationColor: 'var(--color-accent-2)',
+                      textUnderlineOffset: '0.22em',
+                    }}
                   >
                     {link.label}
                   </Link>
@@ -176,30 +162,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
               <div className="flex items-center gap-3">
                 {address ? (
-                  <Link href="/app" className="dusk-btn-primary">
+                  <Link
+                    href="/app"
+                    className="coral-btn-ink"
+                    style={{ minHeight: 40, padding: '0 18px', fontSize: '0.875rem' }}
+                  >
                     <span>Open dashboard</span>
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                 ) : (
-                  <>
-                    <Link
-                      href="/app"
-                      className="hidden text-[0.9375rem] font-medium transition-opacity hover:opacity-75 sm:inline"
-                      style={{ color: scrolled ? 'var(--color-ink-2)' : 'var(--color-day-ink)' }}
-                    >
-                      Explore app
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setError(null);
-                        setConnectModalOpen(true);
-                      }}
-                      className="dusk-btn-primary"
-                    >
-                      Connect wallet
-                    </button>
-                  </>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setError(null);
+                      setConnectModalOpen(true);
+                    }}
+                    className="coral-btn-card"
+                    style={{ minHeight: 40, padding: '0 18px', fontSize: '0.875rem' }}
+                  >
+                    Connect wallet
+                  </button>
                 )}
               </div>
             </div>
@@ -208,43 +190,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <main className="flex-1">{children}</main>
         </div>
       ) : isCheckout ? (
-        /* FOCUSED GUEST CHECKOUT SHELL */
+        /* FOCUSED DAYLIGHT GUEST CHECKOUT SHELL */
         <div className="flex min-h-screen flex-col" style={{ background: 'var(--color-paper)' }}>
           <header
             className="no-print border-b"
-            style={{ borderColor: 'var(--color-rule)', background: 'var(--color-paper-2)' }}
+            style={{ borderColor: 'var(--color-rule)', background: 'var(--color-cotton)' }}
           >
-            <div className="dusk-container flex h-16 items-center justify-between gap-4">
-              <Link href="/" className="flex items-center gap-2.5 text-base font-semibold">
-                <span
-                  className="h-3 w-3 rounded-full"
-                  style={{
-                    background:
-                      'radial-gradient(circle at 35% 35%, var(--color-accent-2), var(--color-accent))',
-                  }}
-                />
-                <span className="font-display">StelPay checkout</span>
+            <div className="coral-container flex h-16 items-center justify-between gap-4">
+              <Link
+                href="/"
+                className="font-display text-lg font-semibold"
+                style={{ color: 'var(--color-ink)' }}
+              >
+                StelPay checkout
               </Link>
               <div className="flex items-center gap-3">
-                <div
-                  role="group"
-                  aria-label="Network switcher"
-                  className="flex rounded-full p-0.5 text-xs font-medium"
-                  style={{
-                    background: 'var(--color-paper)',
-                    border: '1px solid var(--color-rule)',
-                  }}
-                >
+                <div className="coral-groove" role="group" aria-label="Network switcher">
                   {(['mainnet', 'testnet'] as const).map((netKey) => (
                     <button
                       key={netKey}
                       type="button"
+                      data-active={network === netKey}
                       onClick={() => setNetwork(netKey)}
-                      className="rounded-full px-3 py-1 capitalize transition-colors"
-                      style={{
-                        background: network === netKey ? 'var(--color-accent)' : 'transparent',
-                        color: network === netKey ? 'var(--color-accent-ink)' : 'var(--color-muted)',
-                      }}
+                      className="coral-groove-item capitalize"
+                      style={{ minHeight: 30, padding: '0 12px', fontSize: '0.75rem' }}
                     >
                       {netKey}
                     </button>
@@ -253,12 +222,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {address ? (
                   <Link
                     href="/app"
-                    className="rounded-full px-3.5 py-1.5 font-mono text-xs"
-                    style={{
-                      background: 'var(--color-paper)',
-                      border: '1px solid var(--color-rule)',
-                      color: 'var(--color-ink)',
-                    }}
+                    className="coral-btn-card fig"
+                    style={{ minHeight: 36, padding: '0 14px', fontSize: '0.75rem' }}
                   >
                     {shortKey(address, 5, 4)}
                   </Link>
@@ -269,8 +234,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       setError(null);
                       setConnectModalOpen(true);
                     }}
-                    className="dusk-btn-primary"
-                    style={{ minHeight: 38, padding: '0 16px', fontSize: '0.875rem' }}
+                    className="coral-btn-ink"
+                    style={{ minHeight: 36, padding: '0 16px', fontSize: '0.8125rem' }}
                   >
                     Connect wallet
                   </button>
@@ -281,9 +246,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <main className="flex-1">{children}</main>
         </div>
       ) : (
-        /* OPERATE-MODE DUSK DASHBOARD SHELL (/app, /ai, /shops, /proof) */
+        /* OPERATE-MODE DAYLIGHT CORAL DASHBOARD SHELL (/app, /ai, /shops, /proof) */
         <div className="flex min-h-screen" style={{ background: 'var(--color-paper)' }}>
-          {/* Desktop Sidebar */}
+          {/* Desktop Daylight Sidebar */}
           <aside
             className="no-print sticky top-0 hidden h-screen w-[256px] shrink-0 flex-col justify-between border-r px-5 py-6 lg:flex"
             style={{
@@ -295,20 +260,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link
                 href="/"
                 aria-label="StelPay home"
-                className="flex items-center gap-2.5 px-2 text-[1.125rem] font-semibold"
+                className="block px-2.5 font-display text-[1.25rem] font-semibold"
                 style={{ color: 'var(--color-ink)' }}
               >
-                <span
-                  className="h-3 w-3 rounded-full"
-                  style={{
-                    background:
-                      'radial-gradient(circle at 35% 35%, var(--color-accent-2), var(--color-accent))',
-                  }}
-                />
-                <span className="font-display">StelPay</span>
+                StelPay
               </Link>
 
-              <nav aria-label="Workspace navigation" className="mt-8 space-y-1">
+              <nav aria-label="Workspace navigation" className="mt-8 space-y-1.5">
                 {WORKSPACE_NAV.map((item) => {
                   const Icon = item.icon;
                   const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -316,71 +274,51 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <Link
                       key={item.href}
                       href={item.href}
-                      className="flex items-center justify-between rounded-xl px-3.5 py-2.5 text-[0.9375rem] font-medium transition-colors"
+                      className={`flex items-center justify-between rounded-[8px] px-3 py-2.5 text-[0.9375rem] font-medium transition-colors ${
+                        active ? 'coral-stock' : ''
+                      }`}
                       style={{
-                        background: active
-                          ? 'color-mix(in oklab, var(--color-accent) 14%, transparent)'
-                          : 'transparent',
                         color: active ? 'var(--color-ink)' : 'var(--color-muted)',
                       }}
                     >
                       <span className="flex items-center gap-3">
                         <Icon
                           className="h-4 w-4"
-                          style={{ color: active ? 'var(--color-accent)' : 'var(--color-muted)' }}
+                          style={{ color: active ? 'var(--color-accent-2)' : 'var(--color-muted)' }}
                         />
                         {item.label}
                       </span>
-                      {active ? (
-                        <span
-                          className="h-1.5 w-1.5 rounded-full"
-                          style={{ background: 'var(--color-accent)' }}
-                        />
-                      ) : null}
                     </Link>
                   );
                 })}
               </nav>
 
-              <div
-                className="mt-6 border-t pt-5"
-                style={{ borderColor: 'var(--color-rule)' }}
-              >
+              <div className="mt-6 border-t pt-5" style={{ borderColor: 'var(--color-rule)' }}>
                 <Link
                   href="/pay/kola-provisions"
-                  className="flex items-center justify-between rounded-xl px-3.5 py-2 text-sm transition-colors hover:opacity-90"
-                  style={{ color: 'var(--color-muted)' }}
+                  className="flex items-center justify-between px-3 py-2 text-sm transition-colors hover:underline"
+                  style={{
+                    color: 'var(--color-muted)',
+                    textDecorationColor: 'var(--color-accent-2)',
+                  }}
                 >
-                  <span>Guest checkout preview</span>
+                  <span>Guest checkout</span>
                   <ExternalLink className="h-3.5 w-3.5" />
                 </Link>
               </div>
             </div>
 
             {/* Sidebar Account Footer */}
-            <div
-              className="space-y-3 border-t pt-5"
-              style={{ borderColor: 'var(--color-rule)' }}
-            >
-              <div
-                role="group"
-                aria-label="Stellar network switcher"
-                className="grid grid-cols-2 rounded-full p-0.5 text-xs font-medium"
-                style={{
-                  background: 'var(--color-paper)',
-                  border: '1px solid var(--color-rule)',
-                }}
-              >
+            <div className="space-y-3 border-t pt-5" style={{ borderColor: 'var(--color-rule)' }}>
+              <div className="coral-groove-full" role="group" aria-label="Stellar network switcher">
                 {(['mainnet', 'testnet'] as const).map((netKey) => (
                   <button
                     key={netKey}
                     type="button"
+                    data-active={network === netKey}
                     onClick={() => setNetwork(netKey)}
-                    className="rounded-full py-1.5 capitalize transition-colors"
-                    style={{
-                      background: network === netKey ? 'var(--color-accent)' : 'transparent',
-                      color: network === netKey ? 'var(--color-accent-ink)' : 'var(--color-muted)',
-                    }}
+                    className="coral-groove-item capitalize"
+                    style={{ minHeight: 32, padding: '0 8px', fontSize: '0.8125rem' }}
                   >
                     {netKey}
                   </button>
@@ -388,23 +326,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
 
               {address ? (
-                <div
-                  className="rounded-xl p-3"
-                  style={{
-                    background: 'var(--color-paper)',
-                    border: '1px solid var(--color-rule)',
-                  }}
-                >
+                <div className="coral-stock p-3">
                   <div className="flex items-center justify-between gap-2">
                     <button
                       type="button"
                       onClick={copyAddress}
-                      className="flex items-center gap-1.5 font-mono text-xs"
+                      className="fig flex items-center gap-1.5 text-xs"
                       style={{ color: 'var(--color-ink)' }}
                     >
                       {shortKey(address, 5, 4)}
                       {copiedKey ? (
-                        <Check className="h-3.5 w-3.5" style={{ color: 'var(--color-accent)' }} />
+                        <Check className="h-3.5 w-3.5" style={{ color: 'var(--color-accent-2)' }} />
                       ) : (
                         <Copy className="h-3.5 w-3.5" style={{ color: 'var(--color-muted)' }} />
                       )}
@@ -414,17 +346,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       onClick={handleDisconnect}
                       aria-label="Disconnect wallet"
                       title="Disconnect wallet"
-                      className="rounded-md p-1 transition-opacity hover:opacity-75"
+                      className="rounded p-1 transition-opacity hover:opacity-70"
                       style={{ color: 'var(--color-muted)' }}
                     >
                       <LogOut className="h-3.5 w-3.5" />
                     </button>
                   </div>
-                  <div className="mt-2 flex items-baseline justify-between text-xs num">
+                  <div className="mt-2 flex items-baseline justify-between text-xs">
                     <span style={{ color: 'var(--color-muted)' }}>
                       {walletMode === 'freighter' ? 'Freighter' : 'Testnet session'}
                     </span>
-                    <span style={{ color: 'var(--color-ink-2)' }}>{balances.xlm} XLM</span>
+                    <span className="fig font-medium" style={{ color: 'var(--color-ink)' }}>
+                      {balances.xlm} XLM
+                    </span>
                   </div>
                 </div>
               ) : (
@@ -434,7 +368,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     setError(null);
                     setConnectModalOpen(true);
                   }}
-                  className="dusk-btn-primary w-full"
+                  className="coral-btn-ink w-full"
                   style={{ minHeight: 42, fontSize: '0.875rem' }}
                 >
                   Connect wallet
@@ -445,22 +379,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           {/* Main Dashboard Column */}
           <div className="flex min-w-0 flex-1 flex-col">
-            {/* Mobile Topbar */}
+            {/* Mobile Header */}
             <header
               className="no-print sticky top-0 z-[200] flex h-16 items-center justify-between border-b px-4 lg:hidden"
               style={{
-                background: 'var(--color-paper-2)',
+                background: 'var(--color-cotton)',
                 borderColor: 'var(--color-rule)',
               }}
             >
-              <Link href="/" className="flex items-center gap-2 font-display text-base font-semibold">
-                <span
-                  className="h-2.5 w-2.5 rounded-full"
-                  style={{
-                    background:
-                      'radial-gradient(circle at 35% 35%, var(--color-accent-2), var(--color-accent))',
-                  }}
-                />
+              <Link
+                href="/"
+                className="font-display text-lg font-semibold"
+                style={{ color: 'var(--color-ink)' }}
+              >
                 StelPay
               </Link>
               <div className="flex items-center gap-2">
@@ -468,11 +399,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <button
                     type="button"
                     onClick={copyAddress}
-                    className="rounded-full px-3 py-1 font-mono text-xs"
-                    style={{
-                      background: 'var(--color-paper)',
-                      border: '1px solid var(--color-rule)',
-                    }}
+                    className="coral-btn-card fig"
+                    style={{ minHeight: 34, padding: '0 12px', fontSize: '0.75rem' }}
                   >
                     {shortKey(address, 4, 4)}
                   </button>
@@ -483,7 +411,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       setError(null);
                       setConnectModalOpen(true);
                     }}
-                    className="dusk-btn-primary"
+                    className="coral-btn-ink"
                     style={{ minHeight: 34, padding: '0 14px', fontSize: '0.8125rem' }}
                   >
                     Connect
@@ -493,7 +421,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   type="button"
                   aria-label="Toggle navigation menu"
                   onClick={() => setMobileNavOpen((v) => !v)}
-                  className="rounded-lg p-2"
+                  className="rounded-md p-2"
                   style={{ color: 'var(--color-ink)' }}
                 >
                   {mobileNavOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -504,10 +432,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {mobileNavOpen ? (
               <div
                 className="no-print border-b px-4 py-3 lg:hidden"
-                style={{
-                  background: 'var(--color-paper-2)',
-                  borderColor: 'var(--color-rule)',
-                }}
+                style={{ background: 'var(--color-paper-2)', borderColor: 'var(--color-rule)' }}
               >
                 <div className="flex flex-col gap-1">
                   {WORKSPACE_NAV.map((item) => {
@@ -516,11 +441,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       <Link
                         key={item.href}
                         href={item.href}
-                        className="rounded-lg px-3 py-2 text-sm font-medium"
-                        style={{
-                          background: active ? 'var(--color-paper-3)' : 'transparent',
-                          color: active ? 'var(--color-ink)' : 'var(--color-muted)',
-                        }}
+                        className={`rounded-md px-3 py-2 text-sm font-medium ${active ? 'coral-stock' : ''}`}
+                        style={{ color: active ? 'var(--color-ink)' : 'var(--color-muted)' }}
                       >
                         {item.label}
                       </Link>
@@ -535,7 +457,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      {/* CONNECT WALLET MODAL */}
+      {/* CONNECT WALLET MODAL (Cotton stationery card) */}
       {connectModalOpen ? (
         <div
           role="dialog"
@@ -543,30 +465,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           aria-labelledby="connect-modal-title"
           className="fixed inset-0 z-[400] flex items-center justify-center p-4"
           style={{
-            background: 'color-mix(in oklab, var(--color-shade) 72%, transparent)',
-            backdropFilter: 'blur(8px)',
+            background: 'color-mix(in oklab, var(--color-ink) 40%, transparent)',
+            backdropFilter: 'blur(4px)',
           }}
         >
-          <div className="dusk-glass w-full max-w-md p-6">
+          <div className="coral-stock w-full max-w-md p-6 sm:p-7">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h2
                   id="connect-modal-title"
-                  className="font-display text-2xl font-medium"
+                  className="font-display text-2xl font-semibold"
                   style={{ color: 'var(--color-ink)' }}
                 >
                   Connect to Stellar
                 </h2>
                 <p className="mt-1.5 text-sm" style={{ color: 'var(--color-muted)' }}>
-                  Sign non-custodially on Mainnet or Testnet. Connecting takes you straight to your
-                  wallet dashboard.
+                  Non-custodial signing on Mainnet or Testnet. Connecting opens your Wallet
+                  dashboard directly.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setConnectModalOpen(false)}
                 aria-label="Close modal"
-                className="rounded-lg p-1.5"
+                className="rounded-md p-1.5"
                 style={{ color: 'var(--color-muted)' }}
               >
                 <X className="h-5 w-5" />
@@ -575,11 +497,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
             {error ? (
               <div
-                className="mt-4 rounded-xl px-3.5 py-2.5 text-sm"
+                className="mt-4 rounded-md border px-3.5 py-2.5 text-sm"
                 style={{
-                  background: 'color-mix(in oklab, var(--color-accent-2) 15%, transparent)',
+                  borderColor: 'var(--color-accent-2)',
                   color: 'var(--color-accent-2)',
-                  border: '1px solid color-mix(in oklab, var(--color-accent-2) 32%, transparent)',
+                  background: 'var(--color-paper)',
                 }}
               >
                 {error}
@@ -591,63 +513,38 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 type="button"
                 disabled={busy}
                 onClick={() => void handleFreighter()}
-                className="flex w-full items-center justify-between rounded-xl px-4 py-3.5 text-left transition-colors disabled:opacity-55"
-                style={{
-                  background: 'color-mix(in oklab, var(--color-light) 6%, transparent)',
-                  border: '1px solid var(--color-rule)',
-                }}
+                className="coral-btn-ink flex w-full items-center justify-between px-4 py-3.5 text-left"
+                style={{ minHeight: 64 }}
               >
-                <div className="flex items-center gap-3">
-                  <span
-                    className="flex h-10 w-10 items-center justify-center rounded-lg"
-                    style={{
-                      background: 'color-mix(in oklab, var(--color-accent) 16%, transparent)',
-                      color: 'var(--color-accent)',
-                    }}
-                  >
-                    <ShieldCheck className="h-5 w-5" />
+                <span className="flex items-center gap-3">
+                  <ShieldCheck className="h-5 w-5 shrink-0" />
+                  <span>
+                    <span className="block text-sm font-medium">Freighter browser wallet</span>
+                    <span className="block text-xs opacity-75">Stellar Mainnet USDC and XLM</span>
                   </span>
-                  <div>
-                    <div className="text-sm font-semibold" style={{ color: 'var(--color-ink)' }}>
-                      Freighter browser wallet
-                    </div>
-                    <div className="text-xs" style={{ color: 'var(--color-muted)' }}>
-                      Stellar Mainnet USDC &amp; XLM
-                    </div>
-                  </div>
-                </div>
-                <span className="text-xs font-semibold" style={{ color: 'var(--color-accent)' }}>
-                  Connect
                 </span>
+                <span className="text-xs font-medium">Connect</span>
               </button>
 
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => void handleCreateEmbedded()}
-                className="flex w-full items-center justify-between rounded-xl px-4 py-3.5 text-left transition-colors disabled:opacity-55"
-                style={{
-                  background: 'color-mix(in oklab, var(--color-accent) 12%, transparent)',
-                  border: '1px solid color-mix(in oklab, var(--color-accent) 34%, transparent)',
-                }}
+                className="coral-btn-card flex w-full items-center justify-between px-4 py-3.5 text-left"
+                style={{ minHeight: 64 }}
               >
-                <div className="flex items-center gap-3">
-                  <span
-                    className="flex h-10 w-10 items-center justify-center rounded-lg"
-                    style={{ background: 'var(--color-accent)', color: 'var(--color-accent-ink)' }}
-                  >
-                    <KeyRound className="h-5 w-5" />
-                  </span>
-                  <div>
-                    <div className="text-sm font-semibold" style={{ color: 'var(--color-ink)' }}>
+                <span className="flex items-center gap-3">
+                  <KeyRound className="h-5 w-5 shrink-0" style={{ color: 'var(--color-accent-2)' }} />
+                  <span>
+                    <span className="block text-sm font-medium" style={{ color: 'var(--color-ink)' }}>
                       Testnet demo wallet (+10,000 XLM)
-                    </div>
-                    <div className="text-xs" style={{ color: 'var(--color-ink-2)' }}>
-                      Ephemeral session key auto-funded by Friendbot
-                    </div>
-                  </div>
-                </div>
-                <span className="text-xs font-semibold" style={{ color: 'var(--color-accent)' }}>
+                    </span>
+                    <span className="block text-xs" style={{ color: 'var(--color-muted)' }}>
+                      Session key auto-funded by Friendbot
+                    </span>
+                  </span>
+                </span>
+                <span className="text-xs font-medium" style={{ color: 'var(--color-accent-2)' }}>
                   {busy ? 'Creating…' : 'Start'}
                 </span>
               </button>
@@ -673,7 +570,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     value={importSecret}
                     onChange={(e) => setImportSecret(e.target.value)}
                     placeholder="S…"
-                    className="dusk-input font-mono text-xs"
+                    className="coral-input fig text-xs"
                   />
                   <div className="flex justify-end gap-2">
                     <button
@@ -687,8 +584,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <button
                       type="submit"
                       disabled={busy || !importSecret.trim()}
-                      className="dusk-btn-primary"
-                      style={{ minHeight: 34, padding: '0 14px', fontSize: '0.8125rem' }}
+                      className="coral-btn-ink"
+                      style={{ minHeight: 36, padding: '0 14px', fontSize: '0.8125rem' }}
                     >
                       Import
                     </button>

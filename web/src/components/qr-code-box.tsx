@@ -17,7 +17,7 @@ export function QrCodeBox({ value, size = 188, label }: QrCodeBoxProps) {
     QRCode.toDataURL(value, {
       width: size * 2,
       margin: 2,
-      color: { dark: '#141722', light: '#ffffff' },
+      color: { dark: '#211c19', light: '#fcfbf9' },
       errorCorrectionLevel: 'M',
     })
       .then((url) => {
@@ -32,30 +32,30 @@ export function QrCodeBox({ value, size = 188, label }: QrCodeBoxProps) {
   }, [value, size]);
 
   return (
-    <div className="dusk-well-card inline-flex flex-col items-center gap-2.5 p-4">
+    <div className="coral-stock inline-flex flex-col items-center gap-2.5 p-4">
       {dataUrl ? (
         <img
           src={dataUrl}
           alt={label || 'Stellar payment QR code'}
           width={size}
           height={size}
-          className="block rounded-lg"
+          className="block rounded-md"
         />
       ) : (
         <div
           style={{
             width: size,
             height: size,
-            background: 'var(--color-well-2)',
-            color: 'var(--color-well-muted)',
+            background: 'var(--color-paper-2)',
+            color: 'var(--color-muted)',
           }}
-          className="flex items-center justify-center rounded-lg text-xs"
+          className="flex items-center justify-center rounded-md text-xs"
         >
           Generating QR…
         </div>
       )}
       {label ? (
-        <span className="text-xs font-medium" style={{ color: 'var(--color-well-muted)' }}>
+        <span className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
           {label}
         </span>
       ) : null}

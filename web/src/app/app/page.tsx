@@ -37,11 +37,6 @@ interface CountryRail {
   defaultFiat: number;
 }
 
-function splitNum(v: string): { whole: string; frac: string } {
-  const [w, f = '00'] = v.split('.');
-  return { whole: w, frac: f };
-}
-
 export default function WalletAppPage() {
   const {
     network,
@@ -322,7 +317,10 @@ export default function WalletAppPage() {
       return;
     }
     if (!resolvedPayee) {
-      setSendFeedback({ ok: false, error: 'Enter a registered @handle or valid Stellar G… address.' });
+      setSendFeedback({
+        ok: false,
+        error: 'Enter a registered @handle or valid Stellar G… address.',
+      });
       return;
     }
     setSendBusy(true);
@@ -378,28 +376,25 @@ export default function WalletAppPage() {
       })
     : '';
 
-  const usdc = splitNum(balances.usdc);
-  const xlm = splitNum(balances.xlm);
-
   return (
     <div className="mx-auto max-w-5xl px-5 py-8 sm:px-8 sm:py-10">
-      {/* Header & Account Balances */}
-      <section className="dusk-panel p-6 sm:p-8">
+      {/* Account Balance Stationery Sheet */}
+      <section className="coral-stock p-6 sm:p-8">
         {!address ? (
           <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
             <div>
-              <h1 className="font-display text-3xl font-medium" style={{ color: 'var(--color-ink)' }}>
+              <h1 className="font-display text-3xl" style={{ color: 'var(--color-print)' }}>
                 Wallet workspace
               </h1>
               <p className="mt-2 max-w-xl text-sm" style={{ color: 'var(--color-muted)' }}>
-                Connect Freighter for Stellar Mainnet USDC and XLM, or open an ephemeral Testnet
-                demo wallet pre-funded by Friendbot.
+                Connect Freighter for Stellar Mainnet USDC and XLM, or start a Testnet demo wallet
+                auto-funded by Friendbot.
               </p>
             </div>
             <button
               type="button"
               onClick={() => setConnectModalOpen(true)}
-              className="dusk-btn-primary shrink-0"
+              className="coral-btn-ink shrink-0"
             >
               <Wallet className="h-4 w-4" />
               Connect wallet
@@ -410,15 +405,7 @@ export default function WalletAppPage() {
             <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-start">
               <div>
                 <div className="flex flex-wrap items-center gap-3 text-sm">
-                  <span
-                    className="rounded-full px-3 py-0.5 text-xs font-medium capitalize"
-                    style={{
-                      background: 'color-mix(in oklab, var(--color-accent) 16%, transparent)',
-                      color: 'var(--color-accent)',
-                    }}
-                  >
-                    Stellar {network}
-                  </span>
+                  <span className="coral-outline-tag capitalize">Stellar {network}</span>
                   <button
                     type="button"
                     onClick={() => {
@@ -426,12 +413,12 @@ export default function WalletAppPage() {
                       setCopiedAddr(true);
                       setTimeout(() => setCopiedAddr(false), 1600);
                     }}
-                    className="inline-flex items-center gap-1.5 font-mono text-xs"
+                    className="fig inline-flex items-center gap-1.5 text-xs"
                     style={{ color: 'var(--color-ink-2)' }}
                   >
                     {shortKey(address, 8, 6)}
                     {copiedAddr ? (
-                      <Check className="h-3.5 w-3.5" style={{ color: 'var(--color-accent)' }} />
+                      <Check className="h-3.5 w-3.5" style={{ color: 'var(--color-accent-2)' }} />
                     ) : (
                       <Copy className="h-3.5 w-3.5" style={{ color: 'var(--color-muted)' }} />
                     )}
@@ -440,21 +427,25 @@ export default function WalletAppPage() {
 
                 <div className="mt-5 flex flex-wrap items-baseline gap-10">
                   <div>
-                    <div className="text-xs" style={{ color: 'var(--color-muted)' }}>
+                    <div className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
                       Circle USDC
                     </div>
-                    <div className="mt-1 font-display text-4xl font-medium num" style={{ color: 'var(--color-ink)' }}>
-                      ${usdc.whole}
-                      <span className="text-2xl" style={{ color: 'var(--color-muted)' }}>.{usdc.frac}</span>
+                    <div
+                      className="fig mt-1 text-4xl font-semibold"
+                      style={{ color: 'var(--color-print)' }}
+                    >
+                      ${balances.usdc}
                     </div>
                   </div>
                   <div>
-                    <div className="text-xs" style={{ color: 'var(--color-muted)' }}>
+                    <div className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
                       Native XLM
                     </div>
-                    <div className="mt-1 font-display text-4xl font-medium num" style={{ color: 'var(--color-ink-2)' }}>
-                      {xlm.whole}
-                      <span className="text-2xl" style={{ color: 'var(--color-muted)' }}>.{xlm.frac}</span>
+                    <div
+                      className="fig mt-1 text-4xl font-semibold"
+                      style={{ color: 'var(--color-ink-2)' }}
+                    >
+                      {balances.xlm}
                     </div>
                   </div>
                 </div>
@@ -465,8 +456,8 @@ export default function WalletAppPage() {
                   type="button"
                   onClick={() => void refreshAccount()}
                   disabled={loadingAccount}
-                  className="dusk-btn-ghost"
-                  style={{ minHeight: 38, padding: '0 14px', fontSize: '0.875rem' }}
+                  className="coral-btn-card"
+                  style={{ minHeight: 40, padding: '0 14px', fontSize: '0.875rem' }}
                 >
                   <RefreshCw className={`h-3.5 w-3.5 ${loadingAccount ? 'animate-spin' : ''}`} />
                   Refresh
@@ -476,8 +467,8 @@ export default function WalletAppPage() {
                     type="button"
                     disabled={actionBusy}
                     onClick={() => void handleFriendbot()}
-                    className="dusk-btn-primary"
-                    style={{ minHeight: 38, padding: '0 16px', fontSize: '0.875rem' }}
+                    className="coral-btn-ink"
+                    style={{ minHeight: 40, padding: '0 16px', fontSize: '0.875rem' }}
                   >
                     <Sparkles className="h-3.5 w-3.5" />
                     Fund 10,000 XLM
@@ -488,8 +479,8 @@ export default function WalletAppPage() {
                     type="button"
                     disabled={actionBusy}
                     onClick={() => void handleEnableUsdc()}
-                    className="dusk-btn-primary"
-                    style={{ minHeight: 38, padding: '0 16px', fontSize: '0.875rem' }}
+                    className="coral-btn-ink"
+                    style={{ minHeight: 40, padding: '0 16px', fontSize: '0.875rem' }}
                   >
                     Enable USDC trustline
                   </button>
@@ -499,10 +490,11 @@ export default function WalletAppPage() {
 
             {friendbotMsg ? (
               <div
-                className="rounded-xl px-4 py-2.5 text-xs"
+                className="rounded-[6px] border px-4 py-2.5 text-xs"
                 style={{
-                  background: 'color-mix(in oklab, var(--color-accent) 12%, transparent)',
-                  color: 'var(--color-accent)',
+                  background: 'var(--color-paper)',
+                  borderColor: 'var(--color-rule-2)',
+                  color: 'var(--color-print)',
                 }}
               >
                 {friendbotMsg}
@@ -510,17 +502,18 @@ export default function WalletAppPage() {
             ) : null}
             {trustMsg ? (
               <div
-                className="rounded-xl px-4 py-2.5 text-xs"
+                className="rounded-[6px] border px-4 py-2.5 text-xs"
                 style={{
-                  background: 'color-mix(in oklab, var(--color-accent-2) 12%, transparent)',
-                  color: 'var(--color-accent-2)',
+                  background: 'var(--color-paper)',
+                  borderColor: 'var(--color-paid)',
+                  color: 'var(--color-paid)',
                 }}
               >
                 {trustMsg}
               </div>
             ) : null}
 
-            {/* SEP-2 Tag Registration Row */}
+            {/* SEP-2 Handle Registration Row */}
             <form
               onSubmit={(e) => void handleClaimHandle(e)}
               className="flex flex-col gap-3 border-t pt-5 sm:flex-row sm:items-center"
@@ -530,18 +523,18 @@ export default function WalletAppPage() {
                 Claim tag
               </span>
               <div
-                className="flex items-center rounded-xl px-3"
-                style={{ background: 'var(--color-paper)', border: '1px solid var(--color-rule)' }}
+                className="flex items-center rounded-[6px] border px-3"
+                style={{ background: 'var(--color-cotton)', borderColor: 'var(--color-rule-2)' }}
               >
                 <input
                   type="text"
                   value={claimHandle}
                   onChange={(e) => setClaimHandle(e.target.value)}
                   placeholder="yourname"
-                  className="w-32 bg-transparent py-2 font-mono text-xs focus:outline-none"
-                  style={{ color: 'var(--color-ink)' }}
+                  className="fig w-28 bg-transparent py-2 text-xs focus:outline-none"
+                  style={{ color: 'var(--color-print)' }}
                 />
-                <span className="font-mono text-xs" style={{ color: 'var(--color-muted)' }}>
+                <span className="fig text-xs" style={{ color: 'var(--color-muted)' }}>
                   *stelpay.xyz
                 </span>
               </div>
@@ -550,19 +543,19 @@ export default function WalletAppPage() {
                 value={claimName}
                 onChange={(e) => setClaimName(e.target.value)}
                 placeholder="Display name"
-                className="dusk-input max-w-[200px]"
+                className="coral-input max-w-[200px]"
                 style={{ minHeight: 38, fontSize: '0.875rem' }}
               />
               <button
                 type="submit"
                 disabled={!claimHandle.trim()}
-                className="dusk-btn-ghost"
+                className="coral-btn-card"
                 style={{ minHeight: 38, padding: '0 16px', fontSize: '0.875rem' }}
               >
                 Register
               </button>
               {claimStatus ? (
-                <span className="text-xs" style={{ color: 'var(--color-accent)' }}>
+                <span className="text-xs font-medium" style={{ color: 'var(--color-accent-2)' }}>
                   {claimStatus}
                 </span>
               ) : null}
@@ -571,60 +564,59 @@ export default function WalletAppPage() {
         )}
       </section>
 
-      {/* Dusk Ruled Tab Bar (never boxed segments) */}
-      <div
-        className="mt-8 flex gap-6 overflow-x-auto border-b"
-        style={{ borderColor: 'var(--color-rule)' }}
-      >
-        {(
-          [
-            { id: 'deposit', label: 'Deposit', icon: ArrowDownLeft },
-            { id: 'send', label: 'Send & DEX path', icon: ArrowUpRight },
-            { id: 'withdraw', label: 'Withdraw to bank', icon: Building2 },
-            { id: 'activity', label: 'Ledger activity', icon: RefreshCw },
-          ] as const
-        ).map((item) => {
-          const Icon = item.icon;
-          const active = tab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setTab(item.id)}
-              className="relative flex items-center gap-2 whitespace-nowrap pb-3.5 text-sm font-medium transition-colors"
-              style={{ color: active ? 'var(--color-ink)' : 'var(--color-muted)' }}
-            >
-              <Icon
-                className="h-4 w-4"
-                style={{ color: active ? 'var(--color-accent)' : 'var(--color-muted)' }}
-              />
-              {item.label}
-              {active ? (
-                <span
-                  className="absolute inset-x-0 bottom-0 h-[2px] rounded-full"
-                  style={{ background: 'var(--color-accent)' }}
+      {/* Coral Pressed Groove Tab Switcher */}
+      <div className="mt-7 overflow-x-auto pb-1">
+        <div className="coral-groove" role="tablist" aria-label="Wallet operations">
+          {(
+            [
+              { id: 'deposit', label: 'Deposit', icon: ArrowDownLeft },
+              { id: 'send', label: 'Send & DEX path', icon: ArrowUpRight },
+              { id: 'withdraw', label: 'Withdraw to bank', icon: Building2 },
+              { id: 'activity', label: 'Ledger activity', icon: RefreshCw },
+            ] as const
+          ).map((item) => {
+            const Icon = item.icon;
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                data-active={active}
+                onClick={() => setTab(item.id)}
+                className="coral-groove-item inline-flex items-center gap-2 whitespace-nowrap"
+              >
+                <Icon
+                  className="h-3.5 w-3.5"
+                  style={{ color: active ? 'var(--color-accent-2)' : 'var(--color-muted)' }}
                 />
-              ) : null}
-            </button>
-          );
-        })}
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* TAB 1: DEPOSIT */}
       {tab === 'deposit' ? (
         <div className="mt-6 grid gap-6 lg:grid-cols-12">
-          <section className="dusk-panel p-6 lg:col-span-7">
-            <h2 className="font-display text-2xl font-medium" style={{ color: 'var(--color-ink)' }}>
+          <section className="coral-stock p-6 sm:p-7 lg:col-span-7">
+            <h2 className="font-display text-2xl" style={{ color: 'var(--color-print)' }}>
               African bank and mobile money to USDC
             </h2>
             <p className="mt-1.5 text-sm" style={{ color: 'var(--color-muted)' }}>
-              Direct settlement to native Stellar Mainnet Circle USDC via Switch stellar:usdc.
+              Direct settlement into native Stellar Mainnet Circle USDC via Switch stellar:usdc.
             </p>
 
             <form onSubmit={(e) => void handleCreateDeposit(e)} className="mt-6 space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="dep-country" className="block text-sm" style={{ color: 'var(--color-ink-2)' }}>
+                  <label
+                    htmlFor="dep-country"
+                    className="block text-sm font-medium"
+                    style={{ color: 'var(--color-ink-2)' }}
+                  >
                     Country
                   </label>
                   <select
@@ -636,7 +628,7 @@ export default function WalletAppPage() {
                       const match = countries.find((c) => c.code === nextCode);
                       if (match) setDepAmount(String(match.defaultFiat));
                     }}
-                    className="dusk-input mt-1.5"
+                    className="coral-input mt-1.5"
                   >
                     {(countries.length > 0
                       ? countries
@@ -652,11 +644,7 @@ export default function WalletAppPage() {
                           },
                         ]
                     ).map((c) => (
-                      <option
-                        key={c.code}
-                        value={c.code}
-                        style={{ background: '#181b24', color: '#f5f4f0' }}
-                      >
+                      <option key={c.code} value={c.code}>
                         {c.name} ({c.currency})
                       </option>
                     ))}
@@ -664,7 +652,11 @@ export default function WalletAppPage() {
                 </div>
 
                 <div>
-                  <label htmlFor="dep-amount" className="block text-sm" style={{ color: 'var(--color-ink-2)' }}>
+                  <label
+                    htmlFor="dep-amount"
+                    className="block text-sm font-medium"
+                    style={{ color: 'var(--color-ink-2)' }}
+                  >
                     Amount ({depQuote?.currency || 'NGN'})
                   </label>
                   <input
@@ -673,7 +665,7 @@ export default function WalletAppPage() {
                     min={1}
                     value={depAmount}
                     onChange={(e) => setDepAmount(e.target.value)}
-                    className="dusk-input mt-1.5 font-mono num"
+                    className="coral-input fig mt-1.5"
                   />
                 </div>
               </div>
@@ -684,14 +676,17 @@ export default function WalletAppPage() {
                   style={{ borderColor: 'var(--color-rule)' }}
                 >
                   <div>
-                    <div className="text-xs" style={{ color: 'var(--color-muted)' }}>
+                    <div className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
                       Estimated Mainnet USDC
                     </div>
-                    <div className="mt-0.5 font-display text-3xl font-medium num" style={{ color: 'var(--color-ink)' }}>
+                    <div
+                      className="fig mt-0.5 text-3xl font-semibold"
+                      style={{ color: 'var(--color-print)' }}
+                    >
                       {depQuote.destinationAmount.toFixed(2)} USDC
                     </div>
                   </div>
-                  <div className="font-mono text-xs num" style={{ color: 'var(--color-muted)' }}>
+                  <div className="fig text-xs" style={{ color: 'var(--color-muted)' }}>
                     1 USDC ≈ {depQuote.rate.toLocaleString()} {depQuote.currency}
                   </div>
                 </div>
@@ -699,17 +694,18 @@ export default function WalletAppPage() {
 
               {depError ? (
                 <div
-                  className="rounded-xl px-4 py-2.5 text-sm"
+                  className="rounded-[6px] border px-4 py-2.5 text-sm"
                   style={{
-                    background: 'color-mix(in oklab, var(--color-accent-2) 14%, transparent)',
-                    color: 'var(--color-accent-2)',
+                    background: 'var(--color-paper)',
+                    borderColor: 'var(--color-paid)',
+                    color: 'var(--color-paid)',
                   }}
                 >
                   {depError}
                 </div>
               ) : null}
 
-              <button type="submit" disabled={depBusy} className="dusk-btn-primary w-full">
+              <button type="submit" disabled={depBusy} className="coral-btn-ink w-full">
                 {depBusy
                   ? 'Generating deposit details…'
                   : address
@@ -720,36 +716,36 @@ export default function WalletAppPage() {
 
             {depResult ? (
               <div
-                className="mt-5 rounded-xl p-4 text-sm"
+                className="mt-5 rounded-[6px] border p-4 text-sm"
                 style={{
-                  background: 'color-mix(in oklab, var(--color-accent) 10%, transparent)',
-                  border: '1px solid color-mix(in oklab, var(--color-accent) 26%, transparent)',
+                  background: 'var(--color-paper)',
+                  borderColor: 'var(--color-rule-2)',
                 }}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-medium" style={{ color: 'var(--color-ink)' }}>
-                    Reference <span className="font-mono">{depResult.reference}</span>
+                  <span className="font-medium" style={{ color: 'var(--color-print)' }}>
+                    Reference <span className="fig">{depResult.reference}</span>
                   </span>
-                  <span className="text-xs" style={{ color: 'var(--color-accent)' }}>
+                  <span className="coral-outline-tag">
                     {depResult.live ? 'Live Switch' : 'Sandbox preview'}
                   </span>
                 </div>
                 <dl className="mt-3 grid gap-2 text-xs sm:grid-cols-3">
                   <div>
                     <dt style={{ color: 'var(--color-muted)' }}>Bank</dt>
-                    <dd className="mt-0.5 font-medium" style={{ color: 'var(--color-ink)' }}>
+                    <dd className="mt-0.5 font-medium" style={{ color: 'var(--color-print)' }}>
                       {depResult.bankName}
                     </dd>
                   </div>
                   <div>
                     <dt style={{ color: 'var(--color-muted)' }}>Account number</dt>
-                    <dd className="mt-0.5 font-mono" style={{ color: 'var(--color-ink)' }}>
+                    <dd className="fig mt-0.5" style={{ color: 'var(--color-print)' }}>
                       {depResult.accountNumber}
                     </dd>
                   </div>
                   <div>
                     <dt style={{ color: 'var(--color-muted)' }}>Beneficiary</dt>
-                    <dd className="mt-0.5" style={{ color: 'var(--color-ink)' }}>
+                    <dd className="mt-0.5" style={{ color: 'var(--color-print)' }}>
                       {depResult.accountName}
                     </dd>
                   </div>
@@ -758,12 +754,11 @@ export default function WalletAppPage() {
             ) : null}
           </section>
 
-          {/* Bone Well for Direct Stellar SEP-7 QR */}
-          <section className="dusk-well p-6 lg:col-span-5">
-            <h2 className="font-display text-2xl font-medium" style={{ color: 'var(--color-well-ink)' }}>
+          <section className="coral-stock p-6 sm:p-7 lg:col-span-5">
+            <h2 className="font-display text-2xl" style={{ color: 'var(--color-print)' }}>
               Direct Stellar QR
             </h2>
-            <p className="mt-1 text-sm" style={{ color: 'var(--color-well-muted)' }}>
+            <p className="mt-1 text-sm" style={{ color: 'var(--color-muted)' }}>
               Scan from Lobstr, Freighter, or any SEP-7 wallet.
             </p>
             <div className="mt-6 flex flex-col items-center">
@@ -775,14 +770,14 @@ export default function WalletAppPage() {
                     label={`${shortKey(address, 7, 5)} (${network})`}
                   />
                   <p
-                    className="mt-4 break-all text-center font-mono text-xs"
-                    style={{ color: 'var(--color-well-muted)' }}
+                    className="fig mt-4 break-all text-center text-xs"
+                    style={{ color: 'var(--color-muted)' }}
                   >
                     {address}
                   </p>
                 </>
               ) : (
-                <div className="py-10 text-center text-sm" style={{ color: 'var(--color-well-muted)' }}>
+                <div className="py-10 text-center text-sm" style={{ color: 'var(--color-muted)' }}>
                   Connect a wallet to generate your Stellar receive QR.
                 </div>
               )}
@@ -793,8 +788,8 @@ export default function WalletAppPage() {
 
       {/* TAB 2: SEND & HORIZON DEX */}
       {tab === 'send' ? (
-        <section className="dusk-panel mt-6 max-w-2xl p-6 sm:p-7">
-          <h2 className="font-display text-2xl font-medium" style={{ color: 'var(--color-ink)' }}>
+        <section className="coral-stock mt-6 max-w-2xl p-6 sm:p-7">
+          <h2 className="font-display text-2xl" style={{ color: 'var(--color-print)' }}>
             Send with Confirmation of Payee
           </h2>
           <p className="mt-1.5 text-sm" style={{ color: 'var(--color-muted)' }}>
@@ -804,7 +799,11 @@ export default function WalletAppPage() {
 
           <form onSubmit={(e) => void handleSendSubmit(e)} className="mt-6 space-y-4">
             <div>
-              <label htmlFor="send-to" className="block text-sm" style={{ color: 'var(--color-ink-2)' }}>
+              <label
+                htmlFor="send-to"
+                className="block text-sm font-medium"
+                style={{ color: 'var(--color-ink-2)' }}
+              >
                 Recipient tag or Stellar key
               </label>
               <input
@@ -813,29 +812,31 @@ export default function WalletAppPage() {
                 value={recipientInput}
                 onChange={(e) => setRecipientInput(e.target.value)}
                 placeholder="kola_shop or G…"
-                className="dusk-input mt-1.5 font-mono text-sm"
+                className="coral-input fig mt-1.5 text-sm"
               />
               {resolvedPayee ? (
                 <div
-                  className="mt-2.5 flex items-center justify-between rounded-xl px-3.5 py-2.5 text-xs"
+                  className="mt-2.5 flex items-center justify-between rounded-[6px] border px-3.5 py-2.5 text-xs"
                   style={{
-                    background: resolvedPayee.verified
-                      ? 'color-mix(in oklab, var(--color-accent) 12%, transparent)'
-                      : 'color-mix(in oklab, var(--color-accent-2) 12%, transparent)',
-                    color: resolvedPayee.verified
-                      ? 'var(--color-accent)'
-                      : 'var(--color-accent-2)',
+                    background: 'var(--color-paper)',
+                    borderColor: resolvedPayee.verified
+                      ? 'var(--color-rule-2)'
+                      : 'var(--color-paid)',
+                    color: resolvedPayee.verified ? 'var(--color-print)' : 'var(--color-paid)',
                   }}
                 >
                   <span className="flex items-center gap-2">
                     {resolvedPayee.verified ? (
-                      <CheckCircle2 className="h-4 w-4 shrink-0" />
+                      <CheckCircle2
+                        className="h-4 w-4 shrink-0"
+                        style={{ color: 'var(--color-accent-2)' }}
+                      />
                     ) : (
                       <ShieldAlert className="h-4 w-4 shrink-0" />
                     )}
                     <span>
                       <strong>{resolvedPayee.displayName}</strong>{' '}
-                      <span className="font-mono opacity-80">
+                      <span className="fig opacity-80">
                         {shortKey(resolvedPayee.accountId, 7, 5)}
                       </span>
                     </span>
@@ -849,26 +850,30 @@ export default function WalletAppPage() {
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label htmlFor="send-asset" className="block text-sm" style={{ color: 'var(--color-ink-2)' }}>
+                <label
+                  htmlFor="send-asset"
+                  className="block text-sm font-medium"
+                  style={{ color: 'var(--color-ink-2)' }}
+                >
                   Asset
                 </label>
                 <select
                   id="send-asset"
                   value={sendAsset}
                   onChange={(e) => setSendAsset(e.target.value as 'XLM' | 'USDC')}
-                  className="dusk-input mt-1.5"
+                  className="coral-input mt-1.5"
                 >
-                  <option value="XLM" style={{ background: '#181b24', color: '#f5f4f0' }}>
-                    XLM (Native Stellar)
-                  </option>
-                  <option value="USDC" style={{ background: '#181b24', color: '#f5f4f0' }}>
-                    USDC (Circle Stellar)
-                  </option>
+                  <option value="XLM">XLM (Native Stellar)</option>
+                  <option value="USDC">USDC (Circle Stellar)</option>
                 </select>
               </div>
 
               <div>
-                <label htmlFor="send-amt" className="block text-sm" style={{ color: 'var(--color-ink-2)' }}>
+                <label
+                  htmlFor="send-amt"
+                  className="block text-sm font-medium"
+                  style={{ color: 'var(--color-ink-2)' }}
+                >
                   Amount ({sendAsset})
                 </label>
                 <input
@@ -878,26 +883,23 @@ export default function WalletAppPage() {
                   min="0.01"
                   value={sendAmount}
                   onChange={(e) => setSendAmount(e.target.value)}
-                  className="dusk-input mt-1.5 font-mono num"
+                  className="coral-input fig mt-1.5"
                 />
               </div>
             </div>
 
             {sendAsset === 'USDC' ? (
-              <div
-                className="border-t pt-4"
-                style={{ borderColor: 'var(--color-rule)' }}
-              >
+              <div className="border-t pt-4" style={{ borderColor: 'var(--color-rule)' }}>
                 <label className="flex cursor-pointer items-start gap-3">
                   <input
                     type="checkbox"
                     checked={usePathAutoFx}
                     onChange={(e) => setUsePathAutoFx(e.target.checked)}
                     className="mt-1 h-4 w-4"
-                    style={{ accentColor: 'var(--color-accent)' }}
+                    style={{ accentColor: 'var(--color-accent-2)' }}
                   />
                   <div>
-                    <div className="text-sm font-medium" style={{ color: 'var(--color-ink)' }}>
+                    <div className="text-sm font-medium" style={{ color: 'var(--color-print)' }}>
                       Pay with XLM so recipient gets exact {sendAmount} USDC
                     </div>
                     <p className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
@@ -906,7 +908,7 @@ export default function WalletAppPage() {
                   </div>
                 </label>
                 {usePathAutoFx && pathQuote ? (
-                  <p className="mt-2.5 pl-7 font-mono text-xs num" style={{ color: 'var(--color-accent)' }}>
+                  <p className="fig mt-2.5 pl-7 text-xs" style={{ color: 'var(--color-accent-2)' }}>
                     {pathQuote.available && pathQuote.sourceXlm
                       ? `Live DEX quote: ~${pathQuote.sourceXlm} XLM (max ${pathQuote.maxSourceXlmWithSlippage} XLM)`
                       : pathQuote.note || 'Checking Horizon DEX…'}
@@ -916,7 +918,11 @@ export default function WalletAppPage() {
             ) : null}
 
             <div>
-              <label htmlFor="send-memo" className="block text-sm" style={{ color: 'var(--color-ink-2)' }}>
+              <label
+                htmlFor="send-memo"
+                className="block text-sm font-medium"
+                style={{ color: 'var(--color-ink-2)' }}
+              >
                 Ledger memo (up to 28 bytes)
               </label>
               <input
@@ -925,11 +931,11 @@ export default function WalletAppPage() {
                 maxLength={28}
                 value={sendMemo}
                 onChange={(e) => setSendMemo(e.target.value)}
-                className="dusk-input mt-1.5"
+                className="coral-input mt-1.5"
               />
             </div>
 
-            <button type="submit" disabled={sendBusy} className="dusk-btn-primary w-full">
+            <button type="submit" disabled={sendBusy} className="coral-btn-ink w-full">
               {sendBusy
                 ? 'Signing and broadcasting…'
                 : address
@@ -939,22 +945,25 @@ export default function WalletAppPage() {
 
             {sendFeedback ? (
               <div
-                className="rounded-xl px-4 py-3 text-sm"
+                className="rounded-[6px] border px-4 py-3 text-sm"
                 style={{
-                  background: sendFeedback.ok
-                    ? 'color-mix(in oklab, var(--color-accent) 12%, transparent)'
-                    : 'color-mix(in oklab, var(--color-accent-2) 14%, transparent)',
-                  color: sendFeedback.ok ? 'var(--color-accent)' : 'var(--color-accent-2)',
+                  background: 'var(--color-paper)',
+                  borderColor: sendFeedback.ok ? 'var(--color-rule-2)' : 'var(--color-paid)',
+                  color: sendFeedback.ok ? 'var(--color-print)' : 'var(--color-paid)',
                 }}
               >
                 {sendFeedback.ok && sendFeedback.txHash ? (
-                  <div className="flex items-center justify-between gap-2">
-                    <span>Confirmed on Stellar ledger.</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="flex items-center gap-3">
+                      <span className="coral-stamp text-sm">Settled</span>
+                      <span>Confirmed on Stellar ledger.</span>
+                    </span>
                     <a
                       href={sendFeedback.explorerUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 font-mono text-xs underline"
+                      className="fig inline-flex items-center gap-1 text-xs underline"
+                      style={{ textDecorationColor: 'var(--color-accent-2)' }}
                     >
                       {shortKey(sendFeedback.txHash, 10, 8)}
                       <ExternalLink className="h-3.5 w-3.5" />
@@ -971,8 +980,8 @@ export default function WalletAppPage() {
 
       {/* TAB 3: WITHDRAW */}
       {tab === 'withdraw' ? (
-        <section className="dusk-panel mt-6 max-w-2xl p-6 sm:p-7">
-          <h2 className="font-display text-2xl font-medium" style={{ color: 'var(--color-ink)' }}>
+        <section className="coral-stock mt-6 max-w-2xl p-6 sm:p-7">
+          <h2 className="font-display text-2xl" style={{ color: 'var(--color-print)' }}>
             Withdraw USDC to 360+ Nigerian banks
           </h2>
           <p className="mt-1.5 text-sm" style={{ color: 'var(--color-muted)' }}>
@@ -982,7 +991,11 @@ export default function WalletAppPage() {
           <div className="mt-6 space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label htmlFor="wd-bank" className="block text-sm" style={{ color: 'var(--color-ink-2)' }}>
+                <label
+                  htmlFor="wd-bank"
+                  className="block text-sm font-medium"
+                  style={{ color: 'var(--color-ink-2)' }}
+                >
                   Bank
                 </label>
                 <select
@@ -992,14 +1005,10 @@ export default function WalletAppPage() {
                     setBankCode(e.target.value);
                     setAcctHolder(null);
                   }}
-                  className="dusk-input mt-1.5"
+                  className="coral-input mt-1.5"
                 >
                   {banks.map((b) => (
-                    <option
-                      key={b.code}
-                      value={b.code}
-                      style={{ background: '#181b24', color: '#f5f4f0' }}
-                    >
+                    <option key={b.code} value={b.code}>
                       {b.name}
                     </option>
                   ))}
@@ -1007,7 +1016,11 @@ export default function WalletAppPage() {
               </div>
 
               <div>
-                <label htmlFor="wd-acct" className="block text-sm" style={{ color: 'var(--color-ink-2)' }}>
+                <label
+                  htmlFor="wd-acct"
+                  className="block text-sm font-medium"
+                  style={{ color: 'var(--color-ink-2)' }}
+                >
                   10-digit NUBAN account
                 </label>
                 <div className="mt-1.5 flex gap-2">
@@ -1018,14 +1031,14 @@ export default function WalletAppPage() {
                     value={acctNumber}
                     onChange={(e) => setAcctNumber(e.target.value.replace(/\D/g, ''))}
                     placeholder="0123456789"
-                    className="dusk-input font-mono"
+                    className="coral-input fig"
                   />
                   <button
                     type="button"
                     disabled={acctNumber.length !== 10 || acctLookupBusy}
                     onClick={() => void handleBankLookup()}
-                    className="dusk-btn-ghost shrink-0"
-                    style={{ minHeight: 46, padding: '0 16px' }}
+                    className="coral-btn-card shrink-0"
+                    style={{ minHeight: 48, padding: '0 16px' }}
                   >
                     {acctLookupBusy ? 'Checking…' : 'Verify'}
                   </button>
@@ -1035,10 +1048,11 @@ export default function WalletAppPage() {
 
             {acctHolder ? (
               <div
-                className="rounded-xl px-4 py-2.5 text-xs font-medium"
+                className="rounded-[6px] border px-4 py-2.5 text-xs font-medium"
                 style={{
-                  background: 'color-mix(in oklab, var(--color-accent) 12%, transparent)',
-                  color: 'var(--color-accent)',
+                  background: 'var(--color-paper)',
+                  borderColor: 'var(--color-rule-2)',
+                  color: 'var(--color-print)',
                 }}
               >
                 Account holder: {acctHolder}
@@ -1046,7 +1060,11 @@ export default function WalletAppPage() {
             ) : null}
 
             <div>
-              <label htmlFor="wd-usdc" className="block text-sm" style={{ color: 'var(--color-ink-2)' }}>
+              <label
+                htmlFor="wd-usdc"
+                className="block text-sm font-medium"
+                style={{ color: 'var(--color-ink-2)' }}
+              >
                 Amount (USDC)
               </label>
               <input
@@ -1055,7 +1073,7 @@ export default function WalletAppPage() {
                 min="1"
                 value={wdUsdc}
                 onChange={(e) => setWdUsdc(e.target.value)}
-                className="dusk-input mt-1.5 font-mono num"
+                className="coral-input fig mt-1.5"
               />
             </div>
 
@@ -1065,14 +1083,17 @@ export default function WalletAppPage() {
                 style={{ borderColor: 'var(--color-rule)' }}
               >
                 <div>
-                  <div className="text-xs" style={{ color: 'var(--color-muted)' }}>
+                  <div className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
                     Estimated bank payout
                   </div>
-                  <div className="mt-0.5 font-display text-3xl font-medium num" style={{ color: 'var(--color-ink)' }}>
+                  <div
+                    className="fig mt-0.5 text-3xl font-semibold"
+                    style={{ color: 'var(--color-print)' }}
+                  >
                     ₦{wdQuote.destinationAmount.toLocaleString(undefined, { maximumFractionDigits: 2 })}
                   </div>
                 </div>
-                <div className="font-mono text-xs num" style={{ color: 'var(--color-muted)' }}>
+                <div className="fig text-xs" style={{ color: 'var(--color-muted)' }}>
                   1 USDC ≈ ₦{wdQuote.rate.toLocaleString()}
                 </div>
               </div>
@@ -1086,7 +1107,7 @@ export default function WalletAppPage() {
                   `Prepared NGN payout of ₦${wdQuote?.destinationAmount.toLocaleString() || '—'} to ${acctHolder}. Configure SWITCH_API_KEY on production Mainnet to execute.`
                 )
               }
-              className="dusk-btn-primary w-full"
+              className="coral-btn-ink w-full"
             >
               Prepare Nigerian bank cash-out
             </button>
@@ -1103,8 +1124,8 @@ export default function WalletAppPage() {
       {/* TAB 4: ACTIVITY & SELF-CUSTODY */}
       {tab === 'activity' ? (
         <div className="mt-6 grid gap-6 lg:grid-cols-12">
-          <section className="dusk-panel p-6 lg:col-span-8">
-            <h2 className="font-display text-2xl font-medium" style={{ color: 'var(--color-ink)' }}>
+          <section className="coral-stock p-6 sm:p-7 lg:col-span-8">
+            <h2 className="font-display text-2xl" style={{ color: 'var(--color-print)' }}>
               Recent Horizon transactions
             </h2>
             {transactions.length === 0 ? (
@@ -1122,10 +1143,10 @@ export default function WalletAppPage() {
                     style={{ borderColor: 'var(--color-rule)' }}
                   >
                     <div>
-                      <div className="font-medium num" style={{ color: 'var(--color-ink)' }}>
+                      <div className="font-medium num" style={{ color: 'var(--color-print)' }}>
                         Ledger #{tx.ledger.toLocaleString()} ({tx.operationCount} op
                         {tx.operationCount > 1 ? 's' : ''})
-                        {tx.memo ? ` — ${tx.memo}` : ''}
+                        {tx.memo ? `, ${tx.memo}` : ''}
                       </div>
                       <div className="text-xs" style={{ color: 'var(--color-muted)' }}>
                         {new Date(tx.createdAt).toLocaleString()}
@@ -1135,8 +1156,11 @@ export default function WalletAppPage() {
                       href={tx.explorerUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 font-mono text-xs"
-                      style={{ color: 'var(--color-accent)' }}
+                      className="fig inline-flex items-center gap-1 text-xs underline underline-offset-4"
+                      style={{
+                        color: 'var(--color-print)',
+                        textDecorationColor: 'var(--color-accent-2)',
+                      }}
                     >
                       {shortKey(tx.hash, 8, 6)}
                       <ExternalLink className="h-3.5 w-3.5" />
@@ -1147,8 +1171,8 @@ export default function WalletAppPage() {
             )}
           </section>
 
-          <section className="dusk-panel p-6 lg:col-span-4">
-            <h2 className="font-display text-xl font-medium" style={{ color: 'var(--color-ink)' }}>
+          <section className="coral-stock p-6 sm:p-7 lg:col-span-4">
+            <h2 className="font-display text-xl" style={{ color: 'var(--color-print)' }}>
               Key custody
             </h2>
             {walletMode === 'embedded' ? (
@@ -1158,11 +1182,11 @@ export default function WalletAppPage() {
                   is restricted to Testnet. Use Freighter for Mainnet funds.
                 </p>
                 <div
-                  className="rounded-xl p-3 font-mono text-xs break-all"
+                  className="fig rounded-[6px] border p-3 text-xs break-all"
                   style={{
                     background: 'var(--color-paper)',
-                    border: '1px solid var(--color-rule)',
-                    color: 'var(--color-ink-2)',
+                    borderColor: 'var(--color-rule)',
+                    color: 'var(--color-print)',
                   }}
                 >
                   {showSecret
@@ -1172,8 +1196,8 @@ export default function WalletAppPage() {
                 <button
                   type="button"
                   onClick={() => setShowSecret((v) => !v)}
-                  className="dusk-btn-ghost"
-                  style={{ minHeight: 36, padding: '0 14px', fontSize: '0.8125rem' }}
+                  className="coral-btn-card"
+                  style={{ minHeight: 38, padding: '0 14px', fontSize: '0.8125rem' }}
                 >
                   {showSecret ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                   {showSecret ? 'Hide secret' : 'Reveal Testnet secret'}

@@ -159,7 +159,7 @@ export default function AiGuardPage() {
   return (
     <div className="mx-auto max-w-5xl px-5 py-8 sm:px-8 sm:py-10">
       <div className="max-w-2xl">
-        <h1 className="font-display text-3xl font-medium sm:text-4xl" style={{ color: 'var(--color-ink)' }}>
+        <h1 className="font-display text-3xl sm:text-4xl" style={{ color: 'var(--color-ink)' }}>
           The AI proposes. Soroban enforces.
         </h1>
         <p className="mt-2.5 text-base" style={{ color: 'var(--color-muted)' }}>
@@ -169,9 +169,9 @@ export default function AiGuardPage() {
       </div>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-12">
-        {/* Left: Conversational Proposer */}
-        <section className="dusk-panel p-6 lg:col-span-7">
-          <h2 className="font-display text-xl font-medium" style={{ color: 'var(--color-ink)' }}>
+        {/* Left: Natural-Language Payment Proposer */}
+        <section className="coral-stock p-6 sm:p-7 lg:col-span-7">
+          <h2 className="font-display text-xl" style={{ color: 'var(--color-print)' }}>
             Natural-language payment proposer
           </h2>
           <p className="mt-1 text-sm" style={{ color: 'var(--color-muted)' }}>
@@ -187,12 +187,8 @@ export default function AiGuardPage() {
                   setPrompt(ex.prompt);
                   void handleParse(undefined, ex.prompt);
                 }}
-                className="rounded-full px-3 py-1.5 text-xs font-medium transition-colors"
-                style={{
-                  background: 'color-mix(in oklab, var(--color-light) 6%, transparent)',
-                  color: 'var(--color-ink-2)',
-                  border: '1px solid var(--color-rule)',
-                }}
+                className="coral-btn-card"
+                style={{ minHeight: 34, padding: '0 12px', fontSize: '0.75rem' }}
               >
                 {ex.label}
               </button>
@@ -205,7 +201,7 @@ export default function AiGuardPage() {
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               placeholder="Pay 8 XLM to @kola_shop for groceries"
-              className="dusk-input min-h-[96px]"
+              className="coral-input min-h-[96px]"
             />
 
             <div
@@ -213,7 +209,7 @@ export default function AiGuardPage() {
               style={{ borderColor: 'var(--color-rule)' }}
             >
               <div>
-                <label htmlFor="pol-tx" className="block text-xs" style={{ color: 'var(--color-muted)' }}>
+                <label htmlFor="pol-tx" className="block text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
                   Per-tx cap
                 </label>
                 <input
@@ -222,12 +218,12 @@ export default function AiGuardPage() {
                   min={1}
                   value={maxPerTx}
                   onChange={(e) => setMaxPerTx(Number(e.target.value))}
-                  className="dusk-input mt-1 font-mono text-xs num"
-                  style={{ minHeight: 38 }}
+                  className="coral-input fig mt-1 text-xs"
+                  style={{ minHeight: 40 }}
                 />
               </div>
               <div>
-                <label htmlFor="pol-day" className="block text-xs" style={{ color: 'var(--color-muted)' }}>
+                <label htmlFor="pol-day" className="block text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
                   24h cap
                 </label>
                 <input
@@ -236,24 +232,24 @@ export default function AiGuardPage() {
                   min={1}
                   value={dailyCap}
                   onChange={(e) => setDailyCap(Number(e.target.value))}
-                  className="dusk-input mt-1 font-mono text-xs num"
-                  style={{ minHeight: 38 }}
+                  className="coral-input fig mt-1 text-xs"
+                  style={{ minHeight: 40 }}
                 />
               </div>
               <div className="flex flex-col justify-between">
-                <span className="text-xs" style={{ color: 'var(--color-muted)' }}>
+                <span className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
                   Payee gate
                 </span>
                 <label
                   className="mt-2 inline-flex cursor-pointer items-center gap-2 text-xs font-medium"
-                  style={{ color: 'var(--color-ink)' }}
+                  style={{ color: 'var(--color-print)' }}
                 >
                   <input
                     type="checkbox"
                     checked={requireVerified}
                     onChange={(e) => setRequireVerified(e.target.checked)}
                     className="h-4 w-4"
-                    style={{ accentColor: 'var(--color-accent)' }}
+                    style={{ accentColor: 'var(--color-accent-2)' }}
                   />
                   Verified only
                 </label>
@@ -263,7 +259,7 @@ export default function AiGuardPage() {
             <button
               type="submit"
               disabled={parsing || !prompt.trim()}
-              className="dusk-btn-primary"
+              className="coral-btn-ink"
             >
               <Send className="h-4 w-4" />
               {parsing ? 'Checking policy…' : 'Analyze and check policy'}
@@ -276,58 +272,63 @@ export default function AiGuardPage() {
               style={{ borderColor: 'var(--color-rule)' }}
             >
               <div
-                className="rounded-xl p-4"
+                className="rounded-[6px] border p-4"
                 style={{
-                  background: parsed.guardrailVerdict.allowed
-                    ? 'color-mix(in oklab, var(--color-accent) 12%, transparent)'
-                    : 'color-mix(in oklab, var(--color-accent-2) 13%, transparent)',
-                  border: `1px solid ${
-                    parsed.guardrailVerdict.allowed
-                      ? 'color-mix(in oklab, var(--color-accent) 30%, transparent)'
-                      : 'color-mix(in oklab, var(--color-accent-2) 30%, transparent)'
-                  }`,
+                  background: 'var(--color-paper)',
+                  borderColor: parsed.guardrailVerdict.allowed
+                    ? 'var(--color-rule-2)'
+                    : 'var(--color-paid)',
                 }}
               >
-                <div className="flex items-start gap-3">
-                  {parsed.guardrailVerdict.allowed ? (
-                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" style={{ color: 'var(--color-accent)' }} />
-                  ) : (
-                    <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" style={{ color: 'var(--color-accent-2)' }} />
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <div className="text-sm font-medium" style={{ color: 'var(--color-ink)' }}>
-                      {parsed.guardrailVerdict.allowed
-                        ? 'Policy check passed'
-                        : 'Blocked by StelPay guardrails'}
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-3">
+                    {parsed.guardrailVerdict.allowed ? (
+                      <CheckCircle2
+                        className="mt-0.5 h-5 w-5 shrink-0"
+                        style={{ color: 'var(--color-accent-2)' }}
+                      />
+                    ) : (
+                      <ShieldAlert
+                        className="mt-0.5 h-5 w-5 shrink-0"
+                        style={{ color: 'var(--color-paid)' }}
+                      />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm font-medium" style={{ color: 'var(--color-print)' }}>
+                        {parsed.guardrailVerdict.allowed
+                          ? 'Policy check passed'
+                          : 'Blocked by StelPay guardrails'}
+                      </div>
+                      <p className="mt-1 text-sm" style={{ color: 'var(--color-ink-2)' }}>
+                        {parsed.intent.summary}
+                      </p>
+                      {parsed.guardrailVerdict.violations.length > 0 ? (
+                        <ul className="mt-2.5 space-y-1 text-xs" style={{ color: 'var(--color-paid)' }}>
+                          {parsed.guardrailVerdict.violations.map((v) => (
+                            <li key={v}>{v}</li>
+                          ))}
+                        </ul>
+                      ) : null}
                     </div>
-                    <p className="mt-1 text-sm" style={{ color: 'var(--color-ink-2)' }}>
-                      {parsed.intent.summary}
-                    </p>
-                    {parsed.guardrailVerdict.violations.length > 0 ? (
-                      <ul className="mt-2.5 space-y-1 text-xs" style={{ color: 'var(--color-accent-2)' }}>
-                        {parsed.guardrailVerdict.violations.map((v) => (
-                          <li key={v}>{v}</li>
-                        ))}
-                      </ul>
-                    ) : null}
                   </div>
+                  {!parsed.guardrailVerdict.allowed ? (
+                    <span className="coral-stamp shrink-0 text-sm">Blocked</span>
+                  ) : null}
                 </div>
               </div>
 
               {parsed.payee ? (
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span style={{ color: 'var(--color-ink-2)' }}>
-                    Payee: <strong style={{ color: 'var(--color-ink)' }}>{parsed.payee.displayName}</strong>{' '}
-                    <span className="font-mono" style={{ color: 'var(--color-muted)' }}>
+                    Payee: <strong style={{ color: 'var(--color-print)' }}>{parsed.payee.displayName}</strong>{' '}
+                    <span className="fig" style={{ color: 'var(--color-muted)' }}>
                       ({shortKey(parsed.payee.accountId, 7, 5)})
                     </span>
                   </span>
                   <span
                     className="font-medium"
                     style={{
-                      color: parsed.payee.verified
-                        ? 'var(--color-accent)'
-                        : 'var(--color-accent-2)',
+                      color: parsed.payee.verified ? 'var(--color-print)' : 'var(--color-paid)',
                     }}
                   >
                     {parsed.payee.verified ? 'Verified on-chain' : 'Unverified'}
@@ -343,7 +344,7 @@ export default function AiGuardPage() {
                   type="button"
                   disabled={execStatus.busy}
                   onClick={() => void handleExecuteProposed()}
-                  className="dusk-btn-primary"
+                  className="coral-btn-ink"
                 >
                   {execStatus.busy
                     ? 'Signing…'
@@ -355,13 +356,14 @@ export default function AiGuardPage() {
               ) : null}
 
               {execStatus.txHash && execStatus.explorerUrl ? (
-                <div className="text-xs" style={{ color: 'var(--color-accent)' }}>
-                  Settled:{' '}
+                <div className="text-xs" style={{ color: 'var(--color-print)' }}>
+                  <span className="coral-stamp mr-2 text-xs">Settled</span>
                   <a
                     href={execStatus.explorerUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 font-mono underline"
+                    className="fig inline-flex items-center gap-1 underline"
+                    style={{ textDecorationColor: 'var(--color-accent-2)' }}
                   >
                     {shortKey(execStatus.txHash, 10, 8)}
                     <ExternalLink className="h-3.5 w-3.5" />
@@ -370,7 +372,7 @@ export default function AiGuardPage() {
               ) : null}
 
               {execStatus.error ? (
-                <div className="text-xs" style={{ color: 'var(--color-accent-2)' }}>
+                <div className="text-xs" style={{ color: 'var(--color-paid)' }}>
                   {execStatus.error}
                 </div>
               ) : null}
@@ -379,8 +381,8 @@ export default function AiGuardPage() {
         </section>
 
         {/* Right: Live Soroban RPC Attack Simulator */}
-        <section className="dusk-panel p-6 lg:col-span-5">
-          <h2 className="font-display text-xl font-medium" style={{ color: 'var(--color-ink)' }}>
+        <section className="coral-stock p-6 sm:p-7 lg:col-span-5">
+          <h2 className="font-display text-xl" style={{ color: 'var(--color-print)' }}>
             Live Soroban RPC attack lab
           </h2>
           <p className="mt-1 text-sm" style={{ color: 'var(--color-muted)' }}>
@@ -397,17 +399,17 @@ export default function AiGuardPage() {
                 {
                   id: 'over-cap',
                   title: 'Rogue over-cap (40 XLM)',
-                  sub: 'Exceeds 25 XLM cap — expects Error #11',
+                  sub: 'Exceeds 25 XLM cap, expects Error #11',
                 },
                 {
                   id: 'unverified-payee',
                   title: 'Unverified payee (@shady_fx)',
-                  sub: 'Small 5 XLM redirect — expects Error #15',
+                  sub: 'Small 5 XLM redirect, expects Error #15',
                 },
                 {
                   id: 'valid-pay',
                   title: 'Compliant pay (8 XLM → @kola_shop)',
-                  sub: 'Within cap and verified — expects Allowed',
+                  sub: 'Within cap and verified, expects Allowed',
                 },
               ] as const
             ).map((item) => {
@@ -417,7 +419,7 @@ export default function AiGuardPage() {
                 <div key={item.id} className="py-4" style={{ borderColor: 'var(--color-rule)' }}>
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <div className="text-sm font-medium" style={{ color: 'var(--color-ink)' }}>
+                      <div className="text-sm font-medium" style={{ color: 'var(--color-print)' }}>
                         {item.title}
                       </div>
                       <div className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
@@ -428,7 +430,7 @@ export default function AiGuardPage() {
                       type="button"
                       disabled={Boolean(simBusy)}
                       onClick={() => void runLiveSimulation(item.id)}
-                      className="dusk-btn-ghost shrink-0"
+                      className="coral-btn-card shrink-0"
                       style={{ minHeight: 36, padding: '0 14px', fontSize: '0.8125rem' }}
                     >
                       {isBusy ? 'Running…' : 'Simulate'}
@@ -437,16 +439,13 @@ export default function AiGuardPage() {
 
                   {res ? (
                     <div
-                      className="mt-3 rounded-xl px-3 py-2.5 font-mono text-xs"
+                      className="fig mt-3 rounded-[6px] border px-3 py-2.5 text-xs"
                       style={{
-                        background:
-                          res.outcome === 'ALLOWED'
-                            ? 'color-mix(in oklab, var(--color-accent) 12%, transparent)'
-                            : 'color-mix(in oklab, var(--color-accent-2) 13%, transparent)',
+                        background: 'var(--color-paper)',
+                        borderColor:
+                          res.outcome === 'ALLOWED' ? 'var(--color-rule-2)' : 'var(--color-paid)',
                         color:
-                          res.outcome === 'ALLOWED'
-                            ? 'var(--color-accent)'
-                            : 'var(--color-accent-2)',
+                          res.outcome === 'ALLOWED' ? 'var(--color-print)' : 'var(--color-paid)',
                       }}
                     >
                       {!res.ok ? (
