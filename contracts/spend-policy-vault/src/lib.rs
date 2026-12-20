@@ -204,6 +204,15 @@ pub struct EscrowCreated {
 
 #[contractevent]
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EscrowDisputed {
+    #[topic]
+    pub escrow_id: u64,
+    pub buyer: Address,
+    pub disputed_at: u64,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct EscrowSettled {
     #[topic]
     pub escrow_id: u64,
@@ -259,7 +268,7 @@ fn get_admin(env: &Env) -> Result<Address, VaultError> {
         .ok_or(VaultError::NotInitialized)
 }
 
-fn resolve_verified_payee(env: &Env, handle: &Symbol) -> Result<PayeeRecord, VaultError> {
+fn resolve_active_payee(env: &Env, handle: &Symbol) -> Result<PayeeRecord, VaultError> {
     let registry_id = get_registry(env)?;
     let client = PayeeRegistryClient::new(env, &registry_id);
     let record = client
@@ -287,6 +296,16 @@ impl SpendPolicyVault {
         env.storage().instance().set(&DataKey::Registry, &registry);
         env.storage().instance().set(&DataKey::EscrowSeq, &0u64);
         env.storage().instance().set(&DataKey::SubSeq, &0u64);
+        bump_instance(&env);
+        Ok(())
+    }
+
+    /// Transfer vault dispute-arbiter administration with mutual consent from both admins.
+    pub fn transfer_admin(env: Env, new_admin: Address) -> Result<(), VaultError> {
+        let admin = get_admin(&env)?;
+        admin.require_auth();
+        new_admin.require_auth();
+        env.storage().instance().set(&DataKey::Admin, &new_admin);
         bump_instance(&env);
         Ok(())
     }
@@ -511,7 +530,7 @@ impl SpendPolicyVault {
         }
 
         // Cross-contract Confirmation of Payee check: agent cannot supply an arbitrary address.
-        let payee = resolve_verified_payee(&env, &payee_handle)?;
+        let payee = resolve_active_payee(&env, &payee_handle)?;
         if policy.require_verified_payee && !payee.verified {
             return Err(VaultError::PayeeNotVerified);
         }
@@ -570,7 +589,7 @@ impl SpendPolicyVault {
             return Err(VaultError::InvalidDuration);
         }
 
-        let payee = resolve_verified_payee(&env, &payee_handle)?;
+        let payee = resolve_active_payee(&env, &payee_handle)?;
 
         let token_client = token::Client::new(&env, &token);
         token_client.transfer(&buyer, &env.current_contract_address(), &amount);
@@ -616,7 +635,7 @@ impl SpendPolicyVault {
         Ok(seq)
     }
 
-    /// Release escrow funds to the merchant (buyer can release anytime; merchant after unlock_at if undisputed).
+    /// Release escrow funds to the merchant (buyer anytime; merchant after unlock_at if undisputed; admin on disputed orders).
     pub fn release_escrow(env: Env, caller: Address, escrow_id: u64) -> Result<(), VaultError> {
         caller.require_auth();
         let key = DataKey::Escrow(escrow_id);
@@ -630,6 +649,7 @@ impl SpendPolicyVault {
             return Err(VaultError::EscrowNotLocked);
         }
 
+        let admin = get_admin(&env)?;
         if caller == order.buyer {
             // Buyer can confirm delivery and release immediately.
         } else if caller == order.payee_payout {
@@ -639,6 +659,8 @@ impl SpendPolicyVault {
             if env.ledger().timestamp() < order.unlock_at {
                 return Err(VaultError::EscrowStillProtected);
             }
+        } else if caller == admin && order.disputed {
+            // Symmetrical dispute arbitration: admin can resolve a disputed order in the merchant's favour.
         } else {
             return Err(VaultError::Unauthorized);
         }
@@ -690,6 +712,14 @@ impl SpendPolicyVault {
         env.storage().persistent().set(&key, &order);
         bump_persistent(&env, &key);
         bump_instance(&env);
+
+        EscrowDisputed {
+            escrow_id,
+            buyer,
+            disputed_at: env.ledger().timestamp(),
+        }
+        .publish(&env);
+
         Ok(())
     }
 
@@ -739,6 +769,7 @@ impl SpendPolicyVault {
         token: Address,
         recipients: Vec<SplitRecipient>,
     ) -> Result<i128, VaultError> {
+        let _ = get_registry(&env)?;
         payer.require_auth();
         let count = recipients.len();
         if count == 0 || count > MAX_SPLIT_RECIPIENTS {
@@ -788,7 +819,7 @@ impl SpendPolicyVault {
             return Err(VaultError::InvalidDuration);
         }
 
-        let payee = resolve_verified_payee(&env, &payee_handle)?;
+        let payee = resolve_active_payee(&env, &payee_handle)?;
 
         let prev_seq: u64 = env
             .storage()
@@ -840,7 +871,9 @@ impl SpendPolicyVault {
         if !sub.active {
             return Err(VaultError::SubscriptionInactive);
         }
-        if caller != sub.payee_payout {
+        // Re-verify payee is not paused and authorize against the latest registered payout address.
+        let payee = resolve_active_payee(&env, &sub.payee_handle)?;
+        if caller != payee.payout_address {
             return Err(VaultError::Unauthorized);
         }
         if amount > sub.max_amount {
@@ -850,12 +883,6 @@ impl SpendPolicyVault {
         let now = env.ledger().timestamp();
         if now < sub.next_charge_at {
             return Err(VaultError::SubscriptionNotDue);
-        }
-
-        // Re-verify payee is not paused and route to latest registered payout address.
-        let payee = resolve_verified_payee(&env, &sub.payee_handle)?;
-        if payee.payout_address != caller {
-            return Err(VaultError::Unauthorized);
         }
 
         let bal_key = DataKey::VaultBalance(sub.subscriber.clone(), sub.token.clone());
@@ -868,6 +895,7 @@ impl SpendPolicyVault {
             .checked_add(sub.interval_secs)
             .ok_or(VaultError::Overflow)?;
 
+        sub.payee_payout = payee.payout_address.clone();
         sub.next_charge_at = next_charge_at;
         env.storage().persistent().set(&key, &sub);
         bump_persistent(&env, &key);
@@ -1296,5 +1324,53 @@ mod tests {
             h.vault.try_withdraw_vault(&h.owner, &h.token_id, &30_0000000),
             Err(Ok(VaultError::InsufficientVaultBalance))
         );
+    }
+
+    #[test]
+    fn admin_can_release_disputed_escrow_and_rotated_subscription_still_charges() {
+        let h = setup();
+        let shop = symbol_short!("kaduna_hq");
+        h.registry.register_handle(
+            &h.merchant,
+            &shop,
+            &String::from_str(&h.env, "Kaduna HQ"),
+            &String::from_str(&h.env, "Services"),
+            &h.merchant_payout,
+        );
+
+        // Symmetrical dispute arbitration: admin releases disputed escrow to merchant
+        let eid = h
+            .vault
+            .create_escrow(&h.owner, &h.token_id, &shop, &20_0000000, &3600);
+        // Non-disputed escrow cannot be released by admin
+        assert_eq!(
+            h.vault.try_release_escrow(&h.admin, &eid),
+            Err(Ok(VaultError::Unauthorized))
+        );
+        h.vault.dispute_escrow(&h.owner, &eid);
+        h.vault.release_escrow(&h.admin, &eid);
+        assert_eq!(h.token.balance(&h.merchant_payout), 20_0000000);
+
+        // Payout rotation does not brick recurring subscriptions
+        h.vault.deposit_vault(&h.owner, &h.token_id, &40_0000000);
+        let sub_id = h.vault.create_subscription(
+            &h.owner,
+            &h.token_id,
+            &shop,
+            &10_0000000,
+            &86_400,
+        );
+        let new_payout = Address::generate(&h.env);
+        h.registry.update_payout(&h.merchant, &shop, &new_payout);
+
+        // Old payout address is rejected; new payout address succeeds seamlessly
+        assert_eq!(
+            h.vault
+                .try_charge_subscription(&h.merchant_payout, &sub_id, &10_0000000),
+            Err(Ok(VaultError::Unauthorized))
+        );
+        h.vault
+            .charge_subscription(&new_payout, &sub_id, &10_0000000);
+        assert_eq!(h.token.balance(&new_payout), 10_0000000);
     }
 }

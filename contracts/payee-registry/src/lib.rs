@@ -131,6 +131,9 @@ impl PayeeRegistry {
             return Err(RegistryError::NotInitialized);
         }
         owner.require_auth();
+        if payout_address != owner {
+            payout_address.require_auth();
+        }
 
         let name_len = display_name.len();
         if name_len < 2 || name_len > 64 {
@@ -206,6 +209,9 @@ impl PayeeRegistry {
         if record.owner != owner {
             return Err(RegistryError::Unauthorized);
         }
+        if new_payout != owner {
+            new_payout.require_auth();
+        }
 
         let old_addr_key = DataKey::PrimaryHandle(record.payout_address.clone());
         if let Some(existing) = env.storage().persistent().get::<DataKey, Symbol>(&old_addr_key) {
@@ -214,7 +220,14 @@ impl PayeeRegistry {
             }
         }
 
+        let payout_changed = record.payout_address != new_payout;
+        let was_verified = record.verified;
         record.payout_address = new_payout.clone();
+        if payout_changed && was_verified {
+            // Rotating a verified payout address requires fresh admin verification
+            // so a compromised owner key cannot silently divert AI vault payouts.
+            record.verified = false;
+        }
         record.updated_at = env.ledger().timestamp();
         env.storage().persistent().set(&handle_key, &record);
         bump_persistent(&env, &handle_key);
@@ -226,6 +239,13 @@ impl PayeeRegistry {
         }
         bump_instance(&env);
 
+        if payout_changed && was_verified {
+            PayeeVerificationChanged {
+                handle: handle.clone(),
+                verified: false,
+            }
+            .publish(&env);
+        }
         PayoutUpdated { handle, new_payout }.publish(&env);
         Ok(record)
     }
@@ -283,9 +303,10 @@ impl PayeeRegistry {
         Ok(record)
     }
 
-    /// Transfer registry administration to a new address.
+    /// Transfer registry administration to a new address (requires mutual consent from both admins).
     pub fn transfer_admin(env: Env, new_admin: Address) -> Result<(), RegistryError> {
         require_admin(&env)?;
+        new_admin.require_auth();
         env.storage().instance().set(&DataKey::Admin, &new_admin);
         bump_instance(&env);
         Ok(())
@@ -423,6 +444,33 @@ mod tests {
 
         let paused = client.set_paused(&owner, &handle, &true);
         assert!(paused.paused);
+    }
+
+    #[test]
+    fn payout_rotation_resets_verified_and_admin_transfer_requires_consent() {
+        let (env, client, _admin) = setup();
+        let owner = Address::generate(&env);
+        let payout1 = Address::generate(&env);
+        let payout2 = Address::generate(&env);
+        let next_admin = Address::generate(&env);
+        let handle = symbol_short!("abuja_pay");
+
+        client.register_handle(
+            &owner,
+            &handle,
+            &String::from_str(&env, "Abuja Verified Merchant"),
+            &String::from_str(&env, "Retail"),
+            &payout1,
+        );
+        let ver = client.set_verified(&handle, &true);
+        assert!(ver.verified);
+
+        let rotated = client.update_payout(&owner, &handle, &payout2);
+        assert_eq!(rotated.payout_address, payout2);
+        assert!(!rotated.verified);
+
+        client.transfer_admin(&next_admin);
+        assert_eq!(client.admin(), next_admin);
     }
 
     #[test]
