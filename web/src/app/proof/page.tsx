@@ -208,7 +208,7 @@ export default function ProofPage() {
             </div>
             <div className="flex justify-between gap-4">
               <dt className="text-[#5b626b]">Rust Unit Tests</dt>
-              <dd className="font-medium text-[#0a5c4a]">9 / 9 Passing (Soroban SDK 27)</dd>
+              <dd className="font-medium text-[#0a5c4a]">11 / 11 Passing (Soroban SDK 27)</dd>
             </div>
           </dl>
         </section>

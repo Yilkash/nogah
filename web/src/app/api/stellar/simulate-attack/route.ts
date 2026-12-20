@@ -85,8 +85,33 @@ function decodeContractError(rawError: string): { code: number | null; name: str
     14: 'VaultError::PayeePaused',
     15: 'VaultError::PayeeNotVerified',
     16: 'VaultError::PayeeNotAllowed',
+    17: 'VaultError::InvalidDuration',
+    18: 'VaultError::EscrowNotFound',
+    19: 'VaultError::EscrowNotLocked',
+    20: 'VaultError::EscrowStillProtected',
+    21: 'VaultError::EscrowDisputed',
+    22: 'VaultError::EscrowExpired',
+    23: 'VaultError::InvalidRecipients',
+    24: 'VaultError::SubscriptionNotFound',
+    25: 'VaultError::SubscriptionInactive',
+    26: 'VaultError::SubscriptionNotDue',
+    27: 'VaultError::ExceedsSubscriptionCap',
   };
   return { code, name: map[code] || `VaultError(#${code})` };
+}
+
+const simRateHits = new Map<string, { count: number; resetAt: number }>();
+
+function checkSimRate(ip: string): boolean {
+  const now = Date.now();
+  const cur = simRateHits.get(ip);
+  if (!cur || now >= cur.resetAt) {
+    simRateHits.set(ip, { count: 1, resetAt: now + 60_000 });
+    return true;
+  }
+  if (cur.count >= 25) return false;
+  cur.count += 1;
+  return true;
 }
 
 /**
@@ -95,6 +120,16 @@ function decodeContractError(rawError: string): { code: number | null; name: str
  */
 export async function POST(req: NextRequest) {
   try {
+    const ip =
+      req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+      req.headers.get('x-real-ip') ||
+      'local';
+    if (!checkSimRate(ip)) {
+      return NextResponse.json(
+        { ok: false, error: 'Too many RPC simulation requests. Please wait a minute.' },
+        { status: 429 }
+      );
+    }
     const body = (await req.json()) as { scenario?: string };
     const key = (body.scenario || 'over-cap') as AttackScenario;
     const scenario = SCENARIOS[key];
@@ -142,6 +177,10 @@ export async function POST(req: NextRequest) {
 
     if (rpc.Api.isSimulationError(sim)) {
       const decoded = decodeContractError(sim.error);
+      const exactCodeMatch =
+        scenario.expectedOutcome === 'BLOCKED' &&
+        (scenario.expectedErrorCode === undefined ||
+          decoded.code === scenario.expectedErrorCode);
       return NextResponse.json({
         ok: true,
         liveRpc: true,
@@ -150,10 +189,9 @@ export async function POST(req: NextRequest) {
         contractExplorerUrl: explorerContractUrl(net.vaultContractId, 'testnet'),
         scenario,
         outcome: 'BLOCKED',
-        matchesExpected: scenario.expectedOutcome === 'BLOCKED',
+        matchesExpected: exactCodeMatch,
         errorCode: decoded.code,
         errorName: decoded.name,
-        rawError: sim.error,
         latestLedger: sim.latestLedger,
         latencyMs,
       });

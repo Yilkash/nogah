@@ -4,7 +4,11 @@
   if (!script) return;
 
   var origin = (script.getAttribute('data-origin') || new URL(script.src).origin).replace(/\/+$/, '');
-  var merchant = (script.getAttribute('data-merchant') || 'kola_shop').replace(/^@/, '');
+  var merchant = (script.getAttribute('data-merchant') || '').trim().replace(/^@/, '');
+  if (!merchant) {
+    console.error('[StelPay] Missing required data-merchant attribute on checkout.js script tag.');
+    return;
+  }
   var amount = script.getAttribute('data-amount') || '15.00';
   var currency = (script.getAttribute('data-currency') || 'USDC').toUpperCase();
   var item = script.getAttribute('data-item') || 'Checkout Order';
@@ -41,6 +45,7 @@
     var iframe = document.createElement('iframe');
     iframe.src = url;
     iframe.title = 'StelPay Checkout';
+    iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups');
     iframe.style.cssText = 'width:100%;height:100%;border:0;';
     frameWrap.appendChild(closeBtn);
     frameWrap.appendChild(iframe);

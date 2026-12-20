@@ -42,7 +42,7 @@ export default function WalletAppPage() {
     network,
     address,
     walletMode,
-    embeddedSecret,
+    exportEmbeddedSecret,
     funded,
     balances,
     transactions,
@@ -1061,14 +1061,16 @@ export default function WalletAppPage() {
             <h2 className="font-display text-lg font-semibold text-[#111315]">
               Key Self-Custody
             </h2>
-            {walletMode === 'embedded' && embeddedSecret ? (
+            {walletMode === 'embedded' ? (
               <div className="mt-3 space-y-3">
                 <p className="text-xs leading-relaxed text-[#5b626b]">
-                  Your browser wallet secret key is generated locally and never transmitted to our
-                  server. Back it up before clearing browser data.
+                  Your ephemeral Testnet demo key lives only in this tab&apos;s sessionStorage and
+                  is restricted to Testnet. Use Freighter for Stellar Mainnet funds.
                 </p>
                 <div className="rounded-xl border border-[#e6e4de] bg-[#fbfbfa] p-3 font-mono text-xs break-all text-[#111315]">
-                  {showSecret ? embeddedSecret : 'S•••••••••••••••••••••••••••••••••••••••••••••••••••••••'}
+                  {showSecret
+                    ? exportEmbeddedSecret() || 'No active session key.'
+                    : 'S•••••••••••••••••••••••••••••••••••••••••••••••••••••••'}
                 </div>
                 <button
                   type="button"
@@ -1076,7 +1078,7 @@ export default function WalletAppPage() {
                   className="inline-flex items-center gap-1.5 rounded-lg border border-[#d4d1c8] px-3 py-1.5 text-xs font-medium text-[#111315]"
                 >
                   {showSecret ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                  {showSecret ? 'Hide Secret' : 'Reveal Secret Key'}
+                  {showSecret ? 'Hide Secret' : 'Reveal Testnet Secret'}
                 </button>
               </div>
             ) : (

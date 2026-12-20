@@ -6,6 +6,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -63,7 +64,6 @@ interface StellarWalletContextValue {
   setNetwork: (net: StellarNetworkKey) => void;
   address: string | null;
   walletMode: WalletMode;
-  embeddedSecret: string | null;
   funded: boolean;
   balances: AccountBalances;
   transactions: AccountTx[];
@@ -73,6 +73,7 @@ interface StellarWalletContextValue {
   connectFreighter: () => Promise<void>;
   createEmbeddedWallet: (autoFundTestnet?: boolean) => Promise<void>;
   importEmbeddedWallet: (secret: string) => Promise<void>;
+  exportEmbeddedSecret: () => string | null;
   disconnect: () => void;
   refreshAccount: () => Promise<void>;
   fundTestnetFriendbot: () => Promise<{ ok: boolean; txHash?: string | null; error?: string }>;
@@ -80,7 +81,7 @@ interface StellarWalletContextValue {
   sendPayment: (input: SendPaymentInput) => Promise<SendPaymentResult>;
 }
 
-const STORAGE_SECRET_KEY = 'stelpay.embedded.secret.v1';
+const SESSION_SECRET_KEY = 'stelpay.testnet.ephemeral.secret.v1';
 const STORAGE_NET_KEY = 'stelpay.network.v1';
 const STORAGE_MODE_KEY = 'stelpay.mode.v1';
 const STORAGE_ADDR_KEY = 'stelpay.address.v1';
@@ -92,33 +93,62 @@ const EMPTY_BALANCES: AccountBalances = {
   hasUsdcTrustline: false,
 };
 
+function truncateUtf8Bytes(input: string, maxBytes: number): string {
+  const encoder = new TextEncoder();
+  let out = '';
+  let byteLen = 0;
+  for (const ch of input.trim()) {
+    const chBytes = encoder.encode(ch).length;
+    if (byteLen + chBytes > maxBytes) break;
+    out += ch;
+    byteLen += chBytes;
+  }
+  return out;
+}
+
+function parsePositiveAmount(raw: string): string {
+  const trimmed = raw.trim();
+  if (!/^\d+(?:\.\d{1,7})?$/.test(trimmed)) {
+    throw new Error('Enter a valid positive amount (up to 7 decimal places).');
+  }
+  const num = Number(trimmed);
+  if (!Number.isFinite(num) || num <= 0) {
+    throw new Error('Amount must be greater than zero.');
+  }
+  return num.toFixed(7);
+}
+
 const StellarWalletContext = createContext<StellarWalletContextValue | null>(null);
 
 export function StellarWalletProvider({ children }: { children: React.ReactNode }) {
   const [network, setNetworkState] = useState<StellarNetworkKey>('testnet');
   const [address, setAddress] = useState<string | null>(null);
   const [walletMode, setWalletMode] = useState<WalletMode>(null);
-  const [embeddedSecret, setEmbeddedSecret] = useState<string | null>(null);
+  // Keep ephemeral Testnet secret inside a private ref closure — never expose in React Context state.
+  const embeddedSecretRef = useRef<string | null>(null);
   const [funded, setFunded] = useState(false);
   const [balances, setBalances] = useState<AccountBalances>(EMPTY_BALANCES);
   const [transactions, setTransactions] = useState<AccountTx[]>([]);
   const [loadingAccount, setLoadingAccount] = useState(false);
   const [connectModalOpen, setConnectModalOpen] = useState(false);
 
-  // Restore saved session on mount
+  // Restore saved session on mount (ephemeral browser wallet uses sessionStorage only)
   useEffect(() => {
     try {
+      // Remove any legacy localStorage plaintext secret key if present
+      localStorage.removeItem('stelpay.embedded.secret.v1');
+
       const savedNet = localStorage.getItem(STORAGE_NET_KEY);
       if (savedNet === 'mainnet' || savedNet === 'testnet') {
         setNetworkState(savedNet);
       }
-      const savedMode = localStorage.getItem(STORAGE_MODE_KEY) as WalletMode;
-      const savedSecret = localStorage.getItem(STORAGE_SECRET_KEY);
+      const savedMode = sessionStorage.getItem(STORAGE_MODE_KEY) || localStorage.getItem(STORAGE_MODE_KEY);
+      const savedSecret = sessionStorage.getItem(SESSION_SECRET_KEY);
       const savedAddr = localStorage.getItem(STORAGE_ADDR_KEY);
 
       if (savedMode === 'embedded' && savedSecret) {
         const kp = Keypair.fromSecret(savedSecret);
-        setEmbeddedSecret(savedSecret);
+        embeddedSecretRef.current = savedSecret;
         setAddress(kp.publicKey());
         setWalletMode('embedded');
       } else if (savedMode === 'freighter' && savedAddr) {
@@ -174,18 +204,19 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
     const conn = await freighter.isConnected();
     if (!conn.isConnected) {
       throw new Error(
-        'Freighter wallet extension was not detected. Install Freighter or use an Instant Embedded Wallet below.'
+        'Freighter wallet extension was not detected. Install Freighter or create a Testnet Demo Wallet below.'
       );
     }
     const access = await freighter.requestAccess();
     if (access.error || !access.address) {
       throw new Error(access.error || 'Freighter connection was cancelled.');
     }
+    embeddedSecretRef.current = null;
     setAddress(access.address);
     setWalletMode('freighter');
-    setEmbeddedSecret(null);
     setConnectModalOpen(false);
     try {
+      sessionStorage.removeItem(SESSION_SECRET_KEY);
       localStorage.setItem(STORAGE_MODE_KEY, 'freighter');
       localStorage.setItem(STORAGE_ADDR_KEY, access.address);
     } catch {
@@ -197,22 +228,22 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
     const kp = Keypair.random();
     const secret = kp.secret();
     const pub = kp.publicKey();
-    setEmbeddedSecret(secret);
+    embeddedSecretRef.current = secret;
     setAddress(pub);
     setWalletMode('embedded');
+    setNetworkState('testnet');
     setConnectModalOpen(false);
     try {
-      localStorage.setItem(STORAGE_SECRET_KEY, secret);
-      localStorage.setItem(STORAGE_MODE_KEY, 'embedded');
-      localStorage.setItem(STORAGE_ADDR_KEY, pub);
+      sessionStorage.setItem(SESSION_SECRET_KEY, secret);
+      sessionStorage.setItem(STORAGE_MODE_KEY, 'embedded');
+      localStorage.setItem(STORAGE_NET_KEY, 'testnet');
+      localStorage.removeItem(STORAGE_ADDR_KEY);
     } catch {
       // Ignore
     }
 
     if (autoFundTestnet) {
-      setNetworkState('testnet');
       try {
-        localStorage.setItem(STORAGE_NET_KEY, 'testnet');
         await fetch('/api/stellar/account', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -227,28 +258,35 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
   const importEmbeddedWallet = useCallback(async (secret: string) => {
     const trimmed = secret.trim();
     const kp = Keypair.fromSecret(trimmed);
-    setEmbeddedSecret(trimmed);
+    embeddedSecretRef.current = trimmed;
     setAddress(kp.publicKey());
     setWalletMode('embedded');
+    setNetworkState('testnet');
     setConnectModalOpen(false);
     try {
-      localStorage.setItem(STORAGE_SECRET_KEY, trimmed);
-      localStorage.setItem(STORAGE_MODE_KEY, 'embedded');
-      localStorage.setItem(STORAGE_ADDR_KEY, kp.publicKey());
+      sessionStorage.setItem(SESSION_SECRET_KEY, trimmed);
+      sessionStorage.setItem(STORAGE_MODE_KEY, 'embedded');
+      localStorage.setItem(STORAGE_NET_KEY, 'testnet');
     } catch {
       // Ignore
     }
   }, []);
 
+  const exportEmbeddedSecret = useCallback(() => {
+    return walletMode === 'embedded' ? embeddedSecretRef.current : null;
+  }, [walletMode]);
+
   const disconnect = useCallback(() => {
+    embeddedSecretRef.current = null;
     setAddress(null);
     setWalletMode(null);
-    setEmbeddedSecret(null);
     setFunded(false);
     setBalances(EMPTY_BALANCES);
     setTransactions([]);
     try {
-      localStorage.removeItem(STORAGE_SECRET_KEY);
+      sessionStorage.removeItem(SESSION_SECRET_KEY);
+      sessionStorage.removeItem(STORAGE_MODE_KEY);
+      localStorage.removeItem('stelpay.embedded.secret.v1');
       localStorage.removeItem(STORAGE_MODE_KEY);
       localStorage.removeItem(STORAGE_ADDR_KEY);
     } catch {
@@ -272,12 +310,21 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
   }, [address, refreshAccount]);
 
   const signAndSubmitTx = useCallback(
-    async (tx: ReturnType<TransactionBuilder['build']>, trySponsor = false): Promise<SendPaymentResult> => {
+    async (
+      tx: ReturnType<TransactionBuilder['build']>,
+      trySponsor = false
+    ): Promise<SendPaymentResult> => {
+      if (walletMode === 'embedded' && network === 'mainnet') {
+        throw new Error(
+          'Connect Freighter for Stellar Mainnet transactions. The ephemeral browser wallet is restricted to Stellar Testnet to protect your Mainnet keys.'
+        );
+      }
+
       const net = STELLAR_NETWORKS[network];
       let signedXdr: string;
 
-      if (walletMode === 'embedded' && embeddedSecret) {
-        const kp = Keypair.fromSecret(embeddedSecret);
+      if (walletMode === 'embedded' && embeddedSecretRef.current) {
+        const kp = Keypair.fromSecret(embeddedSecretRef.current);
         tx.sign(kp);
         signedXdr = tx.toXDR();
       } else if (walletMode === 'freighter') {
@@ -290,7 +337,7 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
         }
         signedXdr = signed.signedTxXdr;
       } else {
-        throw new Error('Connect Freighter or create an Embedded Wallet before signing.');
+        throw new Error('Connect Freighter or create a Testnet Demo Wallet before signing.');
       }
 
       if (trySponsor) {
@@ -326,7 +373,7 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
         network,
       };
     },
-    [embeddedSecret, network, refreshAccount, walletMode]
+    [network, refreshAccount, walletMode]
   );
 
   const ensureUsdcTrustline = useCallback(async (): Promise<SendPaymentResult> => {
@@ -351,6 +398,7 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
   const sendPayment = useCallback(
     async (input: SendPaymentInput): Promise<SendPaymentResult> => {
       if (!address) throw new Error('Connect a wallet first.');
+      const formattedAmount = parsePositiveAmount(input.amount);
       const net = STELLAR_NETWORKS[network];
       const server = new Horizon.Server(net.horizonUrl);
       const source = await server.loadAccount(address);
@@ -363,14 +411,19 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
       });
 
       if (input.usePathFromXlm && input.asset === 'USDC') {
-        const sendMax = input.maxXlmSource || String((Number(input.amount) * 15).toFixed(7));
+        if (!input.maxXlmSource) {
+          throw new Error(
+            'A live Horizon DEX path quote is required before submitting an XLM → USDC path payment.'
+          );
+        }
+        const sendMax = parsePositiveAmount(input.maxXlmSource);
         builder.addOperation(
           Operation.pathPaymentStrictReceive({
             sendAsset: Asset.native(),
             sendMax,
             destination: input.destination,
             destAsset: usdcAsset,
-            destAmount: Number(input.amount).toFixed(7),
+            destAmount: formattedAmount,
             path: [],
           })
         );
@@ -379,13 +432,16 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
           Operation.payment({
             destination: input.destination,
             asset: input.asset === 'USDC' ? usdcAsset : Asset.native(),
-            amount: Number(input.amount).toFixed(7),
+            amount: formattedAmount,
           })
         );
       }
 
       if (input.memo && input.memo.trim()) {
-        builder.addMemo(Memo.text(input.memo.trim().slice(0, 28)));
+        const safeMemo = truncateUtf8Bytes(input.memo, 28);
+        if (safeMemo) {
+          builder.addMemo(Memo.text(safeMemo));
+        }
       }
 
       const tx = builder.setTimeout(60).build();
@@ -400,7 +456,6 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
       setNetwork,
       address,
       walletMode,
-      embeddedSecret,
       funded,
       balances,
       transactions,
@@ -410,6 +465,7 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
       connectFreighter,
       createEmbeddedWallet,
       importEmbeddedWallet,
+      exportEmbeddedSecret,
       disconnect,
       refreshAccount,
       fundTestnetFriendbot,
@@ -421,7 +477,6 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
       setNetwork,
       address,
       walletMode,
-      embeddedSecret,
       funded,
       balances,
       transactions,
@@ -430,6 +485,7 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
       connectFreighter,
       createEmbeddedWallet,
       importEmbeddedWallet,
+      exportEmbeddedSecret,
       disconnect,
       refreshAccount,
       fundTestnetFriendbot,

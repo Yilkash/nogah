@@ -53,15 +53,28 @@ export function parseUntrustedPaymentPrompt(input: string): ParsedPaymentIntent 
     .map((m) => normalizeHandle(m[1] || m[2] || ''))
     .filter((h): h is string => Boolean(h));
 
-  // Extract amount & currency
-  const amountMatch = text.match(/(?:₦|ngn\s*|\$|usdc\s*|xlm\s*)?(\d+(?:,\d{3})*(?:\.\d{1,4})?)\s*(usdc|xlm|ngn|naira)?/i);
+  // Strip handles before parsing amounts so digits inside @handles (e.g. @kola_shop2)
+  // are never mistaken for the transfer amount.
+  const textWithoutHandles = text.replace(
+    /(?:@[a-zA-Z0-9_-]{2,32}|[a-zA-Z0-9_-]{2,32}\*stelpay\.xyz)/g,
+    ' '
+  );
+  // Extract amount & currency (prefer explicit currency-tagged numbers first)
+  const amountMatch =
+    textWithoutHandles.match(
+      /(?:₦|ngn\s*|\$|usdc\s*|xlm\s*)(\d+(?:,\d{3})*(?:\.\d{1,4})?)\s*(usdc|xlm|ngn|naira)?/i
+    ) ||
+    textWithoutHandles.match(
+      /\b(\d+(?:,\d{3})*(?:\.\d{1,4})?)\s*(usdc|xlm|ngn|naira)\b/i
+    ) ||
+    textWithoutHandles.match(/\b(\d+(?:,\d{3})*(?:\.\d{1,4})?)\b/);
   let amount: number | null = null;
   let currency: 'USDC' | 'XLM' | 'NGN' = 'USDC';
   if (amountMatch) {
     amount = Number(amountMatch[1].replace(/,/g, ''));
     const unit = (amountMatch[2] || '').toLowerCase();
     if (unit === 'xlm') currency = 'XLM';
-    else if (unit === 'ngn' || unit === 'naira' || text.includes('₦')) currency = 'NGN';
+    else if (unit === 'ngn' || unit === 'naira' || textWithoutHandles.includes('₦')) currency = 'NGN';
     else currency = 'USDC';
   }
 

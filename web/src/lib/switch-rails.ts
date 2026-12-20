@@ -175,8 +175,14 @@ export async function initiateStellarOnramp(params: {
     throw new Error('A valid Stellar public key (G…) is required to settle USDC.');
   }
   const rail = getCountryRail(params.country);
-  if (params.amount < rail.minFiat) {
+  if (!Number.isFinite(params.amount) || params.amount < rail.minFiat) {
     throw new Error(`Minimum deposit in ${rail.name} is ${rail.symbol}${rail.minFiat.toLocaleString()}.`);
+  }
+  const maxLocal = rail.approxRatePerUsd * 25_000;
+  if (params.amount > maxLocal) {
+    throw new Error(
+      `Maximum single deposit in ${rail.name} is ${rail.symbol}${Math.round(maxLocal).toLocaleString()}.`
+    );
   }
   const reference = `STEL-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
   const { live, asset } = getSwitchConfig();
@@ -225,9 +231,9 @@ export async function initiateStellarOnramp(params: {
     currency: rail.currency,
     sourceAmount: params.amount,
     estimatedUsdc: quote.destinationAmount,
-    bankName: rail.channel === 'BANK' ? 'Preview Virtual Account (Set SWITCH_API_KEY for live bank)' : `${rail.channelLabel} Checkout (Preview)`,
-    accountNumber: '8000123456',
-    accountName: `StelPay / ${params.holderName || 'Demo User'}`,
+    bankName: rail.channel === 'BANK' ? 'Sandbox Preview (Set SWITCH_API_KEY for live bank)' : `${rail.channelLabel} Sandbox Preview`,
+    accountNumber: 'PREVIEW-DO-NOT-SEND',
+    accountName: `StelPay Sandbox / ${params.holderName || 'Demo User'}`,
     paymentUrl: null,
     destinationStellar: params.stellarAddress,
     expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),
@@ -284,8 +290,14 @@ export async function resolveNigerianBankAccount(
 export function verifySwitchWebhookSignature(rawBody: string, signatureHeader: string | null): boolean {
   const secret = process.env.SWITCH_WEBHOOK_SECRET?.trim();
   if (!secret || !signatureHeader) return false;
-  const expected = createHmac('sha256', secret).update(rawBody).digest('hex');
-  const provided = signatureHeader.replace(/^sha256=/i, '').trim();
-  if (expected.length !== provided.length) return false;
-  return timingSafeEqual(Buffer.from(expected), Buffer.from(provided));
+  try {
+    const providedHex = signatureHeader.replace(/^sha256=/i, '').trim();
+    if (!/^[a-f0-9]{64}$/i.test(providedHex)) return false;
+    const expectedBuf = createHmac('sha256', secret).update(rawBody).digest();
+    const providedBuf = Buffer.from(providedHex, 'hex');
+    if (expectedBuf.length !== providedBuf.length) return false;
+    return timingSafeEqual(expectedBuf, providedBuf);
+  } catch {
+    return false;
+  }
 }

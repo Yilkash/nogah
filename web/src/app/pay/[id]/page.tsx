@@ -40,7 +40,6 @@ function CheckoutInner() {
   const [selectedItem, setSelectedItem] = useState(queryItem || 'Standard Order');
   const [amount, setAmount] = useState(queryAmount || '10');
   const [payRail, setPayRail] = useState<'usdc' | 'xlm-path' | 'xlm-direct'>('xlm-direct');
-  const [escrowProtected, setEscrowProtected] = useState(true);
   const [pathQuote, setPathQuote] = useState<{
     available: boolean;
     sourceXlm?: string;
@@ -105,7 +104,7 @@ function CheckoutInner() {
         destination: shop.payoutAddress,
         amount,
         asset: payRail === 'xlm-direct' ? 'XLM' : 'USDC',
-        memo: `${shop.handle}:${escrowProtected ? 'escrow' : 'pay'}`.slice(0, 28),
+        memo: `${shop.handle}:pay`.slice(0, 28),
         usePathFromXlm: payRail === 'xlm-path',
         maxXlmSource: pathQuote?.maxSourceXlmWithSlippage,
         tryFeeBumpSponsor: true,
@@ -116,13 +115,9 @@ function CheckoutInner() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           shopSlug: shop.slug,
-          merchantHandle: shop.handle,
-          merchantName: shop.name,
-          payoutAddress: shop.payoutAddress,
           item: selectedItem,
           amountUsdc: Number(amount),
           assetPaid: payRail === 'usdc' ? 'USDC' : 'XLM',
-          status: escrowProtected ? 'escrowed' : 'settled',
           network: result.network,
           txHash: result.txHash,
           payer: address,
@@ -304,17 +299,15 @@ function CheckoutInner() {
                 ) : null}
               </div>
 
-              <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-[#e6e4de] bg-[#fbfbfa] px-3.5 py-3 text-xs text-[#4a5159]">
-                <input
-                  type="checkbox"
-                  checked={escrowProtected}
-                  onChange={(e) => setEscrowProtected(e.target.checked)}
-                  className="h-4 w-4 accent-[#0a5c4a]"
-                />
-                <span>
-                  Tag order for <strong className="text-[#111315]">{shop.escrowMinutes}-minute buyer delivery protection</strong>
-                </span>
-              </label>
+              <div className="border-t border-[#e6e4de] pt-3 text-xs leading-relaxed text-[#5b626b]">
+                Direct checkout settles immediately to <strong className="text-[#111315]">{shop.name}</strong>{' '}
+                on Stellar (~5s finality), verified on Horizon before generating your receipt. For
+                on-chain 60-minute buyer-protected escrow, inspect{' '}
+                <a href="/proof" className="font-medium text-[#0a5c4a] underline">
+                  SpendPolicyVault on-chain proofs
+                </a>
+                .
+              </div>
 
               {error ? (
                 <div className="rounded-xl border border-[#fecaca] bg-[#fee2e2] p-3 text-xs text-[#991b1b]">

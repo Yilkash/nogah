@@ -97,7 +97,7 @@ export default function HomePage() {
   return (
     <div>
       {/* Editorial Asymmetric Hero */}
-      <section className="border-b border-[#e6e4de] bg-[#fbfbfa] py-16 lg:py-24">
+      <section className="border-b border-[#e6e4de] bg-[#fbfbfa] py-[64px] lg:py-[96px]">
         <div className="mx-auto grid max-w-6xl gap-12 px-5 sm:px-8 lg:grid-cols-12 lg:items-center">
           <div className="lg:col-span-7">
             <p className="inline-flex items-center gap-2 rounded-full border border-[#b8ded3] bg-[#e8f5f1] px-3 py-1 text-xs font-medium text-[#0a5c4a]">
@@ -406,7 +406,7 @@ export default function HomePage() {
       </section>
 
       {/* Native Stellar Architecture Table */}
-      <section className="border-y border-[#e6e4de] bg-white py-16">
+      <section className="border-y border-[#e6e4de] bg-white py-[64px]">
         <div className="mx-auto max-w-6xl px-5 sm:px-8">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
@@ -463,7 +463,7 @@ export default function HomePage() {
                 <tr>
                   <td className="px-4 py-3.5 font-medium text-[#111315]">AI Vault &amp; Escrow</td>
                   <td className="px-4 py-3.5 text-[#4a5159]">
-                    Soroban SpendPolicyVault (9 Rust tests passing)
+                    Soroban SpendPolicyVault (11 Rust tests passing)
                   </td>
                   <td className="px-4 py-3.5 font-mono text-xs">
                     <a

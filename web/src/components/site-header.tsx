@@ -22,7 +22,6 @@ export function SiteHeader() {
     setNetwork,
     address,
     walletMode,
-    embeddedSecret,
     balances,
     connectModalOpen,
     setConnectModalOpen,
@@ -287,10 +286,10 @@ export function SiteHeader() {
                   </span>
                   <div>
                     <div className="text-sm font-semibold text-[#111315]">
-                      Instant Browser Wallet (+10,000 Testnet XLM)
+                      Testnet Demo Wallet (+10,000 Testnet XLM)
                     </div>
                     <div className="text-xs text-[#4a5159]">
-                      Generates a client-side Stellar keypair &amp; auto-funds via SDF Friendbot
+                      Ephemeral session keypair auto-funded by SDF Friendbot (Testnet only)
                     </div>
                   </div>
                 </div>
@@ -341,9 +340,10 @@ export function SiteHeader() {
               )}
             </div>
 
-            {walletMode === 'embedded' && embeddedSecret ? (
+            {walletMode === 'embedded' ? (
               <p className="mt-3 text-xs text-[#5b626b]">
-                Embedded keypair is stored only in your browser localStorage.
+                Demo keypair is stored only in this tab&apos;s sessionStorage and restricted to
+                Stellar Testnet. Use Freighter for Stellar Mainnet.
               </p>
             ) : null}
           </div>

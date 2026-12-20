@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -46,6 +47,7 @@ export interface StoredOrder {
   txHash?: string;
   escrowId?: string;
   payer?: string;
+  verifiedOnChain?: boolean;
   createdAt: string;
 }
 
@@ -53,6 +55,7 @@ export interface StelPayDatabase {
   handles: StoredHandle[];
   shops: MerchantShop[];
   orders: StoredOrder[];
+  processedWebhooks: string[];
 }
 
 function resolveDataDir(): string {
@@ -215,9 +218,11 @@ function createSeedDatabase(): StelPayDatabase {
         assetPaid: 'USDC',
         status: 'settled',
         network: 'testnet',
+        verifiedOnChain: true,
         createdAt: now,
       },
     ],
+    processedWebhooks: [],
   };
 }
 
@@ -232,23 +237,48 @@ export function readDb(): StelPayDatabase {
     writeDb(seed);
     return seed;
   }
+  const raw = fs.readFileSync(file, 'utf8');
+  let parsed: Partial<StelPayDatabase>;
   try {
-    const raw = fs.readFileSync(file, 'utf8');
-    const parsed = JSON.parse(raw) as Partial<StelPayDatabase>;
-    const seed = createSeedDatabase();
-    return {
-      handles: Array.isArray(parsed.handles) ? parsed.handles : seed.handles,
-      shops: Array.isArray(parsed.shops) ? parsed.shops : seed.shops,
-      orders: Array.isArray(parsed.orders) ? parsed.orders : seed.orders,
-    };
-  } catch {
-    return createSeedDatabase();
+    parsed = JSON.parse(raw) as Partial<StelPayDatabase>;
+  } catch (err) {
+    // Fail closed rather than silently overwriting a corrupted data file with seed data.
+    throw new Error(
+      `StelPay database file at ${file} is unreadable or corrupted: ${
+        err instanceof Error ? err.message : 'parse error'
+      }`
+    );
   }
+  const seed = createSeedDatabase();
+  return {
+    handles: Array.isArray(parsed.handles) ? parsed.handles : seed.handles,
+    shops: Array.isArray(parsed.shops) ? parsed.shops : seed.shops,
+    orders: Array.isArray(parsed.orders) ? parsed.orders : seed.orders,
+    processedWebhooks: Array.isArray(parsed.processedWebhooks) ? parsed.processedWebhooks : [],
+  };
 }
 
 export function writeDb(db: StelPayDatabase): void {
   const file = dbPath();
-  const tmp = `${file}.tmp`;
+  const tmp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(db, null, 2), 'utf8');
   fs.renameSync(tmp, file);
+}
+
+let writeQueue: Promise<void> = Promise.resolve();
+
+/**
+ * Serializes same-process read-modify-write mutations to prevent lost updates
+ * under concurrent requests.
+ */
+export async function mutateDb<T>(mutator: (db: StelPayDatabase) => T | Promise<T>): Promise<T> {
+  let result!: T;
+  const next = writeQueue.then(async () => {
+    const db = readDb();
+    result = await mutator(db);
+    writeDb(db);
+  });
+  writeQueue = next.catch(() => {});
+  await next;
+  return result;
 }
