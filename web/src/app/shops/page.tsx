@@ -10,7 +10,6 @@ import {
   ExternalLink,
   Plus,
   Printer,
-  Store,
 } from 'lucide-react';
 import { QrCodeBox } from '@/components/qr-code-box';
 import { useStellarWallet } from '@/components/stellar-wallet-provider';
@@ -37,10 +36,45 @@ interface ShopRecord {
   products: ShopProduct[];
 }
 
+const INITIAL_SHOPS: ShopRecord[] = [
+  {
+    id: 'shop-kola',
+    slug: 'kola-provisions',
+    handle: 'kola_shop',
+    federationAddress: 'kola_shop*stelpay.xyz',
+    name: 'Kola Provisions Lagos',
+    category: 'Grocery',
+    city: 'Lagos, Nigeria',
+    payoutAddress: 'GBA4KE5JI3UHNZX64UWFX2NHYM7ICFI4CDRXQ7VHB3GDFW6L7IXOBJBU',
+    verified: true,
+    escrowMinutes: 60,
+    products: [
+      {
+        id: 'prod-1',
+        name: 'Weekly Pantry Box',
+        priceUsdc: 18.5,
+        description: 'Rice, garri, groundnut oil, and spices — same-day Lagos dispatch.',
+      },
+      {
+        id: 'prod-2',
+        name: 'Arabica Roast Beans (500g)',
+        priceUsdc: 9.0,
+        description: 'Freshly roasted single-origin highland coffee.',
+      },
+      {
+        id: 'prod-3',
+        name: 'Household Essentials Pack',
+        priceUsdc: 12.0,
+        description: 'Everyday staples packed for home or office delivery.',
+      },
+    ],
+  },
+];
+
 export default function ShopsStudioPage() {
   const { address, network } = useStellarWallet();
 
-  const [shops, setShops] = useState<ShopRecord[]>([]);
+  const [shops, setShops] = useState<ShopRecord[]>(INITIAL_SHOPS);
   const [selectedSlug, setSelectedSlug] = useState<string>('kola-provisions');
   const [copiedCode, setCopiedCode] = useState(false);
 
@@ -137,184 +171,169 @@ export default function ShopsStudioPage() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-5 py-12 sm:px-8">
+    <div className="mx-auto max-w-5xl px-5 py-8 sm:px-8 sm:py-10">
       <div className="no-print flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-[#0a5c4a]">
-            Merchant Commerce &amp; Embed Studio
-          </p>
-          <h1 className="mt-2 font-display text-3xl font-semibold text-[#111315] sm:text-4xl">
-            Accept Stellar USDC in two lines of HTML or a printable QR Till.
+          <h1 className="font-display text-3xl font-medium sm:text-4xl" style={{ color: 'var(--color-ink)' }}>
+            Merchant studio
           </h1>
-          <p className="mt-2 max-w-2xl text-sm text-[#4a5159]">
-            Customers pay with USDC or auto-converted XLM via Horizon DEX, protected by 60-minute
-            Soroban escrow — no customer signup required.
+          <p className="mt-2 max-w-xl text-base" style={{ color: 'var(--color-muted)' }}>
+            Publish a Stellar shop, print a counter SEP-7 QR till, or drop one checkout script tag
+            into any website.
           </p>
         </div>
 
         <button
           type="button"
           onClick={() => setShowCreate((v) => !v)}
-          className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[#0a5c4a] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#084839]"
+          className="dusk-btn-primary shrink-0"
         >
           <Plus className="h-4 w-4" />
-          {showCreate ? 'Close Form' : 'Create Merchant Shop'}
+          {showCreate ? 'Close form' : 'Create shop'}
         </button>
       </div>
 
-      {/* Create Shop Drawer */}
       {showCreate ? (
-        <form
-          onSubmit={(e) => void handleCreateShop(e)}
-          className="no-print mt-8 rounded-2xl border border-[#b8ded3] bg-white p-6"
-        >
-          <h2 className="font-display text-xl font-semibold text-[#111315]">
-            Register a New Stellar Shop
+        <form onSubmit={(e) => void handleCreateShop(e)} className="no-print dusk-panel mt-7 p-6">
+          <h2 className="font-display text-xl font-medium" style={{ color: 'var(--color-ink)' }}>
+            Register a Stellar merchant
           </h2>
           {createErr ? (
-            <div className="mt-3 rounded-xl border border-[#fecaca] bg-[#fee2e2] px-3.5 py-2 text-xs text-[#991b1b]">
+            <div
+              className="mt-3 rounded-xl px-4 py-2.5 text-sm"
+              style={{
+                background: 'color-mix(in oklab, var(--color-accent-2) 14%, transparent)',
+                color: 'var(--color-accent-2)',
+              }}
+            >
               {createErr}
             </div>
           ) : null}
+
           <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div>
-              <label className="block text-xs font-medium text-[#4a5159]">Shop Name</label>
+              <label className="block text-xs" style={{ color: 'var(--color-muted)' }}>Shop name</label>
               <input
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Zaria Fabrics Studio"
-                className="mt-1 w-full rounded-xl border border-[#d4d1c8] px-3 py-2 text-sm focus:border-[#0a5c4a] focus:outline-none"
+                className="dusk-input mt-1"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#4a5159]">
-                SEP-2 Handle (*stelpay.xyz)
-              </label>
+              <label className="block text-xs" style={{ color: 'var(--color-muted)' }}>SEP-2 handle</label>
               <input
                 required
                 value={handle}
                 onChange={(e) => setHandle(e.target.value)}
                 placeholder="zaria_fabrics"
-                className="mt-1 w-full rounded-xl border border-[#d4d1c8] px-3 py-2 font-mono text-sm focus:border-[#0a5c4a] focus:outline-none"
+                className="dusk-input mt-1 font-mono text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#4a5159]">City</label>
-              <input
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-[#d4d1c8] px-3 py-2 text-sm focus:border-[#0a5c4a] focus:outline-none"
-              />
+              <label className="block text-xs" style={{ color: 'var(--color-muted)' }}>City</label>
+              <input value={city} onChange={(e) => setCity(e.target.value)} className="dusk-input mt-1" />
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#4a5159]">Category</label>
-              <input
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-[#d4d1c8] px-3 py-2 text-sm focus:border-[#0a5c4a] focus:outline-none"
-              />
+              <label className="block text-xs" style={{ color: 'var(--color-muted)' }}>Category</label>
+              <input value={category} onChange={(e) => setCategory(e.target.value)} className="dusk-input mt-1" />
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#4a5159]">First Product</label>
+              <label className="block text-xs" style={{ color: 'var(--color-muted)' }}>First item</label>
               <input
                 value={firstItem}
                 onChange={(e) => setFirstItem(e.target.value)}
                 placeholder="Indigo Cotton Bundle"
-                className="mt-1 w-full rounded-xl border border-[#d4d1c8] px-3 py-2 text-sm focus:border-[#0a5c4a] focus:outline-none"
+                className="dusk-input mt-1"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#4a5159]">Price (USDC)</label>
+              <label className="block text-xs" style={{ color: 'var(--color-muted)' }}>Price (USDC)</label>
               <input
                 type="number"
                 min="1"
                 step="0.5"
                 value={firstPrice}
                 onChange={(e) => setFirstPrice(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-[#d4d1c8] px-3 py-2 font-mono text-sm focus:border-[#0a5c4a] focus:outline-none"
+                className="dusk-input mt-1 font-mono num"
               />
             </div>
           </div>
 
           <div className="mt-4">
-            <label className="block text-xs font-medium text-[#4a5159]">
-              Stellar Payout Address (G…)
+            <label className="block text-xs" style={{ color: 'var(--color-muted)' }}>
+              Stellar payout address (G…)
             </label>
             <input
               value={payoutAddress}
               onChange={(e) => setPayoutAddress(e.target.value)}
               placeholder="GBA4KE5JI3UHNZX64UWFX2NHYM7ICFI4CDRXQ7VHB3GDFW6L7IXOBJBU"
-              className="mt-1 w-full rounded-xl border border-[#d4d1c8] px-3 py-2 font-mono text-xs focus:border-[#0a5c4a] focus:outline-none"
+              className="dusk-input mt-1 font-mono text-xs"
             />
           </div>
 
           <div className="mt-5 flex justify-end">
-            <button
-              type="submit"
-              disabled={creating}
-              className="rounded-xl bg-[#0a5c4a] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#084839] disabled:opacity-60"
-            >
-              {creating ? 'Creating Shop…' : 'Publish Shop & SEP-2 Handle'}
+            <button type="submit" disabled={creating} className="dusk-btn-primary">
+              {creating ? 'Creating…' : 'Publish shop'}
             </button>
           </div>
         </form>
       ) : null}
 
-      {/* Shop Selector + Live Studio */}
-      <div className="mt-8 grid gap-8 lg:grid-cols-12">
-        {/* Left: Merchant Directory */}
-        <aside className="no-print space-y-3 lg:col-span-4">
-          {shops.map((shop) => {
-            const active = activeShop?.slug === shop.slug;
-            return (
-              <button
-                key={shop.id}
-                type="button"
-                onClick={() => setSelectedSlug(shop.slug)}
-                className={`w-full rounded-2xl border p-4 text-left transition-colors ${
-                  active
-                    ? 'border-[#0a5c4a] bg-[#e8f5f1]/50'
-                    : 'border-[#e6e4de] bg-white hover:border-[#d4d1c8]'
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="font-display text-base font-semibold text-[#111315]">
-                      {shop.name}
-                    </div>
-                    <div className="font-mono text-xs text-[#5b626b]">{shop.federationAddress}</div>
-                  </div>
-                  {shop.verified ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[#0a5c4a] px-2 py-0.5 text-[12px] font-medium text-white">
-                      <CheckCircle2 className="h-3 w-3" />
-                      Verified
+      <div className="mt-8 grid gap-6 lg:grid-cols-12">
+        {/* Left: Ruled Shop List */}
+        <aside className="no-print lg:col-span-4">
+          <div className="divide-y border-y" style={{ borderColor: 'var(--color-rule)' }}>
+            {shops.map((shop) => {
+              const active = activeShop?.slug === shop.slug;
+              return (
+                <button
+                  key={shop.id}
+                  type="button"
+                  onClick={() => setSelectedSlug(shop.slug)}
+                  className="block w-full py-4 text-left transition-colors"
+                  style={{ borderColor: 'var(--color-rule)' }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-2.5">
+                      <span
+                        className="h-2 w-2 rounded-full"
+                        style={{
+                          background: 'var(--color-accent)',
+                          opacity: active ? 1 : 0.2,
+                        }}
+                      />
+                      <span
+                        className="font-display text-base font-medium"
+                        style={{ color: active ? 'var(--color-ink)' : 'var(--color-muted)' }}
+                      >
+                        {shop.name}
+                      </span>
                     </span>
-                  ) : null}
-                </div>
-                <div className="mt-2.5 flex items-center justify-between text-xs text-[#5b626b]">
-                  <span>{shop.city}</span>
-                  <span>{shop.products.length} item(s)</span>
-                </div>
-              </button>
-            );
-          })}
+                    {shop.verified ? (
+                      <CheckCircle2 className="h-4 w-4 shrink-0" style={{ color: 'var(--color-accent)' }} />
+                    ) : null}
+                  </div>
+                  <div className="mt-1 pl-4.5 font-mono text-xs" style={{ color: 'var(--color-muted)' }}>
+                    {shop.federationAddress}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         </aside>
 
-        {/* Right: Active Shop Printable QR Till & 2-Line Embed Studio */}
+        {/* Right: Active Shop Bone Well QR Till + Embed */}
         {activeShop ? (
           <div className="space-y-6 lg:col-span-8">
-            <section className="rounded-2xl border border-[#e6e4de] bg-white p-6">
+            <section className="dusk-panel p-6">
               <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
                 <div>
-                  <div className="flex items-center gap-2 text-xs font-semibold text-[#0a5c4a]">
-                    <Store className="h-4 w-4" />
-                    {activeShop.category} · {activeShop.city}
-                  </div>
-                  <h2 className="mt-1 font-display text-2xl font-semibold text-[#111315]">
+                  <h2 className="font-display text-2xl font-medium" style={{ color: 'var(--color-ink)' }}>
                     {activeShop.name}
                   </h2>
-                  <p className="mt-1 font-mono text-xs text-[#5b626b]">
+                  <p className="mt-1 font-mono text-xs" style={{ color: 'var(--color-muted)' }}>
                     {activeShop.federationAddress} → {shortKey(activeShop.payoutAddress, 8, 6)}
                   </p>
                 </div>
@@ -322,70 +341,84 @@ export default function ShopsStudioPage() {
                 <div className="no-print flex flex-wrap gap-2">
                   <Link
                     href={`/pay/${activeShop.slug}`}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#0a5c4a] px-4 py-2 text-xs font-semibold text-white hover:bg-[#084839]"
+                    className="dusk-btn-primary"
+                    style={{ minHeight: 38, padding: '0 16px', fontSize: '0.8125rem' }}
                   >
-                    Open Guest Checkout
+                    Guest checkout
                     <ExternalLink className="h-3.5 w-3.5" />
                   </Link>
                   <button
                     type="button"
                     onClick={() => window.print()}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#d4d1c8] bg-white px-3.5 py-2 text-xs font-semibold text-[#111315] hover:border-[#0a5c4a]"
+                    className="dusk-btn-ghost"
+                    style={{ minHeight: 38, padding: '0 14px', fontSize: '0.8125rem' }}
                   >
                     <Printer className="h-3.5 w-3.5" />
-                    Print QR Till
+                    Print QR till
                   </button>
                 </div>
               </div>
 
-              <div className="mt-6 grid gap-6 border-t border-[#e6e4de] pt-6 md:grid-cols-2 md:items-center">
-                <div className="flex flex-col items-center rounded-xl border border-[#e6e4de] bg-[#fbfbfa] p-5 text-center">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-[#0a5c4a]">
-                    Counter QR Till (SEP-7 Stellar Pay)
-                  </span>
+              <div className="mt-6 grid gap-6 md:grid-cols-2 md:items-center">
+                {/* Warm Bone Well for printable Counter QR Till */}
+                <div className="dusk-well flex flex-col items-center p-6 text-center">
+                  <div className="text-xs font-medium" style={{ color: 'var(--color-well-muted)' }}>
+                    Counter SEP-7 QR till
+                  </div>
                   <div className="mt-3">
                     <QrCodeBox
                       value={sep7TillUri}
-                      size={180}
-                      label={`Scan to pay ${activeShop.name}`}
+                      size={172}
+                      label={activeShop.name}
                     />
                   </div>
-                  <p className="mt-3 font-mono text-xs text-[#4a5159]">
+                  <p className="mt-3 font-mono text-xs" style={{ color: 'var(--color-well-muted)' }}>
                     {activeShop.federationAddress}
                   </p>
                 </div>
 
-                <div className="space-y-3">
-                  <h3 className="font-display text-base font-semibold text-[#111315]">
-                    Shop Catalog
+                <div>
+                  <h3 className="text-sm font-medium" style={{ color: 'var(--color-muted)' }}>
+                    Catalog items
                   </h3>
-                  {activeShop.products.map((prod) => (
-                    <div
-                      key={prod.id}
-                      className="flex items-start justify-between gap-3 rounded-xl border border-[#e6e4de] p-3.5"
-                    >
-                      <div>
-                        <div className="text-sm font-semibold text-[#111315]">{prod.name}</div>
-                        <div className="mt-0.5 text-xs text-[#5b626b]">{prod.description}</div>
-                      </div>
-                      <Link
-                        href={`/pay/${activeShop.slug}?amount=${prod.priceUsdc}&item=${encodeURIComponent(prod.name)}`}
-                        className="shrink-0 rounded-lg bg-[#f4f3ee] px-3 py-1.5 font-mono text-xs font-semibold text-[#111315] hover:bg-[#0a5c4a] hover:text-white tabular-nums"
+                  <div className="mt-3 divide-y border-y" style={{ borderColor: 'var(--color-rule)' }}>
+                    {activeShop.products.map((prod) => (
+                      <div
+                        key={prod.id}
+                        className="flex items-start justify-between gap-3 py-3.5"
+                        style={{ borderColor: 'var(--color-rule)' }}
                       >
-                        ${prod.priceUsdc.toFixed(2)}
-                      </Link>
-                    </div>
-                  ))}
+                        <div>
+                          <div className="text-sm font-medium" style={{ color: 'var(--color-ink)' }}>
+                            {prod.name}
+                          </div>
+                          <div className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
+                            {prod.description}
+                          </div>
+                        </div>
+                        <Link
+                          href={`/pay/${activeShop.slug}?amount=${prod.priceUsdc}&item=${encodeURIComponent(prod.name)}`}
+                          className="shrink-0 rounded-full px-3 py-1 font-mono text-xs font-medium num"
+                          style={{
+                            background: 'color-mix(in oklab, var(--color-accent) 14%, transparent)',
+                            color: 'var(--color-accent)',
+                          }}
+                        >
+                          ${prod.priceUsdc.toFixed(2)}
+                        </Link>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
             </section>
 
-            {/* 2-Line Embed Snippet */}
-            <section className="no-print rounded-2xl border border-[#e6e4de] bg-white p-6">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-sm font-semibold text-[#111315]">
-                  <Code2 className="h-4 w-4 text-[#0a5c4a]" />
-                  2-Line Checkout Widget Embed
+            {/* Embed Snippet */}
+            <section className="no-print dusk-panel p-6">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-sm font-medium" style={{ color: 'var(--color-ink)' }}>
+                  <Code2 className="h-4 w-4" style={{ color: 'var(--color-accent)' }} />
+                  One-tag checkout embed
                 </div>
                 <button
                   type="button"
@@ -394,13 +427,21 @@ export default function ShopsStudioPage() {
                     setCopiedCode(true);
                     setTimeout(() => setCopiedCode(false), 1600);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#d4d1c8] px-3 py-1.5 text-xs font-medium text-[#111315] hover:border-[#0a5c4a]"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium"
+                  style={{ color: 'var(--color-accent)' }}
                 >
-                  {copiedCode ? <Check className="h-3.5 w-3.5 text-[#0a5c4a]" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copiedCode ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                   {copiedCode ? 'Copied' : 'Copy HTML'}
                 </button>
               </div>
-              <pre className="mt-3 overflow-x-auto rounded-xl border border-[#e6e4de] bg-[#fbfbfa] p-4 font-mono text-xs leading-relaxed text-[#111315]">
+              <pre
+                className="mt-4 overflow-x-auto rounded-xl p-4 font-mono text-xs leading-relaxed"
+                style={{
+                  background: 'var(--color-paper)',
+                  border: '1px solid var(--color-rule)',
+                  color: 'var(--color-ink-2)',
+                }}
+              >
                 {embedSnippet}
               </pre>
             </section>

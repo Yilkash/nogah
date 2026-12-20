@@ -9,6 +9,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   Asset,
   Horizon,
@@ -121,6 +122,8 @@ function parsePositiveAmount(raw: string): string {
 const StellarWalletContext = createContext<StellarWalletContextValue | null>(null);
 
 export function StellarWalletProvider({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
+  const pathname = usePathname();
   const [network, setNetworkState] = useState<StellarNetworkKey>('testnet');
   const [address, setAddress] = useState<string | null>(null);
   const [walletMode, setWalletMode] = useState<WalletMode>(null);
@@ -222,7 +225,10 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
     } catch {
       // Ignore
     }
-  }, []);
+    if (pathname === '/') {
+      router.push('/app');
+    }
+  }, [pathname, router]);
 
   const createEmbeddedWallet = useCallback(async (autoFundTestnet = true) => {
     const kp = Keypair.random();
@@ -253,7 +259,10 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
         // User can retry funding manually
       }
     }
-  }, []);
+    if (pathname === '/') {
+      router.push('/app');
+    }
+  }, [pathname, router]);
 
   const importEmbeddedWallet = useCallback(async (secret: string) => {
     const trimmed = secret.trim();
@@ -270,7 +279,10 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
     } catch {
       // Ignore
     }
-  }, []);
+    if (pathname === '/') {
+      router.push('/app');
+    }
+  }, [pathname, router]);
 
   const exportEmbeddedSecret = useCallback(() => {
     return walletMode === 'embedded' ? embeddedSecretRef.current : null;
