@@ -22,7 +22,7 @@ Nogah is organized as a modular three-layer monorepo designed natively for Stell
 │  • /api/stellar/simulate-attack → Live Soroban RPC guardrail simulation │
 │  • /api/stellar/proof       → Dual-network RPC ledger & contract health │
 │  • /api/ai/parse            → Untrusted prompt parser & anti-scam check │
-│  • /api/switch/*            → 10-country African bank/MoMo ↔ stellar:usdc│
+│  • /api/switch/*            → Switch + 1Click African bank/MoMo ↔ Stellar │
 └───────────────────────────────┬─────────────────────────────────────────┘
                                 │
 ┌───────────────────────────────▼─────────────────────────────────────────┐

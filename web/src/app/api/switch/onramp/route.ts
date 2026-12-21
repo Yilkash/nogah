@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { initiateStellarOnramp } from '@/lib/switch-rails';
+import type { StellarIntentAsset } from '@/lib/oneclick-stellar';
 
 export async function POST(req: NextRequest) {
   try {
@@ -7,13 +8,18 @@ export async function POST(req: NextRequest) {
       amount?: number;
       country?: string;
       stellarAddress?: string;
+      targetAsset?: string;
       holderName?: string;
     };
     const amount = Number(body.amount || 0);
+    const targetAsset: StellarIntentAsset =
+      (body.targetAsset || 'USDC').toUpperCase() === 'XLM' ? 'XLM' : 'USDC';
+
     const instructions = await initiateStellarOnramp({
       amount,
       country: body.country || 'NG',
       stellarAddress: (body.stellarAddress || '').trim(),
+      targetAsset,
       holderName: body.holderName,
     });
     return NextResponse.json({ ok: true, instructions });

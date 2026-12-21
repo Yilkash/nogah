@@ -4,7 +4,7 @@
 Nogah (`nogah.xyz`) is a non-custodial African and global payments platform built natively on **Stellar Mainnet (Circle USDC, Horizon DEX, SEP-2 Federation, SEP-7 QR, Fee-Bump Sponsorship)** and **Soroban Protocol 30 smart contracts (`PayeeRegistry`, `SpendPolicyVault`)**.
 
 ## Who Uses It
-- **Everyday African consumers & freelancers** (Nigeria, Kenya, Ghana, Côte d'Ivoire, Senegal, Uganda, Tanzania, Rwanda, Zambia, Benin) funding Stellar USDC wallets directly from local bank transfers and mobile money (zero bridges) and withdrawing to 360+ Nigerian banks.
+- **Everyday African consumers & freelancers** (Nigeria, Kenya, Ghana, Côte d'Ivoire, Senegal, Uganda, Tanzania, Rwanda, Zambia, Benin) funding Stellar Mainnet USDC or XLM wallets from local bank transfers and mobile money via Switch + 1Click Intents, and withdrawing in 1 click to 367 Nigerian banks.
 - **SME merchants & online shops** accepting USDC or auto-converted XLM via printable SEP-7 Counter QR Tills, guest checkout pages (`/pay/[slug]`), and a one-tag `checkout.js` embed.
 - **Developers & AI-assisted payers** setting hard on-chain spending caps (`max_per_tx`, 24h cap, verified-payee gates) so AI assistants propose payments while Rust smart contracts verify payees and move money.
 

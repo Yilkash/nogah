@@ -65,7 +65,7 @@ const EXAMPLE_PROMPTS = [
   },
 ];
 
-const SPENT_TODAY_XLM = 10;
+const INITIAL_SPENT_TODAY_XLM = 10;
 
 export default function AiGuardPage() {
   const { address, network, setConnectModalOpen, sendPayment } = useStellarWallet();
@@ -73,6 +73,7 @@ export default function AiGuardPage() {
   const [prompt, setPrompt] = useState(EXAMPLE_PROMPTS[0].prompt);
   const [maxPerTx, setMaxPerTx] = useState(25);
   const [dailyCap, setDailyCap] = useState(50);
+  const [spentToday, setSpentToday] = useState(INITIAL_SPENT_TODAY_XLM);
   const [requireVerified, setRequireVerified] = useState(true);
 
   const [parsing, setParsing] = useState(false);
@@ -99,7 +100,7 @@ export default function AiGuardPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           prompt: text,
-          policy: { maxPerTx, dailyCap, spentToday: SPENT_TODAY_XLM, requireVerified },
+          policy: { maxPerTx, dailyCap, spentToday, requireVerified },
         }),
       });
       const data = await res.json();
@@ -130,6 +131,7 @@ export default function AiGuardPage() {
         txHash: result.txHash,
         explorerUrl: result.explorerUrl,
       });
+      setSpentToday((prev) => Number((prev + Number(parsed.intent.amount || 0)).toFixed(2)));
     } catch (err) {
       setExecStatus({
         busy: false,
@@ -159,8 +161,8 @@ export default function AiGuardPage() {
   }
 
   const safeDailyCap = Math.max(1, dailyCap);
-  const usedPct = Math.min(100, Math.round((SPENT_TODAY_XLM / safeDailyCap) * 100));
-  const remainingToday = Math.max(0, safeDailyCap - SPENT_TODAY_XLM);
+  const usedPct = Math.min(100, Math.round((spentToday / safeDailyCap) * 100));
+  const remainingToday = Math.max(0, safeDailyCap - spentToday);
 
   return (
     <div className="mx-auto max-w-5xl px-5 py-8 sm:px-8 sm:py-10">
@@ -181,7 +183,7 @@ export default function AiGuardPage() {
             <div className="flex items-baseline justify-between gap-2 text-xs font-medium">
               <span style={{ color: 'var(--color-muted)' }}>24-hour spending card budget</span>
               <span className="fig" style={{ color: 'var(--color-print)' }}>
-                {SPENT_TODAY_XLM.toFixed(2)} / {safeDailyCap.toFixed(2)} XLM
+                {spentToday.toFixed(2)} / {safeDailyCap.toFixed(2)} XLM
               </span>
             </div>
             <div
@@ -410,19 +412,30 @@ export default function AiGuardPage() {
               parsed.payee &&
               parsed.intent.amount &&
               parsed.intent.currency !== 'NGN' ? (
-                <button
-                  type="button"
-                  disabled={execStatus.busy}
-                  onClick={() => void handleExecuteProposed()}
-                  className="coral-btn-ink"
-                >
-                  {execStatus.busy
-                    ? 'Signing…'
-                    : address
-                      ? `Approve ${parsed.intent.amount} ${parsed.intent.currency} on ${network}`
-                      : 'Connect wallet to execute'}
-                  <ArrowRight className="h-4 w-4" />
-                </button>
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    disabled={execStatus.busy}
+                    onClick={() => void handleExecuteProposed()}
+                    className="coral-btn-ink"
+                  >
+                    {execStatus.busy
+                      ? 'Signing…'
+                      : address
+                        ? parsed.intent.action === 'escrow'
+                          ? `Send ${parsed.intent.amount} ${parsed.intent.currency} direct on ${network}`
+                          : `Approve ${parsed.intent.amount} ${parsed.intent.currency} on ${network}`
+                        : 'Connect wallet to execute'}
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                  {parsed.intent.action === 'escrow' ? (
+                    <p className="text-xs" style={{ color: 'var(--color-muted)' }}>
+                      Browser button executes a direct Stellar transfer; 60-min Soroban{' '}
+                      <code className="fig">create_escrow</code> / <code className="fig">release_escrow</code>{' '}
+                      receipts are verified on the Proof ledger.
+                    </p>
+                  ) : null}
+                </div>
               ) : null}
 
               {execStatus.txHash && execStatus.explorerUrl ? (

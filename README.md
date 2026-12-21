@@ -2,7 +2,7 @@
 
 **African Bank & Mobile Money Rails + Guardrailed AI Payments on Stellar.**
 
-Nogah bridges everyday African fiat payments (bank transfers and mobile money across 10 countries) directly into native **Circle USDC on Stellar Mainnet** with **zero bridge hops**, while enforcing **Confirmation of Payee**, **60-minute buyer-protected escrow**, **Horizon DEX XLM → USDC auto-FX**, and **Soroban smart-contract AI spending limits** written in Rust.
+Nogah connects everyday African fiat payments (bank transfers and mobile money across 10 countries) to **Circle USDC and XLM on Stellar Mainnet** via **Switch + 1Click Intent settlement** (one transfer in, one Freighter signature out to 367 Nigerian banks), while enforcing **Confirmation of Payee**, **60-minute buyer-protected escrow**, **Horizon DEX XLM → USDC auto-FX**, and **Soroban smart-contract AI spending limits** written in Rust.
 
 > **Core Security Rule:** *The AI understands and proposes; Soroban smart contracts and deterministic code verify payees and move the money.*
 
@@ -23,7 +23,7 @@ Stellar already has ~5-second finality, native Circle USDC, a built-in decentral
 
 | Pillar | Native Stellar Implementation |
 | --- | --- |
-| **Direct African Fiat ↔ Stellar USDC** | Integrates Switch (`onswitch.xyz`) native `stellar:usdc` settlement across **10 African countries** (NG, GH, KE, ZA, CI, UG, TZ, RW, SN, CM) plus payouts to **360+ Nigerian banks** with live NUBAN account-name lookup. Zero bridge hops. |
+| **African Fiat ↔ Stellar USDC & XLM** | Integrates Switch (`onswitch.xyz`, `base:usdc`) + NEAR Intents 1Click (`Base USDC ↔ Stellar Mainnet USDC/XLM`) across **10 African countries** (NG, KE, GH, UG, TZ, RW, ZM, CI, SN, BJ) plus 1-click payouts to **367 Nigerian banks** with live NUBAN verification and dual-stage status tracking. |
 | **Soroban AI Spending Cards** | `SpendPolicyVault` (Rust / Soroban SDK 27) holds non-custodial vault deposits and enforces per-tx caps (`Error #11`), rolling 24h caps (`Error #12`), expiry, and live cross-contract `PayeeRegistry` verification (`Error #15`). |
 | **SEP-2 Confirmation of Payee** | Live `/.well-known/stellar.toml` + `/api/federation` resolving `name*nogah.xyz` tags backed by on-chain `PayeeRegistry` verification badges. |
 | **Horizon DEX Auto-FX & Gasless UX** | Customers holding XLM pay USDC invoices atomically via `pathPaymentStrictReceive` (`/api/stellar/path-quote`), wrapped with native Stellar `FeeBumpTransaction` gas sponsorship (`/api/stellar/sponsor`). |
@@ -63,7 +63,7 @@ And on `/ai`, clicking **Simulate** triggers live Soroban RPC `simulateTransacti
 
 ### Stellar Mainnet (`Public Global Stellar Network ; September 2015`)
 
-- **Live today:** Mainnet Horizon balances & tx history, Circle Mainnet USDC (`GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN` / SAC `CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75`), live Mainnet Horizon DEX `XLM → USDC` strict-receive path quotes, Freighter Mainnet signing, SEP-2 Federation, and Switch `stellar:usdc` fiat quote/onramp integration.
+- **Live today:** Mainnet Horizon balances & tx history, Circle Mainnet USDC (`GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN` / SAC `CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75`), live Mainnet Horizon DEX `XLM → USDC` strict-receive path quotes, Freighter Mainnet signing, SEP-2 Federation, and live 1-click Switch (`base:usdc`) + 1Click Intent settlement to/from Stellar Mainnet USDC & XLM across 10 African countries and 367 Nigerian banks.
 - **Guarded Mainnet Contract Deployment:** Run `CONFIRM_MAINNET=YES ./scripts/deploy-mainnet.sh` with a funded Mainnet identity (~10–15 XLM) and set `NEXT_PUBLIC_MAINNET_REGISTRY_CONTRACT` + `NEXT_PUBLIC_MAINNET_VAULT_CONTRACT` in `web/.env`.
 
 ---

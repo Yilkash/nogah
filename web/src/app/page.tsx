@@ -207,7 +207,7 @@ export default function HomePage() {
             </div>
 
             <p className="mt-6 text-sm" style={{ color: 'var(--color-muted)' }}>
-              Ten African corridors, roughly five-second finality, zero cross-chain bridges.
+              Ten African corridors, ~5s Stellar finality, one-click bank payouts via Switch + 1Click.
             </p>
           </div>
 
@@ -298,9 +298,9 @@ export default function HomePage() {
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-3">
-                    <span style={{ color: 'var(--color-muted)' }}>Cross-chain bridge fee</span>
+                    <span style={{ color: 'var(--color-muted)' }}>Settlement rail</span>
                     <span className="fig font-medium" style={{ color: 'var(--color-print)' }}>
-                      $0.00 (native stellar:usdc)
+                      Switch + 1Click → Stellar USDC
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-3">
@@ -341,7 +341,10 @@ export default function HomePage() {
 
                 <div className="mt-4">
                   {address ? (
-                    <Link href="/app" className="coral-btn-ink w-full">
+                    <Link
+                      href={`/app?country=${encodeURIComponent(corridor)}&amount=${encodeURIComponent(fiatAmt)}`}
+                      className="coral-btn-ink w-full"
+                    >
                       <span>Continue in Wallet workspace</span>
                       <ArrowRight className="h-4 w-4" />
                     </Link>
@@ -453,11 +456,11 @@ export default function HomePage() {
             <div className="mt-10 grid gap-8 lg:grid-cols-12 lg:items-start">
               <div className="coral-stock p-6 sm:p-8 lg:col-span-7">
                 <h3 className="font-display text-xl" style={{ color: 'var(--color-print)' }}>
-                  Direct African bank and mobile money corridors
+                  African bank and mobile money corridors
                 </h3>
                 <p className="mt-1.5 text-sm" style={{ color: 'var(--color-muted)' }}>
-                  Deposits settle straight to Stellar Mainnet Circle USDC with no intermediate
-                  token bridge.
+                  Local deposits via Switch route automatically through 1Click Intents straight into
+                  native Circle USDC or XLM on Stellar Mainnet.
                 </p>
 
                 <div className="mt-6 overflow-x-auto">
@@ -475,11 +478,11 @@ export default function HomePage() {
                     </thead>
                     <tbody className="divide-y" style={{ borderColor: 'var(--color-rule)' }}>
                       {[
-                        { c: 'Nigeria', r: '360+ NUBAN banks', m: '₦1,600', s: 'stellar:usdc' },
-                        { c: 'Kenya', r: 'M-Pesa', m: 'KSh 1,300', s: 'stellar:usdc' },
-                        { c: 'Ghana', r: 'MTN MoMo', m: '₵150', s: 'stellar:usdc' },
-                        { c: "Côte d'Ivoire", r: 'Wave and Orange Money', m: '1,000 CFA', s: 'stellar:usdc' },
-                        { c: 'Senegal and Uganda', r: 'Mobile money', m: '~$10 eq.', s: 'stellar:usdc' },
+                        { c: 'Nigeria', r: '367 NUBAN banks', m: '₦1,600', s: 'Stellar USDC / XLM' },
+                        { c: 'Kenya', r: 'M-Pesa', m: 'KSh 1,350', s: 'Stellar USDC / XLM' },
+                        { c: 'Ghana', r: 'MTN MoMo', m: '₵150', s: 'Stellar USDC / XLM' },
+                        { c: "Côte d'Ivoire", r: 'Wave and Orange Money', m: '1,000 CFA', s: 'Stellar USDC / XLM' },
+                        { c: 'Senegal and Uganda', r: 'Mobile money', m: '~$10 eq.', s: 'Stellar USDC / XLM' },
                       ].map((row) => (
                         <tr key={row.c} style={{ borderColor: 'var(--color-rule)' }}>
                           <td className="py-3.5 font-medium" style={{ color: 'var(--color-print)' }}>
@@ -536,13 +539,16 @@ export default function HomePage() {
                     </dd>
                   </div>
                   <div className="flex justify-between py-3.5">
-                    <dt style={{ color: 'var(--color-muted)' }}>Bridge hops</dt>
-                    <dd className="fig" style={{ color: 'var(--color-ink-2)' }}>0</dd>
+                    <dt style={{ color: 'var(--color-muted)' }}>Routing rail</dt>
+                    <dd className="fig text-xs" style={{ color: 'var(--color-ink-2)' }}>Switch + 1Click</dd>
                   </div>
                 </dl>
 
                 <div className="mt-6">
-                  <Link href="/app" className="coral-btn-ink w-full">
+                  <Link
+                    href={`/app?country=${encodeURIComponent(corridor)}&amount=${encodeURIComponent(fiatAmt)}`}
+                    className="coral-btn-ink w-full"
+                  >
                     Open deposit workspace
                     <ArrowRight className="h-4 w-4" />
                   </Link>
@@ -849,7 +855,7 @@ export default function HomePage() {
               }}
             >
               {[
-                'Native Circle Mainnet USDC with zero bridge risk',
+                '1-click Stellar USDC & XLM ↔ Nigerian bank payouts',
                 'SEP-2 Confirmation of Payee before every transfer',
                 'Soroban SpendPolicyVault caps for AI agents',
                 'Fee-Bump sponsorship for allowlisted checkout ops',

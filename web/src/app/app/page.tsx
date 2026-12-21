@@ -1,26 +1,31 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDownLeft,
   ArrowUpRight,
   Building2,
   Check,
   CheckCircle2,
+  ChevronDown,
   Copy,
   ExternalLink,
   Eye,
   EyeOff,
+  Loader2,
   RefreshCw,
   ShieldAlert,
   Sparkles,
   Wallet,
+  X,
 } from 'lucide-react';
 import { useStellarWallet } from '@/components/stellar-wallet-provider';
 import { QrCodeBox } from '@/components/qr-code-box';
 import { buildSep7Uri, shortKey } from '@/lib/stellar';
 
 type WalletTab = 'deposit' | 'send' | 'withdraw' | 'activity';
+type RampAsset = 'USDC' | 'XLM';
 
 interface BankItem {
   code: string;
@@ -37,9 +42,57 @@ interface CountryRail {
   defaultFiat: number;
 }
 
-export default function WalletAppPage() {
+interface DepositInstructions {
+  live: boolean;
+  reference: string;
+  targetAsset: RampAsset;
+  country: string;
+  currency: string;
+  channelLabel?: string;
+  sourceAmount: number;
+  estimatedOutput: number;
+  estimatedUsdc: number;
+  rate: number;
+  bankName: string;
+  accountNumber: string;
+  accountName: string;
+  paymentUrl: string | null;
+  destinationStellar: string;
+  intentDepositAddress: string | null;
+  timeEstimateSeconds?: number;
+  expiresAt: string;
+}
+
+interface WithdrawReceipt {
+  switchReference: string;
+  destinationNgn: number;
+  rate: number;
+  originAsset: RampAsset;
+  sentAmount: string;
+  stellarTxHash: string;
+  stellarExplorerUrl: string;
+  stellarDepositAddress: string;
+  stellarDepositMemo: string;
+  bankName: string;
+  accountNumber: string;
+  accountName: string;
+}
+
+function isStatusDone(s?: string | null): boolean {
+  return Boolean(s && /^(complete|completed|success|succeeded|settled|paid)$/i.test(s.trim()));
+}
+
+function isStatusFailed(s?: string | null): boolean {
+  return Boolean(
+    s && /\b(fail|failed|expire|expired|cancel|cancelled|canceled|reject|rejected|refund|refunded)\b/i.test(s)
+  );
+}
+
+function WalletAppInner() {
+  const searchParams = useSearchParams();
   const {
     network,
+    setNetwork,
     address,
     walletMode,
     exportEmbeddedSecret,
@@ -54,8 +107,16 @@ export default function WalletAppPage() {
     sendPayment,
   } = useStellarWallet();
 
-  const [tab, setTab] = useState<WalletTab>('deposit');
-  const [copiedAddr, setCopiedAddr] = useState(false);
+  const initialTabParam = searchParams.get('tab');
+  const initialCountryParam = (searchParams.get('country') || '').toUpperCase();
+  const initialAmountParam = searchParams.get('amount') || '';
+
+  const [tab, setTab] = useState<WalletTab>(
+    initialTabParam === 'send' || initialTabParam === 'withdraw' || initialTabParam === 'activity'
+      ? initialTabParam
+      : 'deposit'
+  );
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [showSecret, setShowSecret] = useState(false);
   const [friendbotMsg, setFriendbotMsg] = useState<string | null>(null);
   const [trustMsg, setTrustMsg] = useState<string | null>(null);
@@ -66,25 +127,26 @@ export default function WalletAppPage() {
   const [claimName, setClaimName] = useState('');
   const [claimStatus, setClaimStatus] = useState<string | null>(null);
 
-  // Deposit (Switch African Fiat -> Stellar Mainnet USDC)
+  // Deposit (Switch African Fiat -> 1Click Intent -> Stellar Mainnet USDC or XLM)
   const [countries, setCountries] = useState<CountryRail[]>([]);
-  const [depCountry, setDepCountry] = useState('NG');
-  const [depAmount, setDepAmount] = useState('16000');
+  const [depCountry, setDepCountry] = useState(initialCountryParam || 'NG');
+  const [depAmount, setDepAmount] = useState(initialAmountParam || '16000');
+  const [depAsset, setDepAsset] = useState<RampAsset>('USDC');
   const [depQuote, setDepQuote] = useState<{
+    live: boolean;
     destinationAmount: number;
+    destinationCurrency: string;
     rate: number;
     currency: string;
     channel: string;
+    settlement: string;
   } | null>(null);
-  const [depResult, setDepResult] = useState<{
-    reference: string;
-    bankName?: string;
-    accountNumber?: string;
-    accountName?: string;
-    destinationStellar?: string;
-    estimatedUsdc: number;
-    live: boolean;
-  } | null>(null);
+  const [depResult, setDepResult] = useState<DepositInstructions | null>(null);
+  const [depMonitor, setDepMonitor] = useState<{
+    state: 'idle' | 'monitoring' | 'completed' | 'failed';
+    switchStatus: string | null;
+    intentStatus: string | null;
+  }>({ state: 'idle', switchStatus: null, intentStatus: null });
   const [depError, setDepError] = useState<string | null>(null);
   const [depBusy, setDepBusy] = useState(false);
 
@@ -114,21 +176,98 @@ export default function WalletAppPage() {
     error?: string;
   } | null>(null);
 
-  // Withdraw (360+ Nigerian banks)
+  // Withdraw (1-Click Stellar USDC / XLM -> 1Click -> Switch -> 367 Nigerian Banks)
   const [banks, setBanks] = useState<BankItem[]>([]);
-  const [bankCode, setBankCode] = useState('058');
+  const [banksLive, setBanksLive] = useState(false);
+  const [bankQuery, setBankQuery] = useState('');
+  const [bankOpen, setBankOpen] = useState(false);
+  const [selectedBank, setSelectedBank] = useState<BankItem | null>(null);
   const [acctNumber, setAcctNumber] = useState('');
   const [acctHolder, setAcctHolder] = useState<string | null>(null);
+  const [acctLiveVerified, setAcctLiveVerified] = useState(false);
   const [acctLookupBusy, setAcctLookupBusy] = useState(false);
-  const [wdUsdc, setWdUsdc] = useState('15');
-  const [wdQuote, setWdQuote] = useState<{ destinationAmount: number; rate: number } | null>(null);
-  const [wdSubmitted, setWdSubmitted] = useState<string | null>(null);
+  const [acctLookupErr, setAcctLookupErr] = useState<string | null>(null);
+  const [wdAsset, setWdAsset] = useState<RampAsset>('USDC');
+  const [wdAmount, setWdAmount] = useState('10');
+  const [wdQuote, setWdQuote] = useState<{
+    live: boolean;
+    destinationAmount: number;
+    rate: number;
+    estimatedBaseUsdc?: number;
+    xlmUsd?: number;
+    settlement: string;
+  } | null>(null);
+  const [wdBusy, setWdBusy] = useState(false);
+  const [wdStep, setWdStep] = useState<string | null>(null);
+  const [wdError, setWdError] = useState<string | null>(null);
+  const [wdReceipt, setWdReceipt] = useState<WithdrawReceipt | null>(null);
+  const [wdMonitor, setWdMonitor] = useState<{
+    state: 'idle' | 'monitoring' | 'completed' | 'failed';
+    intentStatus: string | null;
+    switchStatus: string | null;
+  }>({ state: 'idle', intentStatus: null, switchStatus: null });
 
+  const bankBoxRef = useRef<HTMLDivElement | null>(null);
+  const lastLookupRef = useRef<string>('');
+  const depPollTimerRef = useRef<number | null>(null);
+  const depPollTokenRef = useRef<number>(0);
+  const wdPollTimerRef = useRef<number | null>(null);
+  const wdPollTokenRef = useRef<number>(0);
+
+  function copyValue(key: string, value: string) {
+    navigator.clipboard.writeText(value).catch(() => {});
+    setCopiedKey(key);
+    setTimeout(() => setCopiedKey(null), 1600);
+  }
+
+  const stopDepPolling = useCallback(() => {
+    if (depPollTimerRef.current !== null) {
+      window.clearTimeout(depPollTimerRef.current);
+      depPollTimerRef.current = null;
+    }
+    depPollTokenRef.current += 1;
+  }, []);
+
+  const stopWdPolling = useCallback(() => {
+    if (wdPollTimerRef.current !== null) {
+      window.clearTimeout(wdPollTimerRef.current);
+      wdPollTimerRef.current = null;
+    }
+    wdPollTokenRef.current += 1;
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      stopDepPolling();
+      stopWdPolling();
+    };
+  }, [stopDepPolling, stopWdPolling]);
+
+  // Close bank combobox on outside click / Escape
+  useEffect(() => {
+    if (!bankOpen) return;
+    function onPointerDown(e: MouseEvent) {
+      if (bankBoxRef.current && !bankBoxRef.current.contains(e.target as Node)) {
+        setBankOpen(false);
+      }
+    }
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') setBankOpen(false);
+    }
+    document.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [bankOpen]);
+
+  // Live Deposit Quote
   useEffect(() => {
     const num = Number(depAmount);
     if (!Number.isFinite(num) || num <= 0) return;
     let active = true;
-    fetch(`/api/switch/quote?direction=onramp&country=${depCountry}&amount=${num}`)
+    fetch(`/api/switch/quote?direction=onramp&country=${depCountry}&asset=${depAsset}&amount=${num}`)
       .then((r) => r.json())
       .then((d) => {
         if (!active || !d.ok) return;
@@ -139,8 +278,9 @@ export default function WalletAppPage() {
     return () => {
       active = false;
     };
-  }, [depCountry, depAmount]);
+  }, [depCountry, depAmount, depAsset]);
 
+  // Live SEP-2 Payee Resolution
   useEffect(() => {
     const q = recipientInput.trim();
     if (!q) {
@@ -178,6 +318,7 @@ export default function WalletAppPage() {
     };
   }, [recipientInput]);
 
+  // Live Horizon DEX Strict-Receive Path Quote
   useEffect(() => {
     if (!usePathAutoFx || sendAsset !== 'USDC') {
       setPathQuote(null);
@@ -204,29 +345,95 @@ export default function WalletAppPage() {
     };
   }, [usePathAutoFx, sendAsset, sendAmount, network]);
 
+  // Load 367 live Nigerian banks
   useEffect(() => {
     fetch('/api/switch/banks')
       .then((r) => r.json())
       .then((d) => {
-        if (d.ok && Array.isArray(d.banks)) setBanks(d.banks);
+        if (d.ok && Array.isArray(d.banks)) {
+          setBanks(d.banks);
+          setBanksLive(Boolean(d.live));
+        }
       })
       .catch(() => {});
   }, []);
 
+  const filteredBanks = useMemo(() => {
+    const q = bankQuery.trim().toLowerCase();
+    if (!q || (selectedBank && q === selectedBank.name.toLowerCase())) {
+      return banks.slice(0, 60);
+    }
+    return banks
+      .filter((b) => b.name.toLowerCase().includes(q) || b.code.toLowerCase().includes(q))
+      .slice(0, 60);
+  }, [banks, bankQuery, selectedBank]);
+
+  // Live Off-Ramp Quote (Stellar USDC or XLM -> NGN Bank)
   useEffect(() => {
-    const num = Number(wdUsdc);
-    if (!Number.isFinite(num) || num <= 0) return;
+    const num = Number(wdAmount);
+    if (!Number.isFinite(num) || num <= 0) {
+      setWdQuote(null);
+      return;
+    }
     let active = true;
-    fetch(`/api/switch/quote?direction=offramp&country=NG&amount=${num}`)
-      .then((r) => r.json())
-      .then((d) => {
-        if (active && d.ok && d.quote) setWdQuote(d.quote);
-      })
-      .catch(() => {});
+    const timer = window.setTimeout(() => {
+      fetch(`/api/switch/quote?direction=offramp&country=NG&asset=${wdAsset}&amount=${num}`)
+        .then((r) => r.json())
+        .then((d) => {
+          if (active && d.ok && d.quote) setWdQuote(d.quote);
+        })
+        .catch(() => {});
+    }, 200);
     return () => {
       active = false;
+      window.clearTimeout(timer);
     };
-  }, [wdUsdc]);
+  }, [wdAmount, wdAsset]);
+
+  // Live NUBAN Lookup
+  const handleBankLookup = useCallback(async (bankCodeOverride?: string, acctOverride?: string) => {
+    const code = (bankCodeOverride ?? selectedBank?.code ?? '').trim();
+    const num = (acctOverride ?? acctNumber).trim();
+    if (!code || num.length !== 10) return;
+    const key = `${code}:${num}`;
+    lastLookupRef.current = key;
+    setAcctLookupBusy(true);
+    setAcctLookupErr(null);
+    setAcctHolder(null);
+    setAcctLiveVerified(false);
+    try {
+      const res = await fetch('/api/switch/lookup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bankCode: code, accountNumber: num }),
+      });
+      const d = await res.json();
+      if (lastLookupRef.current !== key) return;
+      if (d.ok && d.accountName) {
+        setAcctHolder(d.accountName);
+        setAcctLiveVerified(Boolean(d.live));
+      } else {
+        setAcctLookupErr(d.error || 'Could not verify account number.');
+      }
+    } catch {
+      if (lastLookupRef.current === key) {
+        setAcctLookupErr('Network error verifying bank account.');
+      }
+    } finally {
+      if (lastLookupRef.current === key) {
+        setAcctLookupBusy(false);
+      }
+    }
+  }, [selectedBank?.code, acctNumber]);
+
+  // Auto-verify NUBAN once bank + 10 digits are entered
+  useEffect(() => {
+    if (tab !== 'withdraw') return;
+    if (!selectedBank || acctNumber.length !== 10) return;
+    const key = `${selectedBank.code}:${acctNumber}`;
+    if (lastLookupRef.current === key) return;
+    void handleBankLookup(selectedBank.code, acctNumber);
+  }, [tab, selectedBank, acctNumber, handleBankLookup]);
 
   async function handleFriendbot() {
     setActionBusy(true);
@@ -278,15 +485,70 @@ export default function WalletAppPage() {
     }
   }
 
+  const startDepositMonitor = useCallback(
+    (inst: DepositInstructions) => {
+      if (!inst.live) return;
+      stopDepPolling();
+      const token = depPollTokenRef.current;
+      setDepMonitor({ state: 'monitoring', switchStatus: 'AWAITING_DEPOSIT', intentStatus: 'PENDING_DEPOSIT' });
+
+      let attempts = 0;
+      const step = async () => {
+        if (depPollTokenRef.current !== token) return;
+        try {
+          const res = await fetch('/api/switch/status', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'poll',
+              switchReference: inst.reference,
+              depositAddress: inst.intentDepositAddress,
+            }),
+          });
+          const data = await res.json();
+          if (depPollTokenRef.current !== token) return;
+          const sw = data.switchStatus ?? null;
+          const it = data.intentStatus ?? null;
+
+          if (isStatusDone(it)) {
+            stopDepPolling();
+            setDepMonitor({ state: 'completed', switchStatus: sw || 'COMPLETED', intentStatus: it });
+            void refreshAccount();
+            return;
+          }
+          if (isStatusFailed(sw) || isStatusFailed(it)) {
+            stopDepPolling();
+            setDepMonitor({ state: 'failed', switchStatus: sw, intentStatus: it });
+            return;
+          }
+          setDepMonitor({ state: 'monitoring', switchStatus: sw, intentStatus: it });
+        } catch {
+          // Keep polling on transient error
+        }
+        attempts += 1;
+        if (attempts >= 180) {
+          stopDepPolling();
+          setDepMonitor((prev) => ({ ...prev, state: 'idle' }));
+          return;
+        }
+        depPollTimerRef.current = window.setTimeout(() => void step(), 5000);
+      };
+      void step();
+    },
+    [refreshAccount, stopDepPolling]
+  );
+
   async function handleCreateDeposit(e: React.FormEvent) {
     e.preventDefault();
     if (!address) {
       setConnectModalOpen(true);
       return;
     }
+    stopDepPolling();
     setDepBusy(true);
     setDepResult(null);
     setDepError(null);
+    setDepMonitor({ state: 'idle', switchStatus: null, intentStatus: null });
     try {
       const res = await fetch('/api/switch/onramp', {
         method: 'POST',
@@ -294,6 +556,7 @@ export default function WalletAppPage() {
         body: JSON.stringify({
           stellarAddress: address,
           country: depCountry,
+          targetAsset: depAsset,
           amount: Number(depAmount),
         }),
       });
@@ -304,7 +567,7 @@ export default function WalletAppPage() {
         setDepError(d.error || 'Could not generate deposit details.');
       }
     } catch {
-      setDepError('Network error while requesting Switch deposit instructions.');
+      setDepError('Network error while requesting deposit instructions.');
     } finally {
       setDepBusy(false);
     }
@@ -320,6 +583,13 @@ export default function WalletAppPage() {
       setSendFeedback({
         ok: false,
         error: 'Enter a registered @handle or valid Stellar G… address.',
+      });
+      return;
+    }
+    if (usePathAutoFx && sendAsset === 'USDC' && !pathQuote?.available) {
+      setSendFeedback({
+        ok: false,
+        error: pathQuote?.note || 'No Horizon DEX path available on this network for this amount.',
       });
       return;
     }
@@ -350,20 +620,192 @@ export default function WalletAppPage() {
     }
   }
 
-  async function handleBankLookup() {
-    if (acctNumber.trim().length !== 10) return;
-    setAcctLookupBusy(true);
-    setAcctHolder(null);
+  const startWithdrawMonitor = useCallback(
+    (receipt: WithdrawReceipt) => {
+      stopWdPolling();
+      const token = wdPollTokenRef.current;
+      setWdMonitor({
+        state: 'monitoring',
+        intentStatus: 'PROCESSING',
+        switchStatus: 'AWAITING_DEPOSIT',
+      });
+
+      let attempts = 0;
+      const step = async () => {
+        if (wdPollTokenRef.current !== token) return;
+        try {
+          const res = await fetch('/api/switch/status', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'poll',
+              switchReference: receipt.switchReference,
+              depositAddress: receipt.stellarDepositAddress,
+              depositMemo: receipt.stellarDepositMemo,
+            }),
+          });
+          const data = await res.json();
+          if (wdPollTokenRef.current !== token) return;
+          const it = data.intentStatus ?? null;
+          const sw = data.switchStatus ?? null;
+
+          if (isStatusDone(sw)) {
+            stopWdPolling();
+            setWdMonitor({ state: 'completed', intentStatus: it || 'SUCCESS', switchStatus: sw });
+            void refreshAccount();
+            return;
+          }
+          if (isStatusFailed(sw) || isStatusFailed(it)) {
+            stopWdPolling();
+            setWdMonitor({ state: 'failed', intentStatus: it, switchStatus: sw });
+            return;
+          }
+          setWdMonitor({ state: 'monitoring', intentStatus: it, switchStatus: sw });
+        } catch {
+          // Retry on next interval
+        }
+        attempts += 1;
+        if (attempts >= 180) {
+          stopWdPolling();
+          setWdMonitor((prev) => ({ ...prev, state: 'idle' }));
+          return;
+        }
+        wdPollTimerRef.current = window.setTimeout(() => void step(), 5000);
+      };
+      void step();
+    },
+    [refreshAccount, stopWdPolling]
+  );
+
+  // Derived balances for Send & Withdraw validation
+  const usdcBalanceNum = Number(balances.usdc) || 0;
+  const xlmBalanceNum = Number(balances.xlm) || 0;
+  // Reserve 1.5 XLM on Stellar so user doesn't hit minimum account reserve error
+  const spendableXlm = Math.max(0, Number((xlmBalanceNum - 1.5).toFixed(4)));
+  const activeWdBalance = wdAsset === 'USDC' ? usdcBalanceNum : spendableXlm;
+  const wdAmountNum = Number(wdAmount) || 0;
+  const wdExceedsBalance = Boolean(address) && network === 'mainnet' && wdAmountNum > activeWdBalance + 1e-6;
+  const wdBelowMinUsd =
+    wdAmountNum > 0 &&
+    wdQuote?.estimatedBaseUsdc !== undefined &&
+    wdQuote.estimatedBaseUsdc < 1;
+
+  async function handleWithdrawSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!address) {
+      setConnectModalOpen(true);
+      return;
+    }
+    if (network !== 'mainnet' || walletMode !== 'freighter') {
+      setWdError(
+        'Real Nigerian bank payouts require Stellar Mainnet with Freighter wallet. Switch to Mainnet in the sidebar or connect Freighter.'
+      );
+      return;
+    }
+    if (!selectedBank || !acctHolder) {
+      setWdError('Select a Nigerian bank and verify your 10-digit NUBAN account first.');
+      return;
+    }
+    if (wdAmountNum <= 0) {
+      setWdError('Enter a withdrawal amount greater than zero.');
+      return;
+    }
+    if (wdExceedsBalance) {
+      setWdError(
+        `Insufficient ${wdAsset} balance on Stellar Mainnet (available: ${activeWdBalance} ${wdAsset}).`
+      );
+      return;
+    }
+
+    stopWdPolling();
+    setWdBusy(true);
+    setWdError(null);
+    setWdStep('Locking live Switch payout & Stellar settlement route…');
+
     try {
-      const res = await fetch('/api/switch/lookup', {
+      // Step 1: Lock Switch NGN bank payout + 1Click MEMO Stellar route on backend
+      const initRes = await fetch('/api/switch/offramp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ bankCode, accountNumber: acctNumber.trim() }),
+        body: JSON.stringify({
+          originAsset: wdAsset,
+          amount: wdAmountNum,
+          bankCode: selectedBank.code,
+          bankName: selectedBank.name,
+          accountNumber: acctNumber.trim(),
+          accountName: acctHolder,
+          stellarAddress: address,
+        }),
       });
-      const d = await res.json();
-      setAcctHolder(d.ok && d.accountName ? d.accountName : d.error || 'Lookup failed.');
+      const initData = await initRes.json();
+      if (!initRes.ok || !initData.ok || !initData.route) {
+        throw new Error(initData.error || 'Could not prepare bank withdrawal route.');
+      }
+
+      const route = initData.route as {
+        switchReference: string;
+        destinationNgn: number;
+        rate: number;
+        originAsset: RampAsset;
+        stellarDepositAddress: string;
+        stellarDepositMemo: string;
+        stellarAmountIn: string;
+        bankName: string;
+        accountNumber: string;
+        accountName: string;
+      };
+
+      const requiredStellar = Number(route.stellarAmountIn);
+      if (Number.isFinite(requiredStellar) && requiredStellar > activeWdBalance + 1e-6) {
+        throw new Error(
+          `Route requires ${route.stellarAmountIn} ${wdAsset}, which exceeds your spendable ${activeWdBalance} ${wdAsset}. Try a slightly lower amount.`
+        );
+      }
+
+      // Step 2: Sign & submit ONE Stellar transaction straight to 1Click's Stellar address + MEMO_TEXT
+      setWdStep(`Confirm ${route.stellarAmountIn} ${wdAsset} in Freighter to pay ${route.bankName}…`);
+      const txRes = await sendPayment({
+        destination: route.stellarDepositAddress,
+        amount: route.stellarAmountIn,
+        asset: wdAsset,
+        memo: route.stellarDepositMemo,
+        tryFeeBumpSponsor: false,
+      });
+
+      // Step 3: Notify 1Click immediately for instant solver pickup
+      setWdStep('Notifying settlement rail…');
+      await fetch('/api/switch/status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'submit-deposit',
+          txHash: txRes.txHash,
+          depositAddress: route.stellarDepositAddress,
+          depositMemo: route.stellarDepositMemo,
+        }),
+      }).catch(() => {});
+
+      const receipt: WithdrawReceipt = {
+        switchReference: route.switchReference,
+        destinationNgn: route.destinationNgn,
+        rate: route.rate,
+        originAsset: wdAsset,
+        sentAmount: route.stellarAmountIn,
+        stellarTxHash: txRes.txHash,
+        stellarExplorerUrl: txRes.explorerUrl,
+        stellarDepositAddress: route.stellarDepositAddress,
+        stellarDepositMemo: route.stellarDepositMemo,
+        bankName: route.bankName,
+        accountNumber: route.accountNumber,
+        accountName: route.accountName,
+      };
+      setWdReceipt(receipt);
+      startWithdrawMonitor(receipt);
+    } catch (err) {
+      setWdError(err instanceof Error ? err.message : 'Bank withdrawal failed.');
     } finally {
-      setAcctLookupBusy(false);
+      setWdBusy(false);
+      setWdStep(null);
     }
   }
 
@@ -408,16 +850,12 @@ export default function WalletAppPage() {
                   <span className="coral-outline-tag capitalize">Stellar {network}</span>
                   <button
                     type="button"
-                    onClick={() => {
-                      navigator.clipboard.writeText(address).catch(() => {});
-                      setCopiedAddr(true);
-                      setTimeout(() => setCopiedAddr(false), 1600);
-                    }}
+                    onClick={() => copyValue('wallet-addr', address)}
                     className="fig inline-flex items-center gap-1.5 text-xs"
                     style={{ color: 'var(--color-ink-2)' }}
                   >
                     {shortKey(address, 8, 6)}
-                    {copiedAddr ? (
+                    {copiedKey === 'wallet-addr' ? (
                       <Check className="h-3.5 w-3.5" style={{ color: 'var(--color-accent-2)' }} />
                     ) : (
                       <Copy className="h-3.5 w-3.5" style={{ color: 'var(--color-muted)' }} />
@@ -519,8 +957,8 @@ export default function WalletAppPage() {
                 className="rounded-[6px] border px-4 py-2.5 text-xs"
                 style={{
                   background: 'var(--color-paper)',
-                  borderColor: 'var(--color-paid)',
-                  color: 'var(--color-paid)',
+                  borderColor: 'var(--color-rule-2)',
+                  color: 'var(--color-print)',
                 }}
               >
                 {trustMsg}
@@ -617,13 +1055,106 @@ export default function WalletAppPage() {
         <div className="mt-6 grid gap-6 lg:grid-cols-12">
           <section className="coral-stock p-6 sm:p-7 lg:col-span-7">
             <h2 className="font-display text-2xl" style={{ color: 'var(--color-print)' }}>
-              African bank and mobile money to USDC
+              African bank and mobile money to Stellar
             </h2>
             <p className="mt-1.5 text-sm" style={{ color: 'var(--color-muted)' }}>
-              Direct settlement into native Stellar Mainnet Circle USDC via Switch stellar:usdc.
+              Pay via local bank transfer or mobile money across 10 countries. Switch + 1Click
+              Intents settle native Circle USDC or XLM straight into your Stellar Mainnet wallet.
             </p>
 
+            {address && network === 'testnet' ? (
+              <div
+                className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[6px] border px-4 py-3 text-xs"
+                style={{
+                  background: 'var(--color-paper)',
+                  borderColor: 'var(--color-rule-2)',
+                  color: 'var(--color-ink-2)',
+                }}
+              >
+                <span>
+                  Real bank deposits settle to <strong>Stellar Mainnet</strong>. Switch to Mainnet
+                  with Freighter for live deposits.
+                </span>
+                {walletMode === 'freighter' ? (
+                  <button
+                    type="button"
+                    onClick={() => setNetwork('mainnet')}
+                    className="coral-btn-card shrink-0"
+                    style={{ minHeight: 32, padding: '0 12px', fontSize: '0.75rem' }}
+                  >
+                    Switch to Mainnet
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+
             <form onSubmit={(e) => void handleCreateDeposit(e)} className="mt-6 space-y-4">
+              <div>
+                <span className="block text-sm font-medium" style={{ color: 'var(--color-ink-2)' }}>
+                  Receive asset on Stellar Mainnet
+                </span>
+                <div className="coral-groove-full mt-1.5" role="group" aria-label="Receive asset">
+                  {(
+                    [
+                      { id: 'USDC' as const, label: 'Circle USDC' },
+                      { id: 'XLM' as const, label: 'Native XLM' },
+                    ]
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      data-active={depAsset === opt.id}
+                      onClick={() => {
+                        setDepAsset(opt.id);
+                        setDepResult(null);
+                        setDepError(null);
+                      }}
+                      className="coral-groove-item"
+                      style={{ minHeight: 36, fontSize: '0.8125rem' }}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {address && network === 'mainnet' && depAsset === 'USDC' && !balances.hasUsdcTrustline ? (
+                <div
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border px-4 py-3 text-xs"
+                  style={{
+                    background: 'var(--color-paper)',
+                    borderColor: 'var(--color-paid)',
+                    color: 'var(--color-paid)',
+                  }}
+                >
+                  <span>
+                    Your Mainnet account needs a Circle USDC trustline before receiving USDC — or
+                    receive XLM directly.
+                  </span>
+                  <div className="flex items-center gap-2">
+                    {funded ? (
+                      <button
+                        type="button"
+                        disabled={actionBusy}
+                        onClick={() => void handleEnableUsdc()}
+                        className="coral-btn-card"
+                        style={{ minHeight: 32, padding: '0 10px', fontSize: '0.75rem' }}
+                      >
+                        Enable USDC
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() => setDepAsset('XLM')}
+                      className="coral-btn-card"
+                      style={{ minHeight: 32, padding: '0 10px', fontSize: '0.75rem' }}
+                    >
+                      Receive XLM
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label
@@ -639,6 +1170,7 @@ export default function WalletAppPage() {
                     onChange={(e) => {
                       const nextCode = e.target.value;
                       setDepCountry(nextCode);
+                      setDepResult(null);
                       const match = countries.find((c) => c.code === nextCode);
                       if (match) setDepAmount(String(match.defaultFiat));
                     }}
@@ -678,7 +1210,10 @@ export default function WalletAppPage() {
                     type="number"
                     min={1}
                     value={depAmount}
-                    onChange={(e) => setDepAmount(e.target.value)}
+                    onChange={(e) => {
+                      setDepAmount(e.target.value);
+                      setDepResult(null);
+                    }}
                     className="coral-input fig mt-1.5"
                   />
                 </div>
@@ -691,17 +1226,24 @@ export default function WalletAppPage() {
                 >
                   <div>
                     <div className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
-                      Estimated Mainnet USDC
+                      Estimated Mainnet {depAsset}
                     </div>
                     <div
                       className="fig mt-0.5 text-3xl font-semibold"
                       style={{ color: 'var(--color-print)' }}
                     >
-                      {depQuote.destinationAmount.toFixed(2)} USDC
+                      {depAsset === 'XLM'
+                        ? `${depQuote.destinationAmount.toFixed(2)} XLM`
+                        : `${depQuote.destinationAmount.toFixed(2)} USDC`}
                     </div>
                   </div>
-                  <div className="fig text-xs" style={{ color: 'var(--color-muted)' }}>
-                    1 USDC ≈ {depQuote.rate.toLocaleString()} {depQuote.currency}
+                  <div className="text-right">
+                    <div className="fig text-xs" style={{ color: 'var(--color-muted)' }}>
+                      1 USD ≈ {depQuote.rate.toLocaleString()} {depQuote.currency}
+                    </div>
+                    <div className="mt-0.5 text-[11px]" style={{ color: 'var(--color-muted)' }}>
+                      {depQuote.live ? 'Live Switch rate' : 'Reference rate'}
+                    </div>
                   </div>
                 </div>
               ) : null}
@@ -720,50 +1262,132 @@ export default function WalletAppPage() {
               ) : null}
 
               <button type="submit" disabled={depBusy} className="coral-btn-ink w-full">
-                {depBusy
-                  ? 'Generating deposit details…'
-                  : address
-                    ? 'Generate deposit instructions'
-                    : 'Connect wallet to deposit'}
+                {depBusy ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Creating live bank account & Stellar route…
+                  </>
+                ) : address ? (
+                  `Generate ${depQuote?.currency || 'fiat'} deposit instructions`
+                ) : (
+                  'Connect wallet to deposit'
+                )}
               </button>
             </form>
 
             {depResult ? (
               <div
-                className="mt-5 rounded-[6px] border p-4 text-sm"
+                className="mt-5 space-y-4 rounded-[6px] border p-4 text-sm"
                 style={{
                   background: 'var(--color-paper)',
                   borderColor: 'var(--color-rule-2)',
                 }}
               >
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-medium" style={{ color: 'var(--color-print)' }}>
-                    Reference <span className="fig">{depResult.reference}</span>
+                    Ref <span className="fig">{depResult.reference.slice(0, 10)}</span>
                   </span>
-                  <span className="coral-outline-tag">
-                    {depResult.live ? 'Live Switch' : 'Sandbox preview'}
-                  </span>
+                  {depMonitor.state === 'completed' ? (
+                    <span className="coral-stamp text-sm">Settled</span>
+                  ) : (
+                    <span className="coral-outline-tag">
+                      {depResult.live ? 'Live Switch + 1Click' : 'Sandbox preview'}
+                    </span>
+                  )}
                 </div>
-                <dl className="mt-3 grid gap-2 text-xs sm:grid-cols-3">
-                  <div>
-                    <dt style={{ color: 'var(--color-muted)' }}>Bank</dt>
-                    <dd className="mt-0.5 font-medium" style={{ color: 'var(--color-print)' }}>
-                      {depResult.bankName}
-                    </dd>
+
+                {depResult.accountNumber ? (
+                  <dl className="grid gap-3 text-xs sm:grid-cols-3">
+                    <div>
+                      <dt style={{ color: 'var(--color-muted)' }}>Bank</dt>
+                      <dd className="mt-0.5 font-medium" style={{ color: 'var(--color-print)' }}>
+                        {depResult.bankName}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt style={{ color: 'var(--color-muted)' }}>Account number</dt>
+                      <dd className="mt-0.5 flex items-center gap-1.5">
+                        <span className="fig font-semibold" style={{ color: 'var(--color-print)' }}>
+                          {depResult.accountNumber}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => copyValue('dep-acct', depResult.accountNumber)}
+                          aria-label="Copy deposit account number"
+                          style={{ color: 'var(--color-accent-2)' }}
+                        >
+                          {copiedKey === 'dep-acct' ? (
+                            <Check className="h-3.5 w-3.5" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt style={{ color: 'var(--color-muted)' }}>Account name</dt>
+                      <dd className="mt-0.5" style={{ color: 'var(--color-print)' }}>
+                        {depResult.accountName}
+                      </dd>
+                    </div>
+                  </dl>
+                ) : null}
+
+                {depResult.paymentUrl ? (
+                  <a
+                    href={depResult.paymentUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="coral-btn-ink w-full"
+                    style={{ minHeight: 40, fontSize: '0.875rem' }}
+                  >
+                    Open {depResult.channelLabel || 'mobile money'} payment link
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                ) : null}
+
+                {depResult.live ? (
+                  <div
+                    className="space-y-2 border-t pt-3 text-xs"
+                    style={{ borderColor: 'var(--color-rule)' }}
+                  >
+                    {depMonitor.state !== 'idle' ? (
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span style={{ color: 'var(--color-muted)' }}>
+                          Bank rail: <strong style={{ color: 'var(--color-print)' }}>{depMonitor.switchStatus || 'Checking…'}</strong>
+                        </span>
+                        <span style={{ color: 'var(--color-muted)' }}>
+                          Stellar delivery:{' '}
+                          <strong style={{ color: 'var(--color-print)' }}>
+                            {depMonitor.intentStatus || 'Waiting…'}
+                          </strong>
+                        </span>
+                      </div>
+                    ) : null}
+                    {depMonitor.state !== 'completed' ? (
+                      <button
+                        type="button"
+                        disabled={depMonitor.state === 'monitoring'}
+                        onClick={() => startDepositMonitor(depResult)}
+                        className="coral-btn-card w-full"
+                        style={{ minHeight: 38, fontSize: '0.8125rem' }}
+                      >
+                        {depMonitor.state === 'monitoring' ? (
+                          <>
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            Tracking bank transfer → Stellar Mainnet…
+                          </>
+                        ) : (
+                          "I've sent the transfer — track settlement"
+                        )}
+                      </button>
+                    ) : (
+                      <p className="font-medium" style={{ color: 'var(--color-print)' }}>
+                        Settled directly into your Stellar Mainnet wallet ({shortKey(depResult.destinationStellar, 6, 4)}).
+                      </p>
+                    )}
                   </div>
-                  <div>
-                    <dt style={{ color: 'var(--color-muted)' }}>Account number</dt>
-                    <dd className="fig mt-0.5" style={{ color: 'var(--color-print)' }}>
-                      {depResult.accountNumber}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt style={{ color: 'var(--color-muted)' }}>Beneficiary</dt>
-                    <dd className="mt-0.5" style={{ color: 'var(--color-print)' }}>
-                      {depResult.accountName}
-                    </dd>
-                  </div>
-                </dl>
+                ) : null}
               </div>
             ) : null}
           </section>
@@ -883,13 +1507,29 @@ export default function WalletAppPage() {
               </div>
 
               <div>
-                <label
-                  htmlFor="send-amt"
-                  className="block text-sm font-medium"
-                  style={{ color: 'var(--color-ink-2)' }}
-                >
-                  Amount ({sendAsset})
-                </label>
+                <div className="flex items-center justify-between">
+                  <label
+                    htmlFor="send-amt"
+                    className="block text-sm font-medium"
+                    style={{ color: 'var(--color-ink-2)' }}
+                  >
+                    Amount ({sendAsset})
+                  </label>
+                  {address ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSendAmount(
+                          sendAsset === 'USDC' ? String(usdcBalanceNum) : String(spendableXlm)
+                        )
+                      }
+                      className="fig text-xs font-medium underline underline-offset-2"
+                      style={{ color: 'var(--color-accent-2)' }}
+                    >
+                      Max: {sendAsset === 'USDC' ? `$${balances.usdc}` : `${spendableXlm} XLM`}
+                    </button>
+                  ) : null}
+                </div>
                 <input
                   id="send-amt"
                   type="number"
@@ -949,7 +1589,11 @@ export default function WalletAppPage() {
               />
             </div>
 
-            <button type="submit" disabled={sendBusy} className="coral-btn-ink w-full">
+            <button
+              type="submit"
+              disabled={sendBusy || (usePathAutoFx && sendAsset === 'USDC' && !pathQuote?.available)}
+              className="coral-btn-ink w-full"
+            >
               {sendBusy
                 ? 'Signing and broadcasting…'
                 : address
@@ -992,146 +1636,487 @@ export default function WalletAppPage() {
         </section>
       ) : null}
 
-      {/* TAB 3: WITHDRAW */}
+      {/* TAB 3: WITHDRAW (1-CLICK STELLAR USDC OR XLM -> NIGERIAN BANK NGN) */}
       {tab === 'withdraw' ? (
         <section className="coral-stock mt-6 max-w-2xl p-6 sm:p-7">
-          <h2 className="font-display text-2xl" style={{ color: 'var(--color-print)' }}>
-            Withdraw USDC to 360+ Nigerian banks
-          </h2>
-          <p className="mt-1.5 text-sm" style={{ color: 'var(--color-muted)' }}>
-            Verify NUBAN account holder name live before initiating Switch Stellar USDC cash-out.
-          </p>
-
-          <div className="mt-6 space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label
-                  htmlFor="wd-bank"
-                  className="block text-sm font-medium"
-                  style={{ color: 'var(--color-ink-2)' }}
-                >
-                  Bank
-                </label>
-                <select
-                  id="wd-bank"
-                  value={bankCode}
-                  onChange={(e) => {
-                    setBankCode(e.target.value);
-                    setAcctHolder(null);
-                  }}
-                  className="coral-input mt-1.5"
-                >
-                  {banks.map((b) => (
-                    <option key={b.code} value={b.code}>
-                      {b.name}
-                    </option>
-                  ))}
-                </select>
+          {wdReceipt ? (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <h2 className="font-display text-2xl" style={{ color: 'var(--color-print)' }}>
+                    {wdMonitor.state === 'completed'
+                      ? `₦${Math.round(wdReceipt.destinationNgn).toLocaleString()} delivered`
+                      : wdMonitor.state === 'failed'
+                        ? 'Bank payout interrupted'
+                        : `₦${Math.round(wdReceipt.destinationNgn).toLocaleString()} on the way`}
+                  </h2>
+                  <p className="mt-1 text-sm" style={{ color: 'var(--color-muted)' }}>
+                    {wdMonitor.state === 'completed'
+                      ? `Settled directly to ${wdReceipt.accountName} (${wdReceipt.bankName} · ${wdReceipt.accountNumber}).`
+                      : `Sent ${wdReceipt.sentAmount} ${wdReceipt.originAsset} on Stellar Mainnet. Tracking live settlement to ${wdReceipt.bankName}.`}
+                  </p>
+                </div>
+                {wdMonitor.state === 'completed' ? (
+                  <span className="coral-stamp text-xl">Paid</span>
+                ) : wdMonitor.state === 'failed' ? (
+                  <span className="coral-stamp text-xl">Failed</span>
+                ) : (
+                  <span className="coral-outline-tag">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" style={{ color: 'var(--color-accent-2)' }} />
+                    Settling
+                  </span>
+                )}
               </div>
 
-              <div>
-                <label
-                  htmlFor="wd-acct"
-                  className="block text-sm font-medium"
-                  style={{ color: 'var(--color-ink-2)' }}
-                >
-                  10-digit NUBAN account
-                </label>
-                <div className="mt-1.5 flex gap-2">
-                  <input
-                    id="wd-acct"
-                    type="text"
-                    maxLength={10}
-                    value={acctNumber}
-                    onChange={(e) => setAcctNumber(e.target.value.replace(/\D/g, ''))}
-                    placeholder="0123456789"
-                    className="coral-input fig"
-                  />
+              <dl className="divide-y border-y text-sm" style={{ borderColor: 'var(--color-rule)' }}>
+                <div className="flex justify-between py-3" style={{ borderColor: 'var(--color-rule)' }}>
+                  <dt style={{ color: 'var(--color-muted)' }}>Recipient</dt>
+                  <dd className="font-medium text-right" style={{ color: 'var(--color-print)' }}>
+                    {wdReceipt.accountName}
+                  </dd>
+                </div>
+                <div className="flex justify-between py-3" style={{ borderColor: 'var(--color-rule)' }}>
+                  <dt style={{ color: 'var(--color-muted)' }}>Bank account</dt>
+                  <dd className="fig text-xs text-right" style={{ color: 'var(--color-print)' }}>
+                    {wdReceipt.bankName} · {wdReceipt.accountNumber}
+                  </dd>
+                </div>
+                <div className="flex justify-between py-3" style={{ borderColor: 'var(--color-rule)' }}>
+                  <dt style={{ color: 'var(--color-muted)' }}>Stellar transaction</dt>
+                  <dd>
+                    <a
+                      href={wdReceipt.stellarExplorerUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="fig inline-flex items-center gap-1 text-xs underline underline-offset-4"
+                      style={{
+                        color: 'var(--color-print)',
+                        textDecorationColor: 'var(--color-accent-2)',
+                      }}
+                    >
+                      {wdReceipt.sentAmount} {wdReceipt.originAsset} ·{' '}
+                      {shortKey(wdReceipt.stellarTxHash, 8, 6)}
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  </dd>
+                </div>
+                <div className="flex justify-between py-3" style={{ borderColor: 'var(--color-rule)' }}>
+                  <dt style={{ color: 'var(--color-muted)' }}>Step 1 · 1Click intent</dt>
+                  <dd className="fig text-xs font-medium" style={{ color: 'var(--color-print)' }}>
+                    {wdMonitor.intentStatus || 'PROCESSING'}
+                  </dd>
+                </div>
+                <div className="flex justify-between py-3">
+                  <dt style={{ color: 'var(--color-muted)' }}>Step 2 · Switch bank payout</dt>
+                  <dd className="fig text-xs font-medium" style={{ color: 'var(--color-print)' }}>
+                    {wdMonitor.switchStatus || 'AWAITING_DEPOSIT'}
+                  </dd>
+                </div>
+              </dl>
+
+              <div className="flex flex-wrap gap-3">
+                {wdMonitor.state !== 'completed' && wdMonitor.state !== 'failed' ? (
                   <button
                     type="button"
-                    disabled={acctNumber.length !== 10 || acctLookupBusy}
-                    onClick={() => void handleBankLookup()}
-                    className="coral-btn-card shrink-0"
-                    style={{ minHeight: 48, padding: '0 16px' }}
+                    onClick={() => startWithdrawMonitor(wdReceipt)}
+                    className="coral-btn-ink flex-1"
                   >
-                    {acctLookupBusy ? 'Checking…' : 'Verify'}
+                    <RefreshCw
+                      className={`h-4 w-4 ${wdMonitor.state === 'monitoring' ? 'animate-spin' : ''}`}
+                    />
+                    {wdMonitor.state === 'monitoring' ? 'Tracking live…' : 'Check status now'}
                   </button>
-                </div>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => {
+                    stopWdPolling();
+                    setWdReceipt(null);
+                    setWdError(null);
+                    setWdMonitor({ state: 'idle', intentStatus: null, switchStatus: null });
+                    void refreshAccount();
+                  }}
+                  className={wdMonitor.state === 'completed' ? 'coral-btn-ink w-full' : 'coral-btn-card'}
+                >
+                  New withdrawal
+                </button>
               </div>
             </div>
-
-            {acctHolder ? (
-              <div
-                className="rounded-[6px] border px-4 py-2.5 text-xs font-medium"
-                style={{
-                  background: 'var(--color-paper)',
-                  borderColor: 'var(--color-rule-2)',
-                  color: 'var(--color-print)',
-                }}
-              >
-                Account holder: {acctHolder}
-              </div>
-            ) : null}
-
-            <div>
-              <label
-                htmlFor="wd-usdc"
-                className="block text-sm font-medium"
-                style={{ color: 'var(--color-ink-2)' }}
-              >
-                Amount (USDC)
-              </label>
-              <input
-                id="wd-usdc"
-                type="number"
-                min="1"
-                value={wdUsdc}
-                onChange={(e) => setWdUsdc(e.target.value)}
-                className="coral-input fig mt-1.5"
-              />
-            </div>
-
-            {wdQuote ? (
-              <div
-                className="flex items-baseline justify-between border-t pt-4"
-                style={{ borderColor: 'var(--color-rule)' }}
-              >
-                <div>
-                  <div className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
-                    Estimated bank payout
-                  </div>
-                  <div
-                    className="fig mt-0.5 text-3xl font-semibold"
-                    style={{ color: 'var(--color-print)' }}
-                  >
-                    ₦{wdQuote.destinationAmount.toLocaleString(undefined, { maximumFractionDigits: 2 })}
-                  </div>
-                </div>
-                <div className="fig text-xs" style={{ color: 'var(--color-muted)' }}>
-                  1 USDC ≈ ₦{wdQuote.rate.toLocaleString()}
-                </div>
-              </div>
-            ) : null}
-
-            <button
-              type="button"
-              disabled={!acctHolder || Number(wdUsdc) <= 0}
-              onClick={() =>
-                setWdSubmitted(
-                  `Prepared NGN payout of ₦${wdQuote?.destinationAmount.toLocaleString() || '—'} to ${acctHolder}. Configure SWITCH_API_KEY on production Mainnet to execute.`
-                )
-              }
-              className="coral-btn-ink w-full"
-            >
-              Prepare Nigerian bank cash-out
-            </button>
-
-            {wdSubmitted ? (
-              <p className="text-xs" style={{ color: 'var(--color-ink-2)' }}>
-                {wdSubmitted}
+          ) : (
+            <>
+              <h2 className="font-display text-2xl" style={{ color: 'var(--color-print)' }}>
+                Withdraw to {banks.length > 0 ? `${banks.length}` : '360+'} Nigerian banks
+              </h2>
+              <p className="mt-1.5 text-sm" style={{ color: 'var(--color-muted)' }}>
+                One Freighter signature sends Stellar Mainnet USDC or XLM through 1Click + Switch
+                straight to your verified Nigerian bank account.
               </p>
-            ) : null}
-          </div>
+
+              {network !== 'mainnet' || walletMode !== 'freighter' ? (
+                <div
+                  className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[6px] border px-4 py-3 text-xs"
+                  style={{
+                    background: 'var(--color-paper)',
+                    borderColor: 'var(--color-rule-2)',
+                    color: 'var(--color-ink-2)',
+                  }}
+                >
+                  <span>
+                    Real NGN bank payouts use <strong>Stellar Mainnet</strong> via Freighter (Testnet
+                    funds cannot settle real Naira).
+                  </span>
+                  {walletMode === 'freighter' ? (
+                    <button
+                      type="button"
+                      onClick={() => setNetwork('mainnet')}
+                      className="coral-btn-card shrink-0"
+                      style={{ minHeight: 32, padding: '0 12px', fontSize: '0.75rem' }}
+                    >
+                      Switch to Mainnet
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConnectModalOpen(true)}
+                      className="coral-btn-card shrink-0"
+                      style={{ minHeight: 32, padding: '0 12px', fontSize: '0.75rem' }}
+                    >
+                      Connect Freighter
+                    </button>
+                  )}
+                </div>
+              ) : null}
+
+              <form onSubmit={(e) => void handleWithdrawSubmit(e)} className="mt-6 space-y-4">
+                {/* Source Asset Switcher: USDC | XLM */}
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium" style={{ color: 'var(--color-ink-2)' }}>
+                      Withdraw from
+                    </span>
+                    {address ? (
+                      <span className="fig text-xs" style={{ color: 'var(--color-muted)' }}>
+                        Available:{' '}
+                        {wdAsset === 'USDC' ? `$${balances.usdc} USDC` : `${spendableXlm} XLM`}
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="coral-groove-full mt-1.5" role="group" aria-label="Withdraw asset">
+                    {(
+                      [
+                        { id: 'USDC' as const, label: 'Circle USDC' },
+                        { id: 'XLM' as const, label: 'Native XLM' },
+                      ]
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        data-active={wdAsset === opt.id}
+                        onClick={() => {
+                          setWdAsset(opt.id);
+                          setWdError(null);
+                          setWdAmount(opt.id === 'USDC' ? '10' : '50');
+                        }}
+                        className="coral-groove-item"
+                        style={{ minHeight: 36, fontSize: '0.8125rem' }}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Amount + Max */}
+                <div>
+                  <div className="flex items-center justify-between">
+                    <label
+                      htmlFor="wd-amount"
+                      className="block text-sm font-medium"
+                      style={{ color: 'var(--color-ink-2)' }}
+                    >
+                      Amount ({wdAsset})
+                    </label>
+                    {address && activeWdBalance > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => setWdAmount(String(activeWdBalance))}
+                        className="fig text-xs font-medium underline underline-offset-2"
+                        style={{ color: 'var(--color-accent-2)' }}
+                      >
+                        Use max ({activeWdBalance} {wdAsset})
+                      </button>
+                    ) : null}
+                  </div>
+                  <input
+                    id="wd-amount"
+                    type="number"
+                    step="any"
+                    min="0.01"
+                    value={wdAmount}
+                    onChange={(e) => {
+                      setWdAmount(e.target.value);
+                      setWdError(null);
+                    }}
+                    className="coral-input fig mt-1.5"
+                  />
+                  {wdExceedsBalance ? (
+                    <p className="mt-1.5 text-xs" style={{ color: 'var(--color-paid)' }}>
+                      Exceeds your Mainnet {wdAsset} balance ({activeWdBalance} {wdAsset} spendable).
+                    </p>
+                  ) : wdBelowMinUsd ? (
+                    <p className="mt-1.5 text-xs" style={{ color: 'var(--color-paid)' }}>
+                      Minimum Nigerian bank payout is roughly $1.05 equivalent after routing fees.
+                    </p>
+                  ) : null}
+                </div>
+
+                {/* Searchable Bank Combobox + 10-digit NUBAN */}
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div ref={bankBoxRef} className="relative">
+                    <label
+                      htmlFor="wd-bank-search"
+                      className="block text-sm font-medium"
+                      style={{ color: 'var(--color-ink-2)' }}
+                    >
+                      Bank {banksLive ? `(${banks.length} live)` : ''}
+                    </label>
+                    <div
+                      className="mt-1.5 flex items-center gap-2 rounded-[6px] border px-3"
+                      style={{
+                        background: 'var(--color-cotton)',
+                        borderColor: 'var(--color-rule-2)',
+                        minHeight: 48,
+                      }}
+                    >
+                      <input
+                        id="wd-bank-search"
+                        type="text"
+                        role="combobox"
+                        aria-expanded={bankOpen}
+                        aria-autocomplete="list"
+                        value={bankQuery}
+                        onFocus={() => setBankOpen(true)}
+                        onChange={(e) => {
+                          setBankQuery(e.target.value);
+                          setBankOpen(true);
+                          if (selectedBank && e.target.value !== selectedBank.name) {
+                            setSelectedBank(null);
+                            setAcctHolder(null);
+                            lastLookupRef.current = '';
+                          }
+                        }}
+                        placeholder="Search Opay, GTBank, Kuda…"
+                        className="w-full min-w-0 bg-transparent text-sm focus:outline-none"
+                        style={{ color: 'var(--color-print)' }}
+                      />
+                      {bankQuery ? (
+                        <button
+                          type="button"
+                          aria-label="Clear bank"
+                          onClick={() => {
+                            setBankQuery('');
+                            setSelectedBank(null);
+                            setAcctHolder(null);
+                            lastLookupRef.current = '';
+                            setBankOpen(true);
+                          }}
+                          style={{ color: 'var(--color-muted)' }}
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        aria-label="Toggle bank list"
+                        onClick={() => setBankOpen((v) => !v)}
+                        style={{ color: 'var(--color-muted)' }}
+                      >
+                        <ChevronDown
+                          className={`h-4 w-4 transition-transform ${bankOpen ? 'rotate-180' : ''}`}
+                        />
+                      </button>
+                    </div>
+
+                    {bankOpen ? (
+                      <div
+                        className="absolute left-0 right-0 top-full z-30 mt-1 max-h-56 overflow-y-auto rounded-[6px] border p-1 shadow-md"
+                        style={{
+                          background: 'var(--color-cotton)',
+                          borderColor: 'var(--color-rule-2)',
+                        }}
+                      >
+                        {filteredBanks.length === 0 ? (
+                          <p className="px-3 py-3 text-center text-xs" style={{ color: 'var(--color-muted)' }}>
+                            No matching bank
+                          </p>
+                        ) : (
+                          filteredBanks.map((b) => {
+                            const active = selectedBank?.code === b.code;
+                            return (
+                              <button
+                                key={b.code}
+                                type="button"
+                                onClick={() => {
+                                  setSelectedBank(b);
+                                  setBankQuery(b.name);
+                                  setBankOpen(false);
+                                  setAcctHolder(null);
+                                  lastLookupRef.current = '';
+                                }}
+                                className="flex w-full items-center justify-between rounded-[4px] px-3 py-2 text-left text-xs"
+                                style={{
+                                  background: active ? 'var(--color-paper-2)' : 'transparent',
+                                  color: 'var(--color-print)',
+                                  fontWeight: active ? 600 : 400,
+                                }}
+                              >
+                                <span className="truncate">{b.name}</span>
+                                {active ? (
+                                  <Check className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--color-accent-2)' }} />
+                                ) : null}
+                              </button>
+                            );
+                          })
+                        )}
+                      </div>
+                    ) : null}
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="wd-acct"
+                      className="block text-sm font-medium"
+                      style={{ color: 'var(--color-ink-2)' }}
+                    >
+                      10-digit NUBAN account
+                    </label>
+                    <div className="mt-1.5 flex gap-2">
+                      <input
+                        id="wd-acct"
+                        type="text"
+                        maxLength={10}
+                        value={acctNumber}
+                        onChange={(e) => {
+                          const next = e.target.value.replace(/\D/g, '').slice(0, 10);
+                          setAcctNumber(next);
+                          if (next.length < 10) {
+                            setAcctHolder(null);
+                            setAcctLookupErr(null);
+                            lastLookupRef.current = '';
+                          }
+                        }}
+                        placeholder="0123456789"
+                        className="coral-input fig"
+                      />
+                      <button
+                        type="button"
+                        disabled={!selectedBank || acctNumber.length !== 10 || acctLookupBusy}
+                        onClick={() => void handleBankLookup()}
+                        className="coral-btn-card shrink-0"
+                        style={{ minHeight: 48, padding: '0 14px' }}
+                      >
+                        {acctLookupBusy ? 'Checking…' : 'Verify'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {acctHolder && selectedBank ? (
+                  <div
+                    className="flex items-center justify-between gap-3 rounded-[6px] border px-4 py-3 text-xs"
+                    style={{
+                      background: 'var(--color-paper)',
+                      borderColor: 'var(--color-rule-2)',
+                      color: 'var(--color-print)',
+                    }}
+                  >
+                    <div>
+                      <div className="font-semibold">{acctHolder}</div>
+                      <div className="fig mt-0.5" style={{ color: 'var(--color-muted)' }}>
+                        {selectedBank.name} · {acctNumber}
+                      </div>
+                    </div>
+                    <span className="coral-outline-tag">
+                      <Check className="h-3 w-3" style={{ color: 'var(--color-accent-2)' }} />
+                      {acctLiveVerified ? 'NUBAN verified' : 'Sandbox'}
+                    </span>
+                  </div>
+                ) : null}
+
+                {acctLookupErr ? (
+                  <p className="text-xs" style={{ color: 'var(--color-paid)' }}>
+                    {acctLookupErr}
+                  </p>
+                ) : null}
+
+                {wdQuote ? (
+                  <div
+                    className="flex flex-wrap items-baseline justify-between gap-2 border-t pt-4"
+                    style={{ borderColor: 'var(--color-rule)' }}
+                  >
+                    <div>
+                      <div className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
+                        Recipient receives in bank
+                      </div>
+                      <div
+                        className="fig mt-0.5 text-3xl font-semibold"
+                        style={{ color: 'var(--color-print)' }}
+                      >
+                        ₦{wdQuote.destinationAmount.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="fig text-xs" style={{ color: 'var(--color-muted)' }}>
+                        1 USD ≈ ₦{wdQuote.rate.toLocaleString()}
+                      </div>
+                      <div className="mt-0.5 text-[11px]" style={{ color: 'var(--color-muted)' }}>
+                        {wdQuote.live ? 'Live Switch + 1Click rail' : 'Reference quote'}
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
+
+                {wdError ? (
+                  <div
+                    className="rounded-[6px] border px-4 py-2.5 text-xs"
+                    style={{
+                      background: 'var(--color-paper)',
+                      borderColor: 'var(--color-paid)',
+                      color: 'var(--color-paid)',
+                    }}
+                  >
+                    {wdError}
+                  </div>
+                ) : null}
+
+                <button
+                  type="submit"
+                  disabled={
+                    wdBusy ||
+                    !selectedBank ||
+                    !acctHolder ||
+                    wdAmountNum <= 0 ||
+                    wdExceedsBalance ||
+                    wdBelowMinUsd ||
+                    network !== 'mainnet' ||
+                    walletMode !== 'freighter'
+                  }
+                  className="coral-btn-ink w-full"
+                >
+                  {wdBusy ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      {wdStep || 'Executing 1-click bank payout…'}
+                    </>
+                  ) : acctHolder && selectedBank ? (
+                    `Withdraw ₦${wdQuote ? wdQuote.destinationAmount.toLocaleString() : '—'} to ${selectedBank.name}`
+                  ) : (
+                    'Select bank & verify 10-digit NUBAN'
+                  )}
+                </button>
+              </form>
+            </>
+          )}
         </section>
       ) : null}
 
@@ -1228,5 +2213,22 @@ export default function WalletAppPage() {
         </div>
       ) : null}
     </div>
+  );
+}
+
+export default function WalletAppPage() {
+  return (
+    <Suspense
+      fallback={
+        <div
+          className="mx-auto max-w-5xl px-5 py-14 text-center text-sm"
+          style={{ color: 'var(--color-muted)' }}
+        >
+          Loading Nogah treasury…
+        </div>
+      }
+    >
+      <WalletAppInner />
+    </Suspense>
   );
 }

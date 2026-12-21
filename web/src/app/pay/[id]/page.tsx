@@ -52,6 +52,7 @@ function CheckoutInner() {
     orderId: string;
     txHash: string;
     explorerUrl: string;
+    verifiedOnChain: boolean;
   } | null>(null);
 
   useEffect(() => {
@@ -124,6 +125,7 @@ function CheckoutInner() {
         orderId: orderJson.order?.id || `ord-${Date.now().toString(36)}`,
         txHash: result.txHash,
         explorerUrl: result.explorerUrl,
+        verifiedOnChain: Boolean(orderJson.order?.verifiedOnChain),
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Checkout payment failed.');
@@ -158,7 +160,9 @@ function CheckoutInner() {
                 On-chain receipt
               </h1>
               <p className="mt-1 text-sm" style={{ color: 'var(--color-muted)' }}>
-                Verified on Stellar ledger with instant finality.
+                {receipt.verifiedOnChain
+                  ? 'Confirmed and verified live against Stellar Horizon.'
+                  : 'Submitted to Stellar ledger — inspect on Stellar.Expert below.'}
               </p>
             </div>
             <div className="flex items-center gap-4">
@@ -342,7 +346,7 @@ function CheckoutInner() {
 
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy || (payRail === 'xlm-path' && !pathQuote?.available)}
                 onClick={() => void handlePay()}
                 className="coral-btn-ink w-full"
               >

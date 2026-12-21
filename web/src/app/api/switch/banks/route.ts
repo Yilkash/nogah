@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
-import { isSwitchConfigured, listNigerianBanks } from '@/lib/switch-rails';
+import { listNigerianBanks } from '@/lib/switch-rails';
 
 export async function GET() {
-  const banks = await listNigerianBanks();
+  const { banks, live } = await listNigerianBanks();
   return NextResponse.json({
     ok: true,
-    live: isSwitchConfigured(),
+    live,
     count: banks.length,
     banks,
   });
