@@ -1983,41 +1983,41 @@ function WalletAppInner() {
                   </div>
 
                   <div>
-                    <label
-                      htmlFor="wd-acct"
-                      className="block text-sm font-medium"
-                      style={{ color: 'var(--color-ink-2)' }}
-                    >
-                      10-digit NUBAN account
-                    </label>
-                    <div className="mt-1.5 flex gap-2">
-                      <input
-                        id="wd-acct"
-                        type="text"
-                        maxLength={10}
-                        value={acctNumber}
-                        onChange={(e) => {
-                          const next = e.target.value.replace(/\D/g, '').slice(0, 10);
-                          setAcctNumber(next);
-                          if (next.length < 10) {
-                            setAcctHolder(null);
-                            setAcctLookupErr(null);
-                            lastLookupRef.current = '';
-                          }
-                        }}
-                        placeholder="0123456789"
-                        className="coral-input fig"
-                      />
-                      <button
-                        type="button"
-                        disabled={!selectedBank || acctNumber.length !== 10 || acctLookupBusy}
-                        onClick={() => void handleBankLookup()}
-                        className="coral-btn-card shrink-0"
-                        style={{ minHeight: 48, padding: '0 14px' }}
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="wd-acct"
+                        className="block text-sm font-medium"
+                        style={{ color: 'var(--color-ink-2)' }}
                       >
-                        {acctLookupBusy ? 'Checking…' : 'Verify'}
-                      </button>
+                        10-digit NUBAN account
+                      </label>
+                      {acctLookupBusy ? (
+                        <span
+                          className="inline-flex items-center gap-1 text-xs font-medium"
+                          style={{ color: 'var(--color-accent-2)' }}
+                        >
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                          Checking…
+                        </span>
+                      ) : null}
                     </div>
+                    <input
+                      id="wd-acct"
+                      type="text"
+                      maxLength={10}
+                      value={acctNumber}
+                      onChange={(e) => {
+                        const next = e.target.value.replace(/\D/g, '').slice(0, 10);
+                        setAcctNumber(next);
+                        if (next.length < 10) {
+                          setAcctHolder(null);
+                          setAcctLookupErr(null);
+                          lastLookupRef.current = '';
+                        }
+                      }}
+                      placeholder="0123456789"
+                      className="coral-input fig mt-1.5"
+                    />
                   </div>
                 </div>
 
@@ -2044,9 +2044,18 @@ function WalletAppInner() {
                 ) : null}
 
                 {acctLookupErr ? (
-                  <p className="text-xs" style={{ color: 'var(--color-paid)' }}>
-                    {acctLookupErr}
-                  </p>
+                  <div className="flex items-center justify-between gap-2 text-xs" style={{ color: 'var(--color-paid)' }}>
+                    <span>{acctLookupErr}</span>
+                    {selectedBank && acctNumber.length === 10 ? (
+                      <button
+                        type="button"
+                        onClick={() => void handleBankLookup()}
+                        className="shrink-0 font-medium underline underline-offset-2"
+                      >
+                        Retry
+                      </button>
+                    ) : null}
+                  </div>
                 ) : null}
 
                 {wdQuote ? (
