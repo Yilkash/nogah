@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { useStellarWallet } from '@/components/stellar-wallet-provider';
 import { QrCodeBox } from '@/components/qr-code-box';
+import { PaginationBar } from '@/components/pagination-bar';
 import { buildSep7Uri, shortKey } from '@/lib/stellar';
 
 type WalletTab = 'deposit' | 'send' | 'withdraw' | 'activity';
@@ -181,6 +182,10 @@ function WalletAppInner() {
   const [banksLive, setBanksLive] = useState(false);
   const [bankQuery, setBankQuery] = useState('');
   const [bankOpen, setBankOpen] = useState(false);
+  const [bankPage, setBankPage] = useState(1);
+  const [txPage, setTxPage] = useState(1);
+  const BANK_PAGE_SIZE = 8;
+  const TX_PAGE_SIZE = 5;
   const [selectedBank, setSelectedBank] = useState<BankItem | null>(null);
   const [acctNumber, setAcctNumber] = useState('');
   const [acctHolder, setAcctHolder] = useState<string | null>(null);
@@ -819,30 +824,29 @@ function WalletAppInner() {
     : '';
 
   return (
-    <div className="mx-auto max-w-5xl px-5 py-8 sm:px-8 sm:py-10">
-      {/* Mercury-Calm Account Balance Sheet */}
-      <section className="coral-stock p-6 sm:p-8">
-        {!address ? (
-          <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
-            <div>
-              <h1 className="font-display text-3xl" style={{ color: 'var(--color-print)' }}>
-                Nogah treasury
-              </h1>
-              <p className="mt-2 max-w-xl text-sm" style={{ color: 'var(--color-muted)' }}>
-                Connect Freighter for Stellar Mainnet USDC and XLM, or start a Testnet demo wallet
-                auto-funded by Friendbot.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setConnectModalOpen(true)}
-              className="coral-btn-ink shrink-0"
-            >
-              <Wallet className="h-4 w-4" />
-              Connect wallet
-            </button>
+    <div className="mx-auto max-w-5xl px-5 py-7 sm:px-8 sm:py-8">
+      {/* Compact Account Header / Balance Sheet */}
+      {!address ? (
+        <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+          <div>
+            <h1 className="font-display text-2xl sm:text-3xl" style={{ color: 'var(--color-ink)' }}>
+              Wallet
+            </h1>
+            <p className="mt-1 text-sm" style={{ color: 'var(--color-muted)' }}>
+              Connect Freighter for Stellar Mainnet, or launch an instant Testnet wallet.
+            </p>
           </div>
-        ) : (
+          <button
+            type="button"
+            onClick={() => setConnectModalOpen(true)}
+            className="coral-btn-ink shrink-0"
+          >
+            <Wallet className="h-4 w-4" />
+            Connect wallet
+          </button>
+        </div>
+      ) : (
+      <section className="coral-stock p-6">
           <div className="space-y-6">
             <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-start">
               <div>
@@ -1013,8 +1017,8 @@ function WalletAppInner() {
               ) : null}
             </form>
           </div>
-        )}
       </section>
+      )}
 
       {/* Coral Pressed Groove Tab Switcher */}
       <div className="mt-7 overflow-x-auto pb-1">
@@ -1052,14 +1056,13 @@ function WalletAppInner() {
 
       {/* TAB 1: DEPOSIT */}
       {tab === 'deposit' ? (
-        <div className="mt-6 grid gap-6 lg:grid-cols-12">
-          <section className="coral-stock p-6 sm:p-7 lg:col-span-7">
-            <h2 className="font-display text-2xl" style={{ color: 'var(--color-print)' }}>
-              African bank and mobile money to Stellar
+        <div className="mt-5 grid gap-6 lg:grid-cols-12 lg:items-start">
+          <section className={`coral-stock p-6 ${address ? 'lg:col-span-7' : 'lg:col-span-8'}`}>
+            <h2 className="font-display text-xl" style={{ color: 'var(--color-print)' }}>
+              Deposit from bank or mobile money
             </h2>
-            <p className="mt-1.5 text-sm" style={{ color: 'var(--color-muted)' }}>
-              Pay via local bank transfer or mobile money across 10 countries. Switch + 1Click
-              Intents settle native Circle USDC or XLM straight into your Stellar Mainnet wallet.
+            <p className="mt-1 text-xs" style={{ color: 'var(--color-muted)' }}>
+              10 African corridors settled into native Stellar Mainnet USDC or XLM.
             </p>
 
             {address && network === 'testnet' ? (
@@ -1392,31 +1395,34 @@ function WalletAppInner() {
             ) : null}
           </section>
 
-          <section className="coral-stock p-6 sm:p-7 lg:col-span-5">
-            <h2 className="font-display text-2xl" style={{ color: 'var(--color-print)' }}>
+          <section className={`coral-stock p-6 ${address ? 'lg:col-span-5' : 'lg:col-span-4'}`}>
+            <h2 className="font-display text-lg" style={{ color: 'var(--color-print)' }}>
               Direct Stellar QR
             </h2>
-            <p className="mt-1 text-sm" style={{ color: 'var(--color-muted)' }}>
+            <p className="mt-1 text-xs" style={{ color: 'var(--color-muted)' }}>
               Scan from Lobstr, Freighter, or any SEP-7 wallet.
             </p>
-            <div className="mt-6 flex flex-col items-center">
+            <div className="mt-5 flex flex-col items-center">
               {address ? (
                 <>
                   <QrCodeBox
                     value={sep7ReceiveUri}
-                    size={188}
+                    size={180}
                     label={`${shortKey(address, 7, 5)} (${network})`}
                   />
                   <p
-                    className="fig mt-4 break-all text-center text-xs"
+                    className="fig mt-3 break-all text-center text-xs"
                     style={{ color: 'var(--color-muted)' }}
                   >
                     {address}
                   </p>
                 </>
               ) : (
-                <div className="py-10 text-center text-sm" style={{ color: 'var(--color-muted)' }}>
-                  Connect a wallet to generate your Stellar receive QR.
+                <div
+                  className="w-full rounded-[8px] border border-dashed px-4 py-6 text-center text-xs"
+                  style={{ borderColor: 'var(--color-rule-2)', color: 'var(--color-muted)' }}
+                >
+                  Connect a wallet to show your receive QR.
                 </div>
               )}
             </div>
@@ -1898,6 +1904,7 @@ function WalletAppInner() {
                         onFocus={() => setBankOpen(true)}
                         onChange={(e) => {
                           setBankQuery(e.target.value);
+                          setBankPage(1);
                           setBankOpen(true);
                           if (selectedBank && e.target.value !== selectedBank.name) {
                             setSelectedBank(null);
@@ -1915,6 +1922,7 @@ function WalletAppInner() {
                           aria-label="Clear bank"
                           onClick={() => {
                             setBankQuery('');
+                            setBankPage(1);
                             setSelectedBank(null);
                             setAcctHolder(null);
                             lastLookupRef.current = '';
@@ -1939,45 +1947,57 @@ function WalletAppInner() {
 
                     {bankOpen ? (
                       <div
-                        className="absolute left-0 right-0 top-full z-30 mt-1 max-h-56 overflow-y-auto rounded-[6px] border p-1 shadow-md"
+                        className="absolute left-0 right-0 top-full z-30 mt-1 rounded-[8px] border shadow-sm"
                         style={{
                           background: 'var(--color-cotton)',
                           borderColor: 'var(--color-rule-2)',
                         }}
                       >
-                        {filteredBanks.length === 0 ? (
-                          <p className="px-3 py-3 text-center text-xs" style={{ color: 'var(--color-muted)' }}>
-                            No matching bank
-                          </p>
-                        ) : (
-                          filteredBanks.map((b) => {
-                            const active = selectedBank?.code === b.code;
-                            return (
-                              <button
-                                key={b.code}
-                                type="button"
-                                onClick={() => {
-                                  setSelectedBank(b);
-                                  setBankQuery(b.name);
-                                  setBankOpen(false);
-                                  setAcctHolder(null);
-                                  lastLookupRef.current = '';
-                                }}
-                                className="flex w-full items-center justify-between rounded-[4px] px-3 py-2 text-left text-xs"
-                                style={{
-                                  background: active ? 'var(--color-paper-2)' : 'transparent',
-                                  color: 'var(--color-print)',
-                                  fontWeight: active ? 600 : 400,
-                                }}
-                              >
-                                <span className="truncate">{b.name}</span>
-                                {active ? (
-                                  <Check className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--color-accent-2)' }} />
-                                ) : null}
-                              </button>
-                            );
-                          })
-                        )}
+                        <div className="p-1">
+                          {filteredBanks.length === 0 ? (
+                            <p className="px-3 py-3 text-center text-xs" style={{ color: 'var(--color-muted)' }}>
+                              No matching bank
+                            </p>
+                          ) : (
+                            filteredBanks
+                              .slice((bankPage - 1) * BANK_PAGE_SIZE, bankPage * BANK_PAGE_SIZE)
+                              .map((b) => {
+                                const active = selectedBank?.code === b.code;
+                                return (
+                                  <button
+                                    key={b.code}
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedBank(b);
+                                      setBankQuery(b.name);
+                                      setBankOpen(false);
+                                      setAcctHolder(null);
+                                      lastLookupRef.current = '';
+                                    }}
+                                    className="flex w-full items-center justify-between rounded-[6px] px-3 py-2 text-left text-xs"
+                                    style={{
+                                      background: active ? 'var(--color-paper-2)' : 'transparent',
+                                      color: 'var(--color-print)',
+                                      fontWeight: active ? 600 : 400,
+                                    }}
+                                  >
+                                    <span className="truncate">{b.name}</span>
+                                    {active ? (
+                                      <Check className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--color-accent-2)' }} />
+                                    ) : null}
+                                  </button>
+                                );
+                              })
+                          )}
+                        </div>
+                        <PaginationBar
+                          page={bankPage}
+                          pageSize={BANK_PAGE_SIZE}
+                          totalItems={filteredBanks.length}
+                          onPageChange={setBankPage}
+                          compact
+                          label="banks"
+                        />
                       </div>
                     ) : null}
                   </div>
@@ -2143,39 +2163,50 @@ function WalletAppInner() {
                   : 'Connect a wallet to inspect Horizon history.'}
               </p>
             ) : (
-              <div className="mt-4 divide-y" style={{ borderColor: 'var(--color-rule)' }}>
-                {transactions.map((tx) => (
-                  <div
-                    key={tx.hash}
-                    className="flex flex-wrap items-center justify-between gap-2 py-3.5 text-sm"
-                    style={{ borderColor: 'var(--color-rule)' }}
-                  >
-                    <div>
-                      <div className="font-medium num" style={{ color: 'var(--color-print)' }}>
-                        Ledger #{tx.ledger.toLocaleString()} ({tx.operationCount} op
-                        {tx.operationCount > 1 ? 's' : ''})
-                        {tx.memo ? `, ${tx.memo}` : ''}
-                      </div>
-                      <div className="text-xs" style={{ color: 'var(--color-muted)' }}>
-                        {new Date(tx.createdAt).toLocaleString()}
-                      </div>
-                    </div>
-                    <a
-                      href={tx.explorerUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="fig inline-flex items-center gap-1 text-xs underline underline-offset-4"
-                      style={{
-                        color: 'var(--color-print)',
-                        textDecorationColor: 'var(--color-accent-2)',
-                      }}
+              <>
+                <div className="mt-4 divide-y" style={{ borderColor: 'var(--color-rule)' }}>
+                  {transactions
+                    .slice((txPage - 1) * TX_PAGE_SIZE, txPage * TX_PAGE_SIZE)
+                    .map((tx) => (
+                    <div
+                      key={tx.hash}
+                      className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
+                      style={{ borderColor: 'var(--color-rule)' }}
                     >
-                      {shortKey(tx.hash, 8, 6)}
-                      <ExternalLink className="h-3.5 w-3.5" />
-                    </a>
-                  </div>
-                ))}
-              </div>
+                      <div>
+                        <div className="font-medium num" style={{ color: 'var(--color-print)' }}>
+                          Ledger #{tx.ledger.toLocaleString()} ({tx.operationCount} op
+                          {tx.operationCount > 1 ? 's' : ''})
+                          {tx.memo ? `, ${tx.memo}` : ''}
+                        </div>
+                        <div className="text-xs" style={{ color: 'var(--color-muted)' }}>
+                          {new Date(tx.createdAt).toLocaleString()}
+                        </div>
+                      </div>
+                      <a
+                        href={tx.explorerUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="fig inline-flex items-center gap-1 text-xs underline underline-offset-4"
+                        style={{
+                          color: 'var(--color-print)',
+                          textDecorationColor: 'var(--color-accent-2)',
+                        }}
+                      >
+                        {shortKey(tx.hash, 8, 6)}
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                    </div>
+                  ))}
+                </div>
+                <PaginationBar
+                  page={txPage}
+                  pageSize={TX_PAGE_SIZE}
+                  totalItems={transactions.length}
+                  onPageChange={setTxPage}
+                  label="transactions"
+                />
+              </>
             )}
           </section>
 

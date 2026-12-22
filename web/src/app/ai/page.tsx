@@ -312,13 +312,12 @@ export default function AiGuardPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-5 py-8 sm:px-8 sm:py-10">
-      <div className="max-w-2xl">
-        <h1 className="font-display text-3xl sm:text-4xl" style={{ color: 'var(--color-ink)' }}>
-          The AI proposes. Soroban enforces.
+      <div className="max-w-xl">
+        <h1 className="font-display text-2xl sm:text-3xl" style={{ color: 'var(--color-ink)' }}>
+          AI guard lab
         </h1>
-        <p className="mt-2.5 text-base" style={{ color: 'var(--color-muted)' }}>
-          SpendPolicyVault and PayeeRegistry validate every cap, daily budget, and verified handle
-          inside the Soroban VM before funds can move.
+        <p className="mt-1 text-sm" style={{ color: 'var(--color-muted)' }}>
+          The AI proposes payments; Soroban contracts enforce caps and verified payees on-chain.
         </p>
       </div>
 
@@ -611,12 +610,11 @@ export default function AiGuardPage() {
 
         {/* Right: Live Soroban RPC Attack Simulator */}
         <section className="coral-stock p-6 sm:p-7 lg:col-span-5">
-          <h2 className="font-display text-xl" style={{ color: 'var(--color-print)' }}>
-            Live Soroban RPC attack lab
+          <h2 className="font-display text-lg" style={{ color: 'var(--color-print)' }}>
+            Live Soroban attack lab
           </h2>
-          <p className="mt-1 text-sm" style={{ color: 'var(--color-muted)' }}>
-            Calls real simulateTransaction RPC against deployed Testnet SpendPolicyVault (25 XLM/tx,
-            50 XLM/day, verified payees only).
+          <p className="mt-1 text-xs" style={{ color: 'var(--color-muted)' }}>
+            Runs live simulateTransaction RPC against SpendPolicyVault (25 XLM/tx, verified only).
           </p>
 
           <div
@@ -712,17 +710,13 @@ export default function AiGuardPage() {
       {/* Cross-Chain AI Agent x402 v2 + NEAR Intents Live Lab */}
       <section className="coral-stock mt-6 p-6 sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="max-w-2xl">
-            <h2 className="font-display text-xl" style={{ color: 'var(--color-print)' }}>
-              Cross-chain AI agent payouts (`x402` v2 + NEAR Intents)
+          <div className="max-w-xl">
+            <h2 className="font-display text-lg" style={{ color: 'var(--color-print)' }}>
+              Cross-chain AI payouts (x402 v2 + NEAR Intents)
             </h2>
-            <p className="mt-1 text-sm" style={{ color: 'var(--color-muted)' }}>
-              Implements the merged <code className="fig">x402-foundation/x402#3370</code>{' '}
-              <code className="fig">exact</code> + <code className="fig">near-intents</code>{' '}
-              (<code className="fig">upfront</code>) spec. Autonomous agents holding Stellar XLM/USDC,
-              Arbitrum, Base, Solana, or NEAR USDC can pay any verified Nigerian bank via{' '}
-              <code className="fig">HTTP 402</code> with zero signup and{' '}
-              <code className="fig">depositMemo</code> support.
+            <p className="mt-1 text-xs" style={{ color: 'var(--color-muted)' }}>
+              Merged <code className="fig">x402#3370</code> upfront rail — agents pay any verified
+              Nigerian bank from Stellar, Arbitrum, Base, Solana, or NEAR via HTTP 402.
             </p>
           </div>
           <a
@@ -789,13 +783,13 @@ export default function AiGuardPage() {
 
           <label className="block">
             <span className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
-              10-digit NUBAN (or 0000000000 demo)
+              10-digit NUBAN
             </span>
             <input
               type="text"
               inputMode="numeric"
               maxLength={10}
-              placeholder="0000000000"
+              placeholder="0000000000 (demo)"
               value={x402AccountNumber}
               onChange={(e) => setX402AccountNumber(e.target.value.replace(/\D/g, '').slice(0, 10))}
               className="fig mt-1.5 w-full rounded-[6px] border px-3 py-2 text-sm"

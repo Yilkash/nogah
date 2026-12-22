@@ -12,6 +12,7 @@ import {
   Printer,
 } from 'lucide-react';
 import { QrCodeBox } from '@/components/qr-code-box';
+import { PaginationBar } from '@/components/pagination-bar';
 import { useStellarWallet } from '@/components/stellar-wallet-provider';
 import { buildSep7Uri, shortKey } from '@/lib/stellar';
 
@@ -76,7 +77,11 @@ export default function ShopsStudioPage() {
 
   const [shops, setShops] = useState<ShopRecord[]>(INITIAL_SHOPS);
   const [selectedSlug, setSelectedSlug] = useState<string>('kola-provisions');
+  const [shopsPage, setShopsPage] = useState(1);
+  const [catalogPage, setCatalogPage] = useState(1);
   const [copiedCode, setCopiedCode] = useState(false);
+  const SHOPS_PAGE_SIZE = 4;
+  const CATALOG_PAGE_SIZE = 3;
 
   // Create shop form
   const [showCreate, setShowCreate] = useState(false);
@@ -174,12 +179,11 @@ export default function ShopsStudioPage() {
     <div className="mx-auto max-w-5xl px-5 py-8 sm:px-8 sm:py-10">
       <div className="no-print flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <h1 className="font-display text-3xl sm:text-4xl" style={{ color: 'var(--color-ink)' }}>
+          <h1 className="font-display text-2xl sm:text-3xl" style={{ color: 'var(--color-ink)' }}>
             Merchant studio
           </h1>
-          <p className="mt-2 max-w-xl text-base" style={{ color: 'var(--color-muted)' }}>
-            Publish a Stellar shop, print a counter SEP-7 QR till, or drop one checkout script tag
-            into any website.
+          <p className="mt-1 text-sm" style={{ color: 'var(--color-muted)' }}>
+            Publish a Stellar shop, print a counter QR till, or embed checkout in one tag.
           </p>
         </div>
 
@@ -295,26 +299,31 @@ export default function ShopsStudioPage() {
       ) : null}
 
       <div className="mt-8 grid gap-6 lg:grid-cols-12">
-        {/* Left: Merchant Index Cards */}
-        <aside className="no-print space-y-2.5 lg:col-span-4">
-          {shops.map((shop) => {
+        {/* Left: Paginated Merchant Directory */}
+        <aside className="no-print space-y-2 lg:col-span-4">
+          {shops
+            .slice((shopsPage - 1) * SHOPS_PAGE_SIZE, shopsPage * SHOPS_PAGE_SIZE)
+            .map((shop) => {
             const active = activeShop?.slug === shop.slug;
             return (
               <button
                 key={shop.id}
                 type="button"
-                onClick={() => setSelectedSlug(shop.slug)}
-                className={`block w-full rounded-[8px] px-4 py-3.5 text-left transition-colors ${
+                onClick={() => {
+                  setSelectedSlug(shop.slug);
+                  setCatalogPage(1);
+                }}
+                className={`block w-full rounded-[10px] px-4 py-3 text-left transition-colors ${
                   active ? 'coral-stock' : 'border'
                 }`}
                 style={{
-                  borderColor: active ? undefined : 'var(--color-rule)',
-                  background: active ? undefined : 'var(--color-paper-2)',
+                  borderColor: active ? 'var(--color-accent-2)' : 'var(--color-rule)',
+                  background: active ? 'var(--color-cotton)' : 'transparent',
                 }}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span
-                    className="font-display text-base font-semibold"
+                    className="font-display text-sm font-semibold"
                     style={{ color: active ? 'var(--color-print)' : 'var(--color-ink-2)' }}
                   >
                     {shop.name}
@@ -326,12 +335,20 @@ export default function ShopsStudioPage() {
                     />
                   ) : null}
                 </div>
-                <div className="fig mt-1 text-xs" style={{ color: 'var(--color-muted)' }}>
+                <div className="fig mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
                   {shop.federationAddress}
                 </div>
               </button>
             );
           })}
+          <PaginationBar
+            page={shopsPage}
+            pageSize={SHOPS_PAGE_SIZE}
+            totalItems={shops.length}
+            onPageChange={setShopsPage}
+            compact
+            label="shops"
+          />
         </aside>
 
         {/* Right: Active Merchant Cotton Sheet + Counter QR Till + Embed */}
@@ -393,10 +410,12 @@ export default function ShopsStudioPage() {
                     Catalog items
                   </h3>
                   <div className="mt-3 divide-y border-y" style={{ borderColor: 'var(--color-rule)' }}>
-                    {activeShop.products.map((prod) => (
+                    {activeShop.products
+                      .slice((catalogPage - 1) * CATALOG_PAGE_SIZE, catalogPage * CATALOG_PAGE_SIZE)
+                      .map((prod) => (
                       <div
                         key={prod.id}
-                        className="flex items-start justify-between gap-3 py-3.5"
+                        className="flex items-start justify-between gap-3 py-3"
                         style={{ borderColor: 'var(--color-rule)' }}
                       >
                         <div>
@@ -417,6 +436,14 @@ export default function ShopsStudioPage() {
                       </div>
                     ))}
                   </div>
+                  <PaginationBar
+                    page={catalogPage}
+                    pageSize={CATALOG_PAGE_SIZE}
+                    totalItems={activeShop.products.length}
+                    onPageChange={setCatalogPage}
+                    compact
+                    label="items"
+                  />
                 </div>
               </div>
             </section>

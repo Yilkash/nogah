@@ -270,9 +270,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="flex min-h-screen" style={{ background: 'var(--color-paper)' }}>
           {/* Desktop Daylight Sidebar */}
           <aside
-            className="no-print sticky top-0 hidden h-screen w-[256px] shrink-0 flex-col justify-between border-r px-5 py-6 lg:flex"
+            className="no-print sticky top-0 hidden h-screen w-[240px] shrink-0 flex-col justify-between border-r px-4 py-5 lg:flex"
             style={{
-              background: 'var(--color-paper-2)',
+              background: 'var(--color-cotton)',
               borderColor: 'var(--color-rule)',
             }}
           >
@@ -280,14 +280,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link
                 href="/"
                 aria-label="Nogah home"
-                className="inline-flex items-center gap-2 px-2.5 font-display text-[1.25rem] font-semibold"
+                className="inline-flex items-center gap-2 px-2.5 font-display text-[1.15rem] font-semibold"
                 style={{ color: 'var(--color-ink)' }}
               >
                 <NogahMark />
                 <span>Nogah</span>
               </Link>
 
-              <nav aria-label="Workspace navigation" className="mt-8 space-y-1.5">
+              <nav aria-label="Workspace navigation" className="mt-7 space-y-1">
                 {WORKSPACE_NAV.map((item) => {
                   const Icon = item.icon;
                   const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -295,10 +295,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <Link
                       key={item.href}
                       href={item.href}
-                      className={`flex items-center justify-between rounded-[8px] px-3 py-2.5 text-[0.9375rem] font-medium transition-colors ${
-                        active ? 'coral-stock' : ''
-                      }`}
+                      className="flex items-center justify-between rounded-[8px] px-3 py-2 text-sm font-medium transition-colors"
                       style={{
+                        background: active ? 'var(--color-paper-2)' : 'transparent',
                         color: active ? 'var(--color-ink)' : 'var(--color-muted)',
                       }}
                     >

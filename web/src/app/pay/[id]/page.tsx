@@ -10,6 +10,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { QrCodeBox } from '@/components/qr-code-box';
+import { PaginationBar } from '@/components/pagination-bar';
 import { useStellarWallet } from '@/components/stellar-wallet-provider';
 import { buildSep7Uri, shortKey } from '@/lib/stellar';
 
@@ -37,6 +38,8 @@ function CheckoutInner() {
   const queryItem = searchParams.get('item');
 
   const [shop, setShop] = useState<ShopData | null>(null);
+  const [itemPage, setItemPage] = useState(1);
+  const ITEM_PAGE_SIZE = 3;
   const [selectedItem, setSelectedItem] = useState(queryItem || 'Standard Order');
   const [amount, setAmount] = useState(queryAmount || '10');
   const [payRail, setPayRail] = useState<'usdc' | 'xlm-path' | 'xlm-direct'>('xlm-direct');
@@ -166,7 +169,7 @@ function CheckoutInner() {
               </p>
             </div>
             <div className="flex items-center gap-4">
-              <span className="coral-stamp text-2xl">Settled</span>
+              <span className="coral-stamp">Settled</span>
               <button
                 type="button"
                 onClick={() => window.print()}
@@ -253,7 +256,9 @@ function CheckoutInner() {
                     Select item
                   </div>
                   <div className="mt-2 divide-y border-y" style={{ borderColor: 'var(--color-rule)' }}>
-                    {shop.products.map((p) => {
+                    {shop.products
+                      .slice((itemPage - 1) * ITEM_PAGE_SIZE, itemPage * ITEM_PAGE_SIZE)
+                      .map((p) => {
                       const active = selectedItem === p.name;
                       return (
                         <button
@@ -282,6 +287,14 @@ function CheckoutInner() {
                       );
                     })}
                   </div>
+                  <PaginationBar
+                    page={itemPage}
+                    pageSize={ITEM_PAGE_SIZE}
+                    totalItems={shop.products.length}
+                    onPageChange={setItemPage}
+                    compact
+                    label="items"
+                  />
                 </div>
               ) : null}
 

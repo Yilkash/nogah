@@ -173,21 +173,21 @@ export default function HomePage() {
             </h1>
 
             <p
-              className="mt-6 leading-[1.55]"
+              className="mt-4 leading-[1.55]"
               style={{
                 fontSize: 'var(--text-lead)',
-                color: 'var(--color-ink-2)',
-                maxWidth: '38ch',
+                color: 'var(--color-muted)',
+                maxWidth: '36ch',
               }}
             >
-              Local deposits across ten African countries settle directly into native Circle USDC,
-              checked by Soroban smart contracts before funds move.
+              Deposit from African banks into native Circle USDC on Stellar, protected by Soroban
+              smart contracts.
             </p>
 
-            <div className="mt-8 flex flex-wrap items-center gap-3.5">
+            <div className="mt-6 flex flex-wrap items-center gap-3">
               {address ? (
                 <Link href="/app" className="coral-btn-ink">
-                  <span>Open dashboard</span>
+                  <span>Open wallet</span>
                   <ArrowRight className="h-4 w-4" />
                 </Link>
               ) : (
@@ -202,50 +202,44 @@ export default function HomePage() {
               )}
 
               <Link href="/ai" className="coral-btn-card">
-                Test Soroban guard
+                Try AI guard
               </Link>
             </div>
 
-            <p className="mt-6 text-sm" style={{ color: 'var(--color-muted)' }}>
-              Ten African corridors, ~5s Stellar finality, one-click bank payouts via Switch + 1Click.
+            <p className="mt-5 text-xs" style={{ color: 'var(--color-muted)' }}>
+              10 African corridors · 367 Nigerian banks · ~5s Stellar finality
             </p>
           </div>
 
-          {/* Right 7 columns — Wise-Inspired Transparent Two-Box Converter on Tactile Cotton Stock */}
+          {/* Right 7 columns — Clean Flat Wise-Style Live Converter */}
           <div className="lg:col-span-7">
-            <div className="relative mx-auto max-w-[640px] pb-4 lg:pb-8">
-              <div
-                className="coral-stock relative z-10 p-6 sm:p-7"
-                style={{ transform: 'rotate(0.5deg)' }}
-              >
-                <div className="flex items-start justify-between gap-4">
+            <div className="mx-auto max-w-[560px]">
+              <div className="coral-stock p-6 sm:p-7">
+                <div className="flex items-center justify-between gap-4">
                   <div>
                     <div
-                      className="font-display text-lg font-semibold"
+                      className="font-display text-base font-semibold"
                       style={{ color: 'var(--color-print)' }}
                     >
-                      Live corridor settlement
+                      Live settlement converter
                     </div>
                     <div className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
-                      Real-time Switch quote straight to Circle USDC on Stellar Mainnet
+                      Local bank or mobile money to Stellar USDC
                     </div>
                   </div>
-                  <span
-                    className="coral-stamp text-[1.5rem] leading-none"
-                    aria-label="Settled on Stellar"
-                  >
-                    Settled
+                  <span className="coral-stamp" aria-label="Live rate">
+                    Live rate
                   </span>
                 </div>
 
-                {/* Stage 1: You send exactly (Wise-clarity input bar) */}
+                {/* Stage 1: You send */}
                 <div
                   className="mt-5 rounded-[8px] border p-4"
-                  style={{ background: 'var(--color-paper)', borderColor: 'var(--color-rule-2)' }}
+                  style={{ background: 'var(--color-paper)', borderColor: 'var(--color-rule)' }}
                 >
                   <div className="flex items-center justify-between text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
-                    <label htmlFor="desk-amount">You send via {selectedCorridor.bank}</label>
-                    <span>Local bank / mobile money</span>
+                    <label htmlFor="desk-amount">You send ({selectedCorridor.bank})</label>
+                    <span>Local transfer</span>
                   </div>
                   <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3 sm:flex-nowrap">
                     <div className="flex min-w-0 flex-1 items-baseline gap-1.5">
@@ -275,7 +269,7 @@ export default function HomePage() {
                         if (next) setFiatAmt(String(next.amount));
                       }}
                       className="coral-input shrink-0"
-                      style={{ width: 'auto', minHeight: 40, padding: '0 12px', fontSize: '0.875rem' }}
+                      style={{ width: 'auto', minHeight: 38, padding: '0 12px', fontSize: '0.84rem' }}
                     >
                       {CORRIDORS.map((c) => (
                         <option key={c.code} value={c.code}>
@@ -286,38 +280,24 @@ export default function HomePage() {
                   </div>
                 </div>
 
-                {/* Wise Transparent Fee & Rate Breakdown Rail */}
+                {/* Compact Rate Breakdown */}
                 <div
-                  className="my-3.5 ml-4 space-y-2 border-l pl-4 text-xs"
-                  style={{ borderColor: 'var(--color-rule-2)', color: 'var(--color-ink-2)' }}
+                  className="my-3 flex flex-wrap items-center justify-between gap-2 px-1 text-xs"
+                  style={{ color: 'var(--color-muted)' }}
                 >
-                  <div className="flex items-center justify-between gap-3">
-                    <span style={{ color: 'var(--color-muted)' }}>Live settlement rate</span>
-                    <span className="fig font-medium" style={{ color: 'var(--color-print)' }}>
-                      1 USDC = {displayRate} {selectedCorridor.currency}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <span style={{ color: 'var(--color-muted)' }}>Settlement rail</span>
-                    <span className="fig font-medium" style={{ color: 'var(--color-print)' }}>
-                      Switch + 1Click → Stellar USDC
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <span style={{ color: 'var(--color-muted)' }}>Mainnet DEX reference</span>
-                    <span className="fig" style={{ color: 'var(--color-muted)' }}>
-                      {dexXlm} XLM → 10.00 USDC (~5s)
-                    </span>
-                  </div>
+                  <span className="fig font-medium" style={{ color: 'var(--color-ink-2)' }}>
+                    1 USDC = {displayRate} {selectedCorridor.currency}
+                  </span>
+                  <span className="fig">~5s finality · Circle USDC Mainnet</span>
                 </div>
 
-                {/* Stage 2: Recipient gets (Exact USDC + Verified Payee) */}
+                {/* Stage 2: Recipient gets */}
                 <div
                   className="rounded-[8px] border p-4"
-                  style={{ background: 'var(--color-cotton)', borderColor: 'var(--color-rule-2)' }}
+                  style={{ background: 'var(--color-paper)', borderColor: 'var(--color-rule)' }}
                 >
                   <div className="flex items-center justify-between text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
-                    <span>Recipient receives</span>
+                    <span>Recipient gets</span>
                     <span className="fig" style={{ color: 'var(--color-print)' }}>
                       kola_shop*nogah.xyz
                     </span>
@@ -333,8 +313,8 @@ export default function HomePage() {
                       </span>
                     </div>
                     <span className="coral-outline-tag">
-                      <ShieldCheck className="h-3 w-3" style={{ color: 'var(--color-accent-2)' }} />
-                      Circle Mainnet
+                      <ShieldCheck className="h-3.5 w-3.5" style={{ color: 'var(--color-accent-2)' }} />
+                      Verified payee
                     </span>
                   </div>
                 </div>
@@ -345,7 +325,7 @@ export default function HomePage() {
                       href={`/app?country=${encodeURIComponent(corridor)}&amount=${encodeURIComponent(fiatAmt)}`}
                       className="coral-btn-ink w-full"
                     >
-                      <span>Continue in Wallet workspace</span>
+                      <span>Open Wallet</span>
                       <ArrowRight className="h-4 w-4" />
                     </Link>
                   ) : (
@@ -354,54 +334,10 @@ export default function HomePage() {
                       onClick={() => setConnectModalOpen(true)}
                       className="coral-btn-ink w-full"
                     >
-                      <span>Start transfer on Nogah</span>
+                      <span>Start transfer</span>
                       <ArrowRight className="h-4 w-4" />
                     </button>
                   )}
-                </div>
-              </div>
-
-              {/* Two Tactile Correspondence Index Cards Tucked Below the Converter */}
-              <div className="relative z-20 -mt-3 grid gap-4 px-2 sm:grid-cols-2 sm:px-4">
-                <div className="coral-stock p-4" style={{ transform: 'rotate(-1deg)' }}>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
-                      Soroban AI spending card
-                    </span>
-                    <span className="coral-stamp text-xs" style={{ transform: 'rotate(-3deg)' }}>
-                      Blocked #11
-                    </span>
-                  </div>
-                  <div
-                    className="mt-2 font-display text-sm font-semibold"
-                    style={{ color: 'var(--color-print)' }}
-                  >
-                    SpendPolicyVault
-                  </div>
-                  <div className="fig mt-1 text-xs" style={{ color: 'var(--color-muted)' }}>
-                    Cap 25 XLM/tx, rogue 40 XLM rejected on-chain
-                  </div>
-                </div>
-
-                <div className="coral-stock p-4" style={{ transform: 'rotate(0.8deg)' }}>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
-                      Confirmation of payee
-                    </span>
-                    <span className="coral-outline-tag">
-                      <ShieldCheck className="h-3 w-3" style={{ color: 'var(--color-accent-2)' }} />
-                      Verified
-                    </span>
-                  </div>
-                  <div
-                    className="mt-2 font-display text-sm font-semibold"
-                    style={{ color: 'var(--color-print)' }}
-                  >
-                    Kola Provisions Lagos
-                  </div>
-                  <div className="fig mt-1 text-xs" style={{ color: 'var(--color-muted)' }}>
-                    SEP-2 + PayeeRegistry on Protocol 30
-                  </div>
                 </div>
               </div>
             </div>

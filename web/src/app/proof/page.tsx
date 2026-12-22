@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { CheckCircle2, ExternalLink, RefreshCw, Search } from 'lucide-react';
+import { PaginationBar } from '@/components/pagination-bar';
 import { STELLAR_NETWORKS, shortKey } from '@/lib/stellar';
 import { TESTNET_CONTRACTS_SUMMARY, VERIFIED_TESTNET_PROOFS } from '@/lib/testnet-proofs';
 
@@ -52,6 +53,8 @@ export default function ProofPage() {
   const [loading, setLoading] = useState(true);
   const [fedQuery, setFedQuery] = useState('kola_shop*nogah.xyz');
   const [fedResult, setFedResult] = useState<Record<string, unknown> | null>(null);
+  const [proofPage, setProofPage] = useState(1);
+  const PROOF_PAGE_SIZE = 5;
 
   async function loadProof() {
     setLoading(true);
@@ -79,12 +82,11 @@ export default function ProofPage() {
     <div className="mx-auto max-w-5xl px-5 py-8 sm:px-8 sm:py-10">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <h1 className="font-display text-3xl sm:text-4xl" style={{ color: 'var(--color-ink)' }}>
+          <h1 className="font-display text-2xl sm:text-3xl" style={{ color: 'var(--color-ink)' }}>
             On-chain proof ledger
           </h1>
-          <p className="mt-2 max-w-2xl text-base" style={{ color: 'var(--color-muted)' }}>
-            Live Stellar Mainnet and Testnet RPC health, deployed Soroban contracts, and verified
-            Stellar.Expert transaction receipts.
+          <p className="mt-1 text-sm" style={{ color: 'var(--color-muted)' }}>
+            Live Stellar RPC health, Soroban contracts, and verified transaction receipts.
           </p>
         </div>
 
@@ -244,55 +246,64 @@ export default function ProofPage() {
       </section>
 
       {/* Verified Execution Ledger */}
-      <section className="mt-10">
-        <h2 className="font-display text-2xl" style={{ color: 'var(--color-ink)' }}>
-          Verified Soroban Testnet executions ({data.testnet.proofTransactions.length})
+      <section className="coral-stock mt-6 p-6">
+        <h2 className="font-display text-lg" style={{ color: 'var(--color-ink)' }}>
+          Verified Soroban executions ({data.testnet.proofTransactions.length})
         </h2>
-        <div className="mt-5 overflow-x-auto">
+        <div className="mt-4 overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>
               <tr
-                className="border-b"
+                className="border-b text-xs"
                 style={{ borderColor: 'var(--color-rule)', color: 'var(--color-muted)' }}
               >
-                <th className="py-3 pr-4 font-medium">Operation</th>
-                <th className="py-3 pr-4 font-medium">Contract</th>
-                <th className="py-3 pr-4 font-medium">Detail</th>
-                <th className="py-3 text-right font-medium">Stellar.Expert</th>
+                <th className="py-2.5 pr-4 font-medium">Operation</th>
+                <th className="py-2.5 pr-4 font-medium">Contract</th>
+                <th className="py-2.5 pr-4 font-medium">Detail</th>
+                <th className="py-2.5 text-right font-medium">Explorer</th>
               </tr>
             </thead>
             <tbody className="divide-y" style={{ borderColor: 'var(--color-rule)' }}>
-              {data.testnet.proofTransactions.map((tx) => (
-                <tr key={tx.id} style={{ borderColor: 'var(--color-rule)' }}>
-                  <td className="py-3.5 pr-4 font-medium" style={{ color: 'var(--color-ink)' }}>
-                    {tx.label}
-                  </td>
-                  <td className="fig py-3.5 pr-4 text-xs" style={{ color: 'var(--color-muted)' }}>
-                    {tx.contract}
-                  </td>
-                  <td className="py-3.5 pr-4 text-xs" style={{ color: 'var(--color-ink-2)' }}>
-                    {tx.detail}
-                  </td>
-                  <td className="py-3.5 text-right whitespace-nowrap">
-                    <a
-                      href={tx.explorerUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="fig inline-flex items-center gap-1 whitespace-nowrap text-xs underline underline-offset-4"
-                      style={{
-                        color: 'var(--color-ink)',
-                        textDecorationColor: 'var(--color-accent-2)',
-                      }}
-                    >
-                      {shortKey(tx.hash, 8, 6)}
-                      <ExternalLink className="h-3.5 w-3.5 shrink-0" />
-                    </a>
-                  </td>
-                </tr>
-              ))}
+              {data.testnet.proofTransactions
+                .slice((proofPage - 1) * PROOF_PAGE_SIZE, proofPage * PROOF_PAGE_SIZE)
+                .map((tx) => (
+                  <tr key={tx.id} style={{ borderColor: 'var(--color-rule)' }}>
+                    <td className="py-3 pr-4 font-medium" style={{ color: 'var(--color-ink)' }}>
+                      {tx.label}
+                    </td>
+                    <td className="fig py-3 pr-4 text-xs" style={{ color: 'var(--color-muted)' }}>
+                      {tx.contract}
+                    </td>
+                    <td className="py-3 pr-4 text-xs" style={{ color: 'var(--color-ink-2)' }}>
+                      {tx.detail}
+                    </td>
+                    <td className="py-3 text-right whitespace-nowrap">
+                      <a
+                        href={tx.explorerUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="fig inline-flex items-center gap-1 whitespace-nowrap text-xs underline underline-offset-4"
+                        style={{
+                          color: 'var(--color-ink)',
+                          textDecorationColor: 'var(--color-accent-2)',
+                        }}
+                      >
+                        {shortKey(tx.hash, 8, 6)}
+                        <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                      </a>
+                    </td>
+                  </tr>
+                ))}
             </tbody>
           </table>
         </div>
+        <PaginationBar
+          page={proofPage}
+          pageSize={PROOF_PAGE_SIZE}
+          totalItems={data.testnet.proofTransactions.length}
+          onPageChange={setProofPage}
+          label="transactions"
+        />
       </section>
     </div>
   );
