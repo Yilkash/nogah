@@ -80,7 +80,7 @@ export default function ProofPage() {
   }, []);
 
   return (
-    <div className="mx-auto max-w-6xl px-5 py-4 sm:px-7 sm:py-5">
+    <div className="coral-container py-6 sm:py-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-xl sm:text-2xl" style={{ color: 'var(--color-ink)' }}>

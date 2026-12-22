@@ -1,31 +1,81 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
 import {
   ArrowRight,
+  Building2,
   Check,
+  Clock,
   Copy,
   ExternalLink,
-  FileCheck2,
   KeyRound,
   LogOut,
   Menu,
+  PlusCircle,
+  Send,
   ShieldCheck,
   Store,
-  Terminal,
-  Wallet,
   X,
 } from 'lucide-react';
 import { useStellarWallet } from './stellar-wallet-provider';
 import { shortKey } from '@/lib/stellar';
 
-const WORKSPACE_NAV = [
-  { href: '/app', label: 'Wallet', icon: Wallet },
-  { href: '/ai', label: 'AI guard lab', icon: Terminal },
-  { href: '/shops', label: 'Merchant studio', icon: Store },
-  { href: '/proof', label: 'Proof ledger', icon: FileCheck2 },
+type SidebarNavItem = {
+  id: string;
+  href: string;
+  label: string;
+  icon: typeof PlusCircle;
+  match: (pathname: string, tab: string) => boolean;
+};
+
+const PRIMARY_WORKSPACE_NAV: SidebarNavItem[] = [
+  {
+    id: 'deposit',
+    href: '/app?tab=deposit',
+    label: 'Deposit',
+    icon: PlusCircle,
+    match: (p, t) => p === '/app' && (t === '' || t === 'deposit'),
+  },
+  {
+    id: 'send',
+    href: '/app?tab=send',
+    label: 'Send & Pay',
+    icon: Send,
+    match: (p, t) => p === '/app' && t === 'send',
+  },
+  {
+    id: 'withdraw',
+    href: '/app?tab=withdraw',
+    label: 'Withdraw',
+    icon: Building2,
+    match: (p, t) => p === '/app' && t === 'withdraw',
+  },
+  {
+    id: 'activity',
+    href: '/app?tab=activity',
+    label: 'Activity',
+    icon: Clock,
+    match: (p, t) => p === '/app' && t === 'activity',
+  },
+  {
+    id: 'ai',
+    href: '/ai',
+    label: 'AI Guard',
+    icon: ShieldCheck,
+    match: (p) => p === '/ai' || p.startsWith('/ai/'),
+  },
+];
+
+const MERCHANT_WORKSPACE_NAV: SidebarNavItem[] = [
+  {
+    id: 'shops',
+    href: '/shops',
+    label: 'My Shops',
+    icon: Store,
+    match: (p) => p === '/shops' || p.startsWith('/shops/'),
+  },
 ];
 
 function NogahMark() {
@@ -40,15 +90,18 @@ function NogahMark() {
     >
       <path
         d="M8 0.75L9.75 6.25L15.25 8L9.75 9.75L8 15.25L6.25 9.75L0.75 8L6.25 6.25L8 0.75Z"
-        fill="var(--color-accent-2)"
+        fill="var(--color-accent)"
       />
     </svg>
   );
 }
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+function AppShellInner({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const router = useRouter();
+  const activeTabParam = searchParams.get('tab') || '';
+
   const {
     network,
     setNetwork,
@@ -63,7 +116,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     disconnect,
   } = useStellarWallet();
 
-  const isLanding = pathname === '/';
+  // Public marketing & proof shell (Proof ledger stays on public landing side, not inside logged-in sidebar)
+  const isPublicPage = pathname === '/' || pathname === '/proof' || pathname.startsWith('/proof/');
   const isCheckout = pathname.startsWith('/pay/');
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -77,7 +131,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     setMobileNavOpen(false);
-  }, [pathname]);
+  }, [pathname, activeTabParam]);
 
   function copyAddress() {
     if (!address) return;
@@ -127,56 +181,61 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   function handleDisconnect() {
     disconnect();
-    if (!isLanding && !isCheckout) {
+    if (!isPublicPage && !isCheckout) {
       router.push('/');
     }
   }
 
+  const allMobileNav = [...PRIMARY_WORKSPACE_NAV, ...MERCHANT_WORKSPACE_NAV];
+
   return (
     <>
-      {isLanding ? (
-        /* MARKETING CHROME — Daylight Coral felt-desk header */
+      {isPublicPage ? (
+        /* PUBLIC MARKETING + PROOF LEDGER SHELL (/, /proof) */
         <div className="flex min-h-screen flex-col">
           <header
             className="no-print sticky top-0 z-[300] border-b"
             style={{
-              background: 'color-mix(in oklab, var(--color-desk) 92%, transparent)',
+              background: 'color-mix(in oklab, var(--color-cotton) 92%, transparent)',
               backdropFilter: 'blur(12px)',
               WebkitBackdropFilter: 'blur(12px)',
               borderColor: 'var(--color-rule)',
             }}
           >
-            <div className="coral-container flex h-[72px] items-center justify-between gap-6">
+            <div className="coral-container flex h-[68px] items-center justify-between gap-6">
               <Link
                 href="/"
                 aria-label="Nogah home"
-                className="inline-flex items-center gap-2 font-display text-[1.25rem] font-semibold tracking-tight"
+                className="inline-flex items-center gap-2 font-display text-[1.2rem] font-semibold tracking-tight"
                 style={{ color: 'var(--color-ink)' }}
               >
                 <NogahMark />
                 <span>Nogah</span>
               </Link>
 
-              <nav aria-label="Primary" className="hidden items-center gap-8 md:flex">
+              <nav aria-label="Primary" className="hidden items-center gap-7 md:flex">
                 {[
-                  { href: '#how-it-works', label: 'How it settles' },
+                  { href: '/#how-it-works', label: 'How it settles' },
                   { href: '/ai', label: 'AI guard' },
                   { href: '/shops', label: 'Merchants' },
-                  { href: '/proof', label: 'Proof' },
-                ].map((link) => (
-                  <Link
-                    key={link.href}
-                    href={link.href}
-                    className="text-[0.9375rem] font-medium transition-colors hover:underline"
-                    style={{
-                      color: 'var(--color-ink-2)',
-                      textDecorationColor: 'var(--color-accent-2)',
-                      textUnderlineOffset: '0.22em',
-                    }}
-                  >
-                    {link.label}
-                  </Link>
-                ))}
+                  { href: '/proof', label: 'Proof ledger' },
+                ].map((link) => {
+                  const active = link.href === '/proof' && pathname.startsWith('/proof');
+                  return (
+                    <Link
+                      key={link.href}
+                      href={link.href}
+                      className="text-[0.9rem] font-medium transition-colors hover:underline"
+                      style={{
+                        color: active ? 'var(--color-ink)' : 'var(--color-ink-2)',
+                        textDecorationColor: 'var(--color-accent)',
+                        textUnderlineOffset: '0.25em',
+                      }}
+                    >
+                      {link.label}
+                    </Link>
+                  );
+                })}
               </nav>
 
               <div className="flex items-center gap-3">
@@ -184,9 +243,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Link
                     href="/app"
                     className="coral-btn-ink"
-                    style={{ minHeight: 40, padding: '0 18px', fontSize: '0.875rem' }}
+                    style={{ minHeight: 38, padding: '0 16px', fontSize: '0.875rem' }}
                   >
-                    <span>Open dashboard</span>
+                    <span>Open app</span>
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                 ) : (
@@ -196,10 +255,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       setError(null);
                       setConnectModalOpen(true);
                     }}
-                    className="coral-btn-card"
-                    style={{ minHeight: 40, padding: '0 18px', fontSize: '0.875rem' }}
+                    className="coral-btn-ink"
+                    style={{ minHeight: 38, padding: '0 16px', fontSize: '0.875rem' }}
                   >
-                    Connect wallet
+                    Sign in / Connect
                   </button>
                 )}
               </div>
@@ -209,7 +268,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <main className="flex-1">{children}</main>
         </div>
       ) : isCheckout ? (
-        /* FOCUSED DAYLIGHT GUEST CHECKOUT SHELL */
+        /* FOCUSED GUEST CHECKOUT SHELL (/pay/[id]) */
         <div className="flex min-h-screen flex-col" style={{ background: 'var(--color-paper)' }}>
           <header
             className="no-print border-b"
@@ -266,11 +325,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <main className="flex-1">{children}</main>
         </div>
       ) : (
-        /* OPERATE-MODE DAYLIGHT MERCURY-CALM SIDEBAR SHELL (/app, /ai, /shops, /proof) */
+        /* CONSUMER BANKING WORKSPACE SHELL (/app, /ai, /shops) — Clean TekPay-style Sidebar */
         <div className="flex min-h-screen" style={{ background: 'var(--color-paper)' }}>
-          {/* Desktop Daylight Sidebar */}
+          {/* Desktop Docked Left Sidebar */}
           <aside
-            className="no-print sticky top-0 hidden h-screen w-[228px] shrink-0 flex-col justify-between border-r px-3.5 py-4 lg:flex"
+            className="no-print sticky top-0 hidden h-screen w-[236px] shrink-0 flex-col justify-between border-r px-3.5 py-5 lg:flex"
             style={{
               background: 'var(--color-cotton)',
               borderColor: 'var(--color-rule)',
@@ -280,57 +339,85 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link
                 href="/"
                 aria-label="Nogah home"
-                className="inline-flex items-center gap-2 px-2.5 font-display text-[1.15rem] font-semibold"
+                className="inline-flex items-center gap-2 px-3 font-display text-[1.15rem] font-semibold"
                 style={{ color: 'var(--color-ink)' }}
               >
                 <NogahMark />
                 <span>Nogah</span>
               </Link>
 
-              <nav aria-label="Workspace navigation" className="mt-7 space-y-1">
-                {WORKSPACE_NAV.map((item) => {
+              <nav aria-label="Primary actions" className="mt-6 space-y-1">
+                {PRIMARY_WORKSPACE_NAV.map((item) => {
                   const Icon = item.icon;
-                  const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+                  const active = item.match(pathname, activeTabParam);
                   return (
                     <Link
-                      key={item.href}
+                      key={item.id}
                       href={item.href}
-                      className="flex items-center justify-between rounded-[6px] border px-3 py-2 text-sm font-medium transition-colors"
+                      className="flex items-center gap-3 rounded-xl px-3 py-2 text-[13.5px] transition-colors"
                       style={{
-                        background: active ? 'var(--color-accent-wash)' : 'transparent',
-                        borderColor: active ? 'var(--color-rule-2)' : 'transparent',
+                        background: active ? 'var(--color-paper-2)' : 'transparent',
                         color: active ? 'var(--color-ink)' : 'var(--color-muted)',
+                        fontWeight: active ? 600 : 500,
                       }}
                     >
-                      <span className="flex items-center gap-3">
-                        <Icon
-                          className="h-4 w-4"
-                          style={{ color: active ? 'var(--color-accent)' : 'var(--color-muted)' }}
-                        />
-                        {item.label}
-                      </span>
+                      <Icon
+                        className="h-4 w-4 shrink-0"
+                        style={{ color: active ? 'var(--color-accent)' : 'var(--color-muted)' }}
+                      />
+                      <span>{item.label}</span>
                     </Link>
                   );
                 })}
               </nav>
 
-              <div className="mt-6 border-t pt-5" style={{ borderColor: 'var(--color-rule)' }}>
-                <Link
-                  href="/pay/kola-provisions"
-                  className="flex items-center justify-between px-3 py-2 text-sm transition-colors hover:underline"
-                  style={{
-                    color: 'var(--color-muted)',
-                    textDecorationColor: 'var(--color-accent-2)',
-                  }}
+              <div className="mt-5 border-t pt-4" style={{ borderColor: 'var(--color-rule)' }}>
+                <div
+                  className="px-3 pb-1.5 text-[11px] font-medium"
+                  style={{ color: 'var(--color-muted)' }}
                 >
-                  <span>Guest checkout</span>
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </Link>
+                  Merchant
+                </div>
+                <div className="space-y-1">
+                  {MERCHANT_WORKSPACE_NAV.map((item) => {
+                    const Icon = item.icon;
+                    const active = item.match(pathname, activeTabParam);
+                    return (
+                      <Link
+                        key={item.id}
+                        href={item.href}
+                        className="flex items-center gap-3 rounded-xl px-3 py-2 text-[13.5px] transition-colors"
+                        style={{
+                          background: active ? 'var(--color-paper-2)' : 'transparent',
+                          color: active ? 'var(--color-ink)' : 'var(--color-muted)',
+                          fontWeight: active ? 600 : 500,
+                        }}
+                      >
+                        <Icon
+                          className="h-4 w-4 shrink-0"
+                          style={{ color: active ? 'var(--color-accent)' : 'var(--color-muted)' }}
+                        />
+                        <span>{item.label}</span>
+                      </Link>
+                    );
+                  })}
+                  <Link
+                    href="/pay/kola-provisions"
+                    className="flex items-center justify-between rounded-xl px-3 py-2 text-[13.5px] font-medium transition-colors hover:underline"
+                    style={{
+                      color: 'var(--color-muted)',
+                      textDecorationColor: 'var(--color-accent)',
+                    }}
+                  >
+                    <span>Guest checkout</span>
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
               </div>
             </div>
 
             {/* Sidebar Account Footer */}
-            <div className="space-y-3 border-t pt-5" style={{ borderColor: 'var(--color-rule)' }}>
+            <div className="space-y-3 border-t pt-4" style={{ borderColor: 'var(--color-rule)' }}>
               <div className="coral-groove-full" role="group" aria-label="Stellar network switcher">
                 {(['mainnet', 'testnet'] as const).map((netKey) => (
                   <button
@@ -339,7 +426,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     data-active={network === netKey}
                     onClick={() => setNetwork(netKey)}
                     className="coral-groove-item capitalize"
-                    style={{ minHeight: 32, padding: '0 8px', fontSize: '0.8125rem' }}
+                    style={{ minHeight: 30, padding: '0 8px', fontSize: '0.75rem' }}
                   >
                     {netKey}
                   </button>
@@ -347,17 +434,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
 
               {address ? (
-                <div className="coral-stock p-3">
+                <div
+                  className="rounded-xl border p-3"
+                  style={{
+                    background: 'var(--color-paper)',
+                    borderColor: 'var(--color-rule)',
+                  }}
+                >
                   <div className="flex items-center justify-between gap-2">
                     <button
                       type="button"
                       onClick={copyAddress}
-                      className="fig flex items-center gap-1.5 text-xs"
+                      className="fig flex items-center gap-1.5 text-xs font-medium"
                       style={{ color: 'var(--color-ink)' }}
                     >
                       {shortKey(address, 5, 4)}
                       {copiedKey ? (
-                        <Check className="h-3.5 w-3.5" style={{ color: 'var(--color-accent-2)' }} />
+                        <Check className="h-3.5 w-3.5" style={{ color: 'var(--color-accent)' }} />
                       ) : (
                         <Copy className="h-3.5 w-3.5" style={{ color: 'var(--color-muted)' }} />
                       )}
@@ -373,11 +466,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       <LogOut className="h-3.5 w-3.5" />
                     </button>
                   </div>
-                  <div className="mt-2 flex items-baseline justify-between text-xs">
+                  <div className="mt-1.5 flex items-baseline justify-between text-xs">
                     <span style={{ color: 'var(--color-muted)' }}>
                       {walletMode === 'freighter' ? 'Freighter' : 'Testnet session'}
                     </span>
-                    <span className="fig font-medium" style={{ color: 'var(--color-ink)' }}>
+                    <span className="fig font-semibold" style={{ color: 'var(--color-ink)' }}>
                       {balances.xlm} XLM
                     </span>
                   </div>
@@ -390,7 +483,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     setConnectModalOpen(true);
                   }}
                   className="coral-btn-ink w-full"
-                  style={{ minHeight: 42, fontSize: '0.875rem' }}
+                  style={{ minHeight: 40, fontSize: '0.875rem' }}
                 >
                   Connect wallet
                 </button>
@@ -402,7 +495,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="flex min-w-0 flex-1 flex-col">
             {/* Mobile Header */}
             <header
-              className="no-print sticky top-0 z-[200] flex h-16 items-center justify-between border-b px-4 lg:hidden"
+              className="no-print sticky top-0 z-[200] flex h-15 items-center justify-between border-b px-4 lg:hidden"
               style={{
                 background: 'var(--color-cotton)',
                 borderColor: 'var(--color-rule)',
@@ -454,17 +547,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {mobileNavOpen ? (
               <div
                 className="no-print border-b px-4 py-3 lg:hidden"
-                style={{ background: 'var(--color-paper-2)', borderColor: 'var(--color-rule)' }}
+                style={{ background: 'var(--color-cotton)', borderColor: 'var(--color-rule)' }}
               >
                 <div className="flex flex-col gap-1">
-                  {WORKSPACE_NAV.map((item) => {
-                    const active = pathname === item.href;
+                  {allMobileNav.map((item) => {
+                    const active = item.match(pathname, activeTabParam);
                     return (
                       <Link
-                        key={item.href}
+                        key={item.id}
                         href={item.href}
-                        className={`rounded-md px-3 py-2 text-sm font-medium ${active ? 'coral-stock' : ''}`}
-                        style={{ color: active ? 'var(--color-ink)' : 'var(--color-muted)' }}
+                        className="rounded-xl px-3 py-2 text-sm font-medium"
+                        style={{
+                          background: active ? 'var(--color-paper-2)' : 'transparent',
+                          color: active ? 'var(--color-ink)' : 'var(--color-muted)',
+                        }}
                       >
                         {item.label}
                       </Link>
@@ -479,7 +575,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      {/* CONNECT WALLET MODAL (Cotton stationery card) */}
+      {/* CONNECT WALLET MODAL */}
       {connectModalOpen ? (
         <div
           role="dialog"
@@ -502,7 +598,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   Connect to Nogah
                 </h2>
                 <p className="mt-1.5 text-sm" style={{ color: 'var(--color-muted)' }}>
-                  Non-custodial signing on Stellar Mainnet or Testnet. Connecting opens your Wallet
+                  Non-custodial signing on Stellar Mainnet or Testnet. Connecting opens your
                   dashboard directly.
                 </p>
               </div>
@@ -519,10 +615,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
             {error ? (
               <div
-                className="mt-4 rounded-md border px-3.5 py-2.5 text-sm"
+                className="mt-4 rounded-xl border px-3.5 py-2.5 text-sm"
                 style={{
-                  borderColor: 'var(--color-accent-2)',
-                  color: 'var(--color-accent-2)',
+                  borderColor: 'var(--color-paid)',
+                  color: 'var(--color-paid)',
                   background: 'var(--color-paper)',
                 }}
               >
@@ -536,7 +632,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 disabled={busy}
                 onClick={() => void handleFreighter()}
                 className="coral-btn-ink flex w-full items-center justify-between px-4 py-3.5 text-left"
-                style={{ minHeight: 64 }}
+                style={{ minHeight: 62 }}
               >
                 <span className="flex items-center gap-3">
                   <ShieldCheck className="h-5 w-5 shrink-0" />
@@ -553,10 +649,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 disabled={busy}
                 onClick={() => void handleCreateEmbedded()}
                 className="coral-btn-card flex w-full items-center justify-between px-4 py-3.5 text-left"
-                style={{ minHeight: 64 }}
+                style={{ minHeight: 62 }}
               >
                 <span className="flex items-center gap-3">
-                  <KeyRound className="h-5 w-5 shrink-0" style={{ color: 'var(--color-accent-2)' }} />
+                  <KeyRound className="h-5 w-5 shrink-0" style={{ color: 'var(--color-accent)' }} />
                   <span>
                     <span className="block text-sm font-medium" style={{ color: 'var(--color-ink)' }}>
                       Testnet demo wallet (+10,000 XLM)
@@ -566,7 +662,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     </span>
                   </span>
                 </span>
-                <span className="text-xs font-medium" style={{ color: 'var(--color-accent-2)' }}>
+                <span className="text-xs font-medium" style={{ color: 'var(--color-accent)' }}>
                   {busy ? 'Creating…' : 'Start'}
                 </span>
               </button>
@@ -619,5 +715,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       ) : null}
     </>
+  );
+}
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  return (
+    <Suspense fallback={<div className="min-h-screen" style={{ background: 'var(--color-paper)' }} />}>
+      <AppShellInner>{children}</AppShellInner>
+    </Suspense>
   );
 }
