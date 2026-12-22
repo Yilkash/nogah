@@ -10,6 +10,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useStellarWallet } from '@/components/stellar-wallet-provider';
+import { CapabilityMarquee } from '@/components/capability-marquee';
 import { STELLAR_NETWORKS, explorerContractUrl, shortKey } from '@/lib/stellar';
 
 interface QuoteData {
@@ -334,20 +335,8 @@ export default function HomePage() {
           </div>
         </div>
 
-        {/* Anchored Bottom Capability Strip Flush with First Viewport */}
-        <div className="border-t" style={{ borderColor: 'var(--color-rule)' }}>
-          <div
-            className="coral-container flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-4 text-xs font-medium"
-            style={{ color: 'var(--color-muted)' }}
-          >
-            <span>10 African corridors</span>
-            <span>367 Nigerian banks</span>
-            <span>Native Circle USDC</span>
-            <span>~5s Stellar finality</span>
-            <span>Soroban SpendPolicyVault</span>
-            <span>SEP-2 Confirmation of Payee</span>
-          </div>
-        </div>
+        {/* Anchored Smooth Marquee Flush at Bottom of First Viewport */}
+        <CapabilityMarquee />
       </section>
 
       {/* SECTION 2 — "What happens when someone pays?" with Pressed-Groove Switcher */}

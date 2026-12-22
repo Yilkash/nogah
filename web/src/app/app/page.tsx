@@ -2593,14 +2593,9 @@ function WalletAppInner() {
               </div>
 
               <div
-                className="flex flex-col gap-3 border-t px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6"
+                className="flex flex-col gap-3 border-t px-5 py-3.5 sm:flex-row sm:items-center sm:justify-end sm:px-6"
                 style={{ background: 'var(--color-paper)', borderColor: 'var(--color-rule)' }}
               >
-                <span className="inline-flex items-center gap-1.5 text-xs" style={{ color: 'var(--color-muted)' }}>
-                  <ShieldCheck className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--color-accent)' }} />
-                  <span>1-click payout via Freighter + 1Click + Switch</span>
-                </span>
-
                 <button
                   type="submit"
                   disabled={
