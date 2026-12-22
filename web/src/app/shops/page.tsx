@@ -17,6 +17,7 @@ import {
 import { QrCodeBox } from '@/components/qr-code-box';
 import { PaginationBar } from '@/components/pagination-bar';
 import { CustomSelect } from '@/components/custom-select';
+import { HtmlCodeBlock } from '@/components/html-code-block';
 import { useStellarWallet } from '@/components/stellar-wallet-provider';
 import { buildSep7Uri, shortKey } from '@/lib/stellar';
 
@@ -652,7 +653,7 @@ export default function ShopsStudioPage() {
               </div>
             </section>
           ) : (
-            <section className="coral-stock p-6 space-y-3.5">
+            <section className="coral-stock p-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h3 className="text-sm font-semibold" style={{ color: 'var(--color-ink)' }}>
@@ -671,7 +672,7 @@ export default function ShopsStudioPage() {
                     setTimeout(() => setCopiedCode(false), 1600);
                   }}
                   className="coral-btn-ink shrink-0"
-                  style={{ minHeight: 34, padding: '0 14px', fontSize: '0.75rem' }}
+                  style={{ minHeight: 34, padding: '0 16px', fontSize: '0.75rem' }}
                 >
                   {copiedCode ? (
                     <Check className="h-3.5 w-3.5 text-emerald-400" />
@@ -682,20 +683,18 @@ export default function ShopsStudioPage() {
                 </button>
               </div>
 
-              <div className="cobalt-code overflow-hidden">
-                <div
-                  className="flex items-center justify-between border-b px-4 py-2 text-[11px]"
-                  style={{
-                    background: 'var(--color-graphite-2)',
-                    borderColor: 'var(--color-board-rule)',
-                    color: 'var(--color-graphite-muted)',
-                  }}
-                >
-                  <span>{activeShop.slug}.html</span>
-                  <span>nogah.xyz/checkout.js</span>
-                </div>
-                <pre className="overflow-x-auto p-4 text-xs leading-relaxed">{embedSnippet}</pre>
-              </div>
+              <HtmlCodeBlock
+                code={embedSnippet}
+                filename={`${activeShop.slug}.html`}
+                subtitle="nogah.xyz/checkout.js"
+                langLabel="HTML"
+                copied={copiedCode}
+                onCopy={() => {
+                  navigator.clipboard.writeText(embedSnippet).catch(() => {});
+                  setCopiedCode(true);
+                  setTimeout(() => setCopiedCode(false), 1600);
+                }}
+              />
             </section>
           )}
         </>

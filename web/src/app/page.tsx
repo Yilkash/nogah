@@ -12,6 +12,7 @@ import {
 import { useStellarWallet } from '@/components/stellar-wallet-provider';
 import { CapabilityMarquee } from '@/components/capability-marquee';
 import { CustomSelect } from '@/components/custom-select';
+import { HtmlCodeBlock } from '@/components/html-code-block';
 import { STELLAR_NETWORKS, explorerContractUrl, shortKey } from '@/lib/stellar';
 
 interface QuoteData {
@@ -806,21 +807,19 @@ export default function HomePage() {
                 </button>
               </div>
 
-              <div className="cobalt-code mt-5 overflow-hidden">
-                <div
-                  className="flex items-center justify-between border-b px-4 py-2 text-[11px]"
-                  style={{
-                    background: 'var(--color-graphite-2)',
-                    borderColor: 'var(--color-board-rule)',
-                    color: 'var(--color-graphite-muted)',
+              <div className="mt-5">
+                <HtmlCodeBlock
+                  code={EMBED_CODE}
+                  filename="checkout-embed.html"
+                  subtitle="SEP-7 · Soroban ready"
+                  langLabel="HTML"
+                  copied={copiedEmbed}
+                  onCopy={() => {
+                    navigator.clipboard.writeText(EMBED_CODE).catch(() => {});
+                    setCopiedEmbed(true);
+                    setTimeout(() => setCopiedEmbed(false), 1600);
                   }}
-                >
-                  <span>checkout-embed.html</span>
-                  <span style={{ color: 'var(--color-accent-light)' }}>SEP-7 · Soroban ready</span>
-                </div>
-                <pre className="overflow-x-auto p-4 text-xs leading-relaxed">
-                  {EMBED_CODE}
-                </pre>
+                />
               </div>
 
               <div className="mt-6 flex flex-wrap gap-3">
