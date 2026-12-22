@@ -316,10 +316,10 @@ export default function AiGuardPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-xl sm:text-2xl" style={{ color: 'var(--color-ink)' }}>
-            AI guard lab
+            Ask Nogah
           </h1>
           <p className="mt-0.5 text-xs sm:text-sm" style={{ color: 'var(--color-muted)' }}>
-            Soroban spend-policy enforcement and cross-chain HTTP 402 payouts for AI agents.
+            Pay in plain English — protected by Soroban limits &amp; x402 rails.
           </p>
         </div>
 
@@ -433,7 +433,7 @@ export default function AiGuardPage() {
                       void handleParse(undefined, ex.prompt);
                     }}
                     className="coral-btn-card"
-                    style={{ minHeight: 30, padding: '0 10px', fontSize: '0.75rem' }}
+                    style={{ minHeight: 30, padding: '0 10px', borderRadius: 8, fontSize: '0.75rem' }}
                   >
                     {ex.label}
                   </button>
@@ -688,7 +688,7 @@ export default function AiGuardPage() {
                           disabled={Boolean(simBusy)}
                           onClick={() => void runLiveSimulation(item.id)}
                           className="coral-btn-card shrink-0"
-                          style={{ minHeight: 34, padding: '0 12px', fontSize: '0.8125rem' }}
+                          style={{ minHeight: 32, padding: '0 12px', borderRadius: 8, fontSize: '0.8125rem' }}
                         >
                           {isBusy ? 'Running…' : 'Simulate'}
                         </button>

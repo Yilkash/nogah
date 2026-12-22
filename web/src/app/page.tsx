@@ -187,7 +187,7 @@ export default function HomePage() {
             <div className="mt-6 flex flex-wrap items-center gap-3">
               {address ? (
                 <Link href="/app" className="coral-btn-ink">
-                  <span>Open wallet</span>
+                  <span>Open dashboard</span>
                   <ArrowRight className="h-4 w-4" />
                 </Link>
               ) : (
@@ -196,13 +196,13 @@ export default function HomePage() {
                   onClick={() => setConnectModalOpen(true)}
                   className="coral-btn-ink"
                 >
-                  <span>Connect wallet</span>
+                  <span>Get started</span>
                   <ArrowRight className="h-4 w-4" />
                 </button>
               )}
 
               <Link href="/ai" className="coral-btn-card">
-                Try AI guard
+                Try Ask Nogah
               </Link>
             </div>
 
@@ -322,10 +322,10 @@ export default function HomePage() {
                 <div className="mt-4">
                   {address ? (
                     <Link
-                      href={`/app?country=${encodeURIComponent(corridor)}&amount=${encodeURIComponent(fiatAmt)}`}
+                      href={`/app?tab=deposit&country=${encodeURIComponent(corridor)}&amount=${encodeURIComponent(fiatAmt)}`}
                       className="coral-btn-ink w-full"
                     >
-                      <span>Open Wallet</span>
+                      <span>Start transfer</span>
                       <ArrowRight className="h-4 w-4" />
                     </Link>
                   ) : (

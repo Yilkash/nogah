@@ -13,6 +13,7 @@ import {
   KeyRound,
   LogOut,
   Menu,
+  MessageCircle,
   PlusCircle,
   Send,
   ShieldCheck,
@@ -39,6 +40,13 @@ const PRIMARY_WORKSPACE_NAV: SidebarNavItem[] = [
     match: (p, t) => p === '/app' && (t === '' || t === 'overview' || t === 'activity'),
   },
   {
+    id: 'ai',
+    href: '/ai',
+    label: 'Ask Nogah',
+    icon: MessageCircle,
+    match: (p) => p === '/ai' || p.startsWith('/ai/'),
+  },
+  {
     id: 'deposit',
     href: '/app?tab=deposit',
     label: 'Deposit',
@@ -58,13 +66,6 @@ const PRIMARY_WORKSPACE_NAV: SidebarNavItem[] = [
     label: 'Withdraw',
     icon: Building2,
     match: (p, t) => p === '/app' && t === 'withdraw',
-  },
-  {
-    id: 'ai',
-    href: '/ai',
-    label: 'AI Guard',
-    icon: ShieldCheck,
-    match: (p) => p === '/ai' || p.startsWith('/ai/'),
   },
 ];
 
@@ -376,7 +377,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                   className="px-3 pb-1.5 text-[11px] font-medium"
                   style={{ color: 'var(--color-muted)' }}
                 >
-                  Merchant
+                  Business
                 </div>
                 <div className="space-y-1">
                   {MERCHANT_WORKSPACE_NAV.map((item) => {

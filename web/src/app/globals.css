@@ -97,13 +97,10 @@ code, pre, .font-mono, .fig {
   }
 }
 
-/* Landing Hero Field — Soft micro-dot grid with subtle emerald atmosphere */
+/* Calm Modern Fintech Hero Surface — Pure clean daylight gradient, zero dot clutter */
 .coral-desk {
-  background-color: var(--color-paper);
-  background-image:
-    radial-gradient(circle at 74% 46%, oklch(96% 0.020 158 / 0.72), transparent 56%),
-    radial-gradient(var(--color-glyph-2) 1px, transparent 1px);
-  background-size: 100% 100%, 18px 18px;
+  background-color: var(--color-cotton);
+  background-image: linear-gradient(180deg, var(--color-cotton) 0%, var(--color-paper) 100%);
   color: var(--color-ink);
 }
 
@@ -204,10 +201,10 @@ code, pre, .font-mono, .fig {
   align-items: center;
   justify-content: center;
   gap: var(--space-xs);
-  min-height: 40px;
-  padding: 0 15px;
+  min-height: 38px;
+  padding: 0 14px;
   border: var(--rule-hair) solid var(--color-rule-2);
-  border-radius: var(--radius-input);
+  border-radius: 10px;
   background-color: var(--color-cotton);
   color: var(--color-ink);
   font-family: var(--font-display);
