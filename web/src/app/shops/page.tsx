@@ -3,13 +3,16 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import {
+  ArrowUpRight,
   Check,
-  CheckCircle2,
   Code2,
   Copy,
-  ExternalLink,
+  Link2,
   Plus,
   Printer,
+  QrCode,
+  ShoppingBag,
+  X,
 } from 'lucide-react';
 import { QrCodeBox } from '@/components/qr-code-box';
 import { PaginationBar } from '@/components/pagination-bar';
@@ -72,16 +75,28 @@ const INITIAL_SHOPS: ShopRecord[] = [
   },
 ];
 
+function shopInitials(raw: string): string {
+  const words = raw
+    .replace(/[^a-zA-Z0-9\s]/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length === 0) return 'NG';
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return `${words[0][0]}${words[1][0]}`.toUpperCase();
+}
+
 export default function ShopsStudioPage() {
   const { address, network } = useStellarWallet();
 
   const [shops, setShops] = useState<ShopRecord[]>(INITIAL_SHOPS);
   const [selectedSlug, setSelectedSlug] = useState<string>('kola-provisions');
-  const [shopTab, setShopTab] = useState<'till' | 'embed'>('till');
-  const [shopsPage, setShopsPage] = useState(1);
+  const [shopTab, setShopTab] = useState<'products' | 'till' | 'embed'>('products');
   const [catalogPage, setCatalogPage] = useState(1);
+  const [copiedShopLink, setCopiedShopLink] = useState(false);
+  const [copiedProductId, setCopiedProductId] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
-  const SHOPS_PAGE_SIZE = 4;
+  const [copiedUri, setCopiedUri] = useState(false);
   const CATALOG_PAGE_SIZE = 3;
 
   // Create shop form
@@ -97,13 +112,17 @@ export default function ShopsStudioPage() {
   const [creating, setCreating] = useState(false);
 
   async function loadShops() {
-    const res = await fetch('/api/shops', { cache: 'no-store' });
-    const data = await res.json();
-    if (data.ok && Array.isArray(data.shops)) {
-      setShops(data.shops);
-      if (data.shops.length > 0 && !data.shops.some((s: ShopRecord) => s.slug === selectedSlug)) {
-        setSelectedSlug(data.shops[0].slug);
+    try {
+      const res = await fetch('/api/shops', { cache: 'no-store' });
+      const data = await res.json();
+      if (data.ok && Array.isArray(data.shops)) {
+        setShops(data.shops);
+        if (data.shops.length > 0 && !data.shops.some((s: ShopRecord) => s.slug === selectedSlug)) {
+          setSelectedSlug(data.shops[0].slug);
+        }
       }
+    } catch {
+      // Keep fallback shop list
     }
   }
 
@@ -139,6 +158,23 @@ export default function ShopsStudioPage() {
         memo: activeShop.handle,
       })
     : '';
+
+  function copyShopLink() {
+    if (!activeShop) return;
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://nogah.xyz';
+    navigator.clipboard.writeText(`${origin}/pay/${activeShop.slug}`).catch(() => {});
+    setCopiedShopLink(true);
+    setTimeout(() => setCopiedShopLink(false), 1800);
+  }
+
+  function copyProductLink(prod: ShopProduct) {
+    if (!activeShop) return;
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://nogah.xyz';
+    const url = `${origin}/pay/${activeShop.slug}?amount=${prod.priceUsdc}&item=${encodeURIComponent(prod.name)}`;
+    navigator.clipboard.writeText(url).catch(() => {});
+    setCopiedProductId(prod.id);
+    setTimeout(() => setCopiedProductId(null), 1800);
+  }
 
   async function handleCreateShop(e: React.FormEvent) {
     e.preventDefault();
@@ -177,298 +213,392 @@ export default function ShopsStudioPage() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-5 py-4 sm:px-7 sm:py-5">
+    <div className="mx-auto max-w-[820px] px-5 py-5 sm:px-7 sm:py-6 space-y-4">
+      {/* Top Bar: Page Title + Shop Switcher Pills + New Shop CTA */}
       <div className="no-print flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-xl sm:text-2xl" style={{ color: 'var(--color-ink)' }}>
-            Merchant studio
+            My Shops
           </h1>
           <p className="mt-0.5 text-xs sm:text-sm" style={{ color: 'var(--color-muted)' }}>
-            Publish a Stellar shop, print a counter QR till, or embed checkout in one tag.
+            Accept local bank transfers, Mobile Money, and Stellar USDC directly to your wallet.
           </p>
         </div>
 
         <button
           type="button"
-          onClick={() => setShowCreate((v) => !v)}
-          className="coral-btn-ink shrink-0"
-          style={{ minHeight: 36, padding: '0 14px', fontSize: '0.8125rem' }}
+          onClick={() => {
+            setShowCreate((v) => !v);
+            setCreateErr(null);
+          }}
+          className={showCreate ? 'coral-btn-card shrink-0' : 'coral-btn-ink shrink-0'}
+          style={{ minHeight: 38, padding: '0 16px', fontSize: '0.8125rem' }}
         >
-          <Plus className="h-3.5 w-3.5" />
-          {showCreate ? 'Close form' : 'Create shop'}
+          {showCreate ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+          <span>{showCreate ? 'Cancel' : 'New shop'}</span>
         </button>
       </div>
 
+      {/* Horizontal Full-Pill Shop Switcher (replaces awkward left sidebar rail) */}
+      {!showCreate && shops.length > 1 ? (
+        <div className="no-print flex flex-wrap items-center gap-2">
+          {shops.map((shop) => {
+            const active = activeShop?.slug === shop.slug;
+            return (
+              <button
+                key={shop.id}
+                type="button"
+                onClick={() => {
+                  setSelectedSlug(shop.slug);
+                  setCatalogPage(1);
+                }}
+                className="inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer"
+                style={{
+                  background: active ? 'var(--color-cta)' : 'var(--color-cotton)',
+                  borderColor: active ? 'var(--color-cta)' : 'var(--color-rule)',
+                  color: active ? 'var(--color-cta-ink)' : 'var(--color-ink-2)',
+                }}
+              >
+                <span>{shop.name}</span>
+                <span className="fig text-[11px] opacity-70">@{shop.handle}</span>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+
+      {/* Inline Create Shop Card (Cleanly takes focus when open) */}
       {showCreate ? (
-        <form onSubmit={(e) => void handleCreateShop(e)} className="no-print coral-stock mt-4 p-5">
-          <h2 className="font-display text-lg" style={{ color: 'var(--color-print)' }}>
-            Register a Stellar merchant
-          </h2>
-          {createErr ? (
-            <div
-              className="mt-2.5 rounded-[6px] border px-3.5 py-2 text-xs"
-              style={{
-                background: 'var(--color-paper)',
-                borderColor: 'var(--color-paid)',
-                color: 'var(--color-paid)',
-              }}
-            >
-              {createErr}
+        <form onSubmit={(e) => void handleCreateShop(e)} className="no-print coral-stock overflow-hidden">
+          <div className="p-6 space-y-4">
+            <div>
+              <h2 className="font-display text-lg font-semibold" style={{ color: 'var(--color-ink)' }}>
+                Create a new storefront
+              </h2>
+              <p className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
+                Publishes a guest checkout link, SEP-2 payment handle, and printable counter QR till.
+              </p>
             </div>
-          ) : null}
 
-          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <div>
-              <label className="block text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
-                Shop name
-              </label>
-              <input
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Zaria Fabrics Studio"
-                className="coral-input mt-1"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
-                SEP-2 handle
-              </label>
-              <input
-                required
-                value={handle}
-                onChange={(e) => setHandle(e.target.value)}
-                placeholder="zaria_fabrics"
-                className="coral-input fig mt-1 text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
-                City
-              </label>
-              <input value={city} onChange={(e) => setCity(e.target.value)} className="coral-input mt-1" />
-            </div>
-            <div>
-              <label className="block text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
-                Category
-              </label>
-              <input value={category} onChange={(e) => setCategory(e.target.value)} className="coral-input mt-1" />
-            </div>
-            <div>
-              <label className="block text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
-                First item
-              </label>
-              <input
-                value={firstItem}
-                onChange={(e) => setFirstItem(e.target.value)}
-                placeholder="Indigo Cotton Bundle"
-                className="coral-input mt-1"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
-                Price (USDC)
-              </label>
-              <input
-                type="number"
-                min="1"
-                step="0.5"
-                value={firstPrice}
-                onChange={(e) => setFirstPrice(e.target.value)}
-                className="coral-input fig mt-1"
-              />
-            </div>
-          </div>
+            {createErr ? (
+              <div
+                className="rounded-xl border px-3.5 py-2.5 text-xs"
+                style={{
+                  background: 'var(--color-paper)',
+                  borderColor: 'var(--color-paid)',
+                  color: 'var(--color-paid)',
+                }}
+              >
+                {createErr}
+              </div>
+            ) : null}
 
-          <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">
-            <div className="flex-1">
-              <label className="block text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
+            <div className="grid gap-3.5 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs font-medium" style={{ color: 'var(--color-ink-2)' }}>
+                  Shop name
+                </label>
+                <input
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Zaria Fabrics Studio"
+                  className="coral-input mt-1.5"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium" style={{ color: 'var(--color-ink-2)' }}>
+                  Payment handle
+                </label>
+                <input
+                  required
+                  value={handle}
+                  onChange={(e) => setHandle(e.target.value)}
+                  placeholder="zaria_fabrics"
+                  className="coral-input fig mt-1.5 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium" style={{ color: 'var(--color-ink-2)' }}>
+                  City
+                </label>
+                <input value={city} onChange={(e) => setCity(e.target.value)} className="coral-input mt-1.5" />
+              </div>
+              <div>
+                <label className="block text-xs font-medium" style={{ color: 'var(--color-ink-2)' }}>
+                  Category
+                </label>
+                <input value={category} onChange={(e) => setCategory(e.target.value)} className="coral-input mt-1.5" />
+              </div>
+              <div>
+                <label className="block text-xs font-medium" style={{ color: 'var(--color-ink-2)' }}>
+                  First product
+                </label>
+                <input
+                  value={firstItem}
+                  onChange={(e) => setFirstItem(e.target.value)}
+                  placeholder="Indigo Cotton Bundle"
+                  className="coral-input mt-1.5"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium" style={{ color: 'var(--color-ink-2)' }}>
+                  Price (USDC)
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  step="0.5"
+                  value={firstPrice}
+                  onChange={(e) => setFirstPrice(e.target.value)}
+                  className="coral-input fig mt-1.5"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium" style={{ color: 'var(--color-ink-2)' }}>
                 Stellar payout address (G…)
               </label>
               <input
                 value={payoutAddress}
                 onChange={(e) => setPayoutAddress(e.target.value)}
                 placeholder="GBA4KE5JI3UHNZX64UWFX2NHYM7ICFI4CDRXQ7VHB3GDFW6L7IXOBJBU"
-                className="coral-input fig mt-1 text-xs"
+                className="coral-input fig mt-1.5 text-xs"
               />
             </div>
-            <button type="submit" disabled={creating} className="coral-btn-ink shrink-0">
-              {creating ? 'Creating…' : 'Publish shop'}
+          </div>
+
+          <div
+            className="flex items-center justify-end gap-2.5 border-t px-6 py-4"
+            style={{ background: 'var(--color-paper)', borderColor: 'var(--color-rule)' }}
+          >
+            <button
+              type="button"
+              onClick={() => setShowCreate(false)}
+              className="coral-btn-card"
+              style={{ minHeight: 38, padding: '0 16px', fontSize: '0.8125rem' }}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={creating}
+              className="coral-btn-ink"
+              style={{ minHeight: 38, padding: '0 20px', fontSize: '0.8125rem' }}
+            >
+              {creating ? 'Publishing…' : 'Publish shop'}
             </button>
           </div>
         </form>
-      ) : null}
-
-      <div className="mt-4 grid gap-4 lg:grid-cols-12">
-        {/* Left: Paginated Merchant Directory */}
-        <aside className="no-print space-y-2 lg:col-span-4">
-          {shops
-            .slice((shopsPage - 1) * SHOPS_PAGE_SIZE, shopsPage * SHOPS_PAGE_SIZE)
-            .map((shop) => {
-              const active = activeShop?.slug === shop.slug;
-              return (
-                <button
-                  key={shop.id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedSlug(shop.slug);
-                    setCatalogPage(1);
-                  }}
-                  className={`block w-full rounded-[10px] px-3.5 py-2.5 text-left transition-colors ${
-                    active ? 'coral-stock' : 'border'
-                  }`}
-                  style={{
-                    borderColor: active ? 'var(--color-accent-2)' : 'var(--color-rule)',
-                    background: active ? 'var(--color-cotton)' : 'transparent',
-                  }}
+      ) : activeShop ? (
+        <>
+          {/* Block 1: Calm Storefront Identity + 3-Metric Strip (TekPay Shop Card Architecture) */}
+          <section className="no-print coral-stock overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-5">
+              <div className="flex items-center gap-3.5 min-w-0">
+                <span
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full font-display text-sm font-semibold"
+                  style={{ background: 'var(--color-paper-2)', color: 'var(--color-ink)' }}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className="font-display text-sm font-semibold"
-                      style={{ color: active ? 'var(--color-print)' : 'var(--color-ink-2)' }}
+                  {shopInitials(activeShop.name)}
+                </span>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2
+                      className="font-display text-lg font-semibold truncate"
+                      style={{ color: 'var(--color-ink)' }}
                     >
-                      {shop.name}
-                    </span>
-                    {shop.verified ? (
-                      <CheckCircle2
-                        className="h-4 w-4 shrink-0"
-                        style={{ color: active ? 'var(--color-accent-2)' : 'var(--color-muted)' }}
-                      />
+                      {activeShop.name}
+                    </h2>
+                    {activeShop.verified ? (
+                      <span className="coral-stamp text-[11px]">
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+                        <span>Live</span>
+                      </span>
                     ) : null}
                   </div>
-                  <div className="fig mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
-                    {shop.federationAddress}
-                  </div>
-                </button>
-              );
-            })}
-          <PaginationBar
-            page={shopsPage}
-            pageSize={SHOPS_PAGE_SIZE}
-            totalItems={shops.length}
-            onPageChange={setShopsPage}
-            compact
-            label="shops"
-          />
-        </aside>
-
-        {/* Right: Active Merchant Sheet with Tabbed QR Till & Embed */}
-        {activeShop ? (
-          <section className="coral-stock p-5 lg:col-span-8">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0 flex-1">
-                <h2 className="font-display text-xl" style={{ color: 'var(--color-print)' }}>
-                  {activeShop.name}
-                </h2>
-                <p className="fig mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
-                  {activeShop.federationAddress} → {shortKey(activeShop.payoutAddress, 8, 6)}
-                </p>
+                  <p className="mt-0.5 text-xs truncate" style={{ color: 'var(--color-muted)' }}>
+                    <span className="fig">{activeShop.federationAddress}</span>
+                    {' · '}
+                    {activeShop.city}
+                    {' · '}
+                    {activeShop.escrowMinutes}m escrow
+                  </p>
+                </div>
               </div>
 
-              <div className="no-print flex shrink-0 items-center gap-2">
-                <Link
-                  href={`/pay/${activeShop.slug}`}
-                  className="coral-btn-ink whitespace-nowrap"
-                  style={{ minHeight: 34, padding: '0 12px', fontSize: '0.8125rem' }}
-                >
-                  Guest checkout
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </Link>
+              <div className="flex shrink-0 items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => window.print()}
-                  className="coral-btn-card whitespace-nowrap"
-                  style={{ minHeight: 34, padding: '0 12px', fontSize: '0.8125rem' }}
+                  onClick={copyShopLink}
+                  className="coral-btn-card"
+                  style={{ minHeight: 36, padding: '0 14px', fontSize: '0.8125rem' }}
                 >
-                  <Printer className="h-3.5 w-3.5" />
-                  Print QR till
+                  {copiedShopLink ? (
+                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
+                  <span>{copiedShopLink ? 'Copied' : 'Copy link'}</span>
                 </button>
+                <Link
+                  href={`/pay/${activeShop.slug}`}
+                  className="coral-btn-ink"
+                  style={{ minHeight: 36, padding: '0 16px', fontSize: '0.8125rem' }}
+                >
+                  <span>Open storefront</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </Link>
               </div>
             </div>
 
             <div
-              className="no-print mt-3.5 flex flex-wrap items-center justify-between gap-2 border-b pb-3"
+              className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x border-t"
               style={{ borderColor: 'var(--color-rule)' }}
             >
-              <div className="coral-groove" role="tablist" aria-label="Merchant view">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={shopTab === 'till'}
-                  data-active={shopTab === 'till'}
-                  onClick={() => setShopTab('till')}
-                  className="coral-groove-item"
-                >
-                  QR till & catalog ({activeShop.products.length})
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={shopTab === 'embed'}
-                  data-active={shopTab === 'embed'}
-                  onClick={() => setShopTab('embed')}
-                  className="coral-groove-item inline-flex items-center gap-1.5"
-                >
-                  <Code2 className="h-3.5 w-3.5" />
-                  One-tag embed HTML
-                </button>
-              </div>
-              <span className="text-xs" style={{ color: 'var(--color-muted)' }}>
-                {activeShop.city} · {activeShop.escrowMinutes}m escrow ready
-              </span>
-            </div>
-
-            {shopTab === 'till' ? (
-              <div className="mt-4 grid gap-5 md:grid-cols-2 md:items-center">
-                <div
-                  className="flex flex-col items-center rounded-[8px] border p-4 text-center"
-                  style={{
-                    background: 'var(--color-paper)',
-                    borderColor: 'var(--color-rule)',
-                  }}
-                >
-                  <div className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
-                    Counter SEP-7 QR till
-                  </div>
-                  <div className="mt-2.5">
-                    <QrCodeBox value={sep7TillUri} size={148} label={activeShop.name} />
-                  </div>
-                  <p className="fig mt-2 text-xs" style={{ color: 'var(--color-muted)' }}>
-                    {activeShop.federationAddress}
-                  </p>
+              <div className="px-6 py-3.5" style={{ borderColor: 'var(--color-rule)' }}>
+                <p className="text-[11px] font-medium" style={{ color: 'var(--color-muted)' }}>
+                  Catalog &amp; settlement
+                </p>
+                <div className="mt-0.5 flex items-baseline gap-2">
+                  <span className="fig text-base font-semibold" style={{ color: 'var(--color-ink)' }}>
+                    {activeShop.products.length} item{activeShop.products.length === 1 ? '' : 's'}
+                  </span>
+                  <span className="text-xs" style={{ color: 'var(--color-muted)' }}>
+                    Settles in USDC
+                  </span>
                 </div>
+              </div>
 
-                <div>
-                  <h3 className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
-                    Catalog items
-                  </h3>
-                  <div className="mt-2 divide-y border-y" style={{ borderColor: 'var(--color-rule)' }}>
-                    {activeShop.products
-                      .slice((catalogPage - 1) * CATALOG_PAGE_SIZE, catalogPage * CATALOG_PAGE_SIZE)
-                      .map((prod) => (
-                        <div
-                          key={prod.id}
-                          className="flex items-start justify-between gap-3 py-2.5"
-                          style={{ borderColor: 'var(--color-rule)' }}
-                        >
-                          <div>
-                            <div className="text-sm font-medium" style={{ color: 'var(--color-print)' }}>
-                              {prod.name}
-                            </div>
-                            <div className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
-                              {prod.description}
-                            </div>
-                          </div>
-                          <Link
-                            href={`/pay/${activeShop.slug}?amount=${prod.priceUsdc}&item=${encodeURIComponent(prod.name)}`}
-                            className="coral-btn-card fig shrink-0"
-                            style={{ minHeight: 30, padding: '0 10px', fontSize: '0.75rem' }}
-                          >
-                            ${prod.priceUsdc.toFixed(2)}
-                          </Link>
+              <div className="px-6 py-3.5" style={{ borderColor: 'var(--color-rule)' }}>
+                <p className="text-[11px] font-medium" style={{ color: 'var(--color-muted)' }}>
+                  Payout wallet
+                </p>
+                <p className="fig mt-1 text-xs font-semibold" style={{ color: 'var(--color-ink)' }}>
+                  {shortKey(activeShop.payoutAddress, 7, 5)}
+                </p>
+              </div>
+
+              <div className="px-6 py-3.5" style={{ borderColor: 'var(--color-rule)' }}>
+                <p className="text-[11px] font-medium" style={{ color: 'var(--color-muted)' }}>
+                  Customer checkout rails
+                </p>
+                <p className="mt-1 text-xs font-semibold" style={{ color: 'var(--color-ink)' }}>
+                  10 Countries · SEP-7 QR · Stellar
+                </p>
+              </div>
+            </div>
+          </section>
+
+          {/* Block 2: Clean Full-Pill Section Tabs */}
+          <div className="no-print flex items-center justify-between gap-3">
+            <div className="coral-groove" role="tablist" aria-label="Shop management tabs">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={shopTab === 'products'}
+                data-active={shopTab === 'products'}
+                onClick={() => setShopTab('products')}
+                className="coral-groove-item inline-flex items-center gap-1.5"
+              >
+                <ShoppingBag className="h-3.5 w-3.5" />
+                <span>Products ({activeShop.products.length})</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={shopTab === 'till'}
+                data-active={shopTab === 'till'}
+                onClick={() => setShopTab('till')}
+                className="coral-groove-item inline-flex items-center gap-1.5"
+              >
+                <QrCode className="h-3.5 w-3.5" />
+                <span>Counter QR till</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={shopTab === 'embed'}
+                data-active={shopTab === 'embed'}
+                onClick={() => setShopTab('embed')}
+                className="coral-groove-item inline-flex items-center gap-1.5"
+              >
+                <Code2 className="h-3.5 w-3.5" />
+                <span>Embed button</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Block 3: Focused Active Tab Surface (Zero Box-in-Box Crowding) */}
+          {shopTab === 'products' ? (
+            <section className="coral-stock overflow-hidden">
+              <div
+                className="flex items-center justify-between border-b px-6 py-3.5"
+                style={{ borderColor: 'var(--color-rule)' }}
+              >
+                <h3 className="text-sm font-semibold" style={{ color: 'var(--color-ink)' }}>
+                  Catalog items
+                </h3>
+                <span className="text-xs" style={{ color: 'var(--color-muted)' }}>
+                  Direct guest checkout links
+                </span>
+              </div>
+
+              <div className="divide-y px-6" style={{ borderColor: 'var(--color-rule)' }}>
+                {activeShop.products
+                  .slice((catalogPage - 1) * CATALOG_PAGE_SIZE, catalogPage * CATALOG_PAGE_SIZE)
+                  .map((prod) => (
+                    <div
+                      key={prod.id}
+                      className="flex flex-wrap items-center justify-between gap-4 py-3.5"
+                      style={{ borderColor: 'var(--color-rule)' }}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm font-semibold" style={{ color: 'var(--color-ink)' }}>
+                          {prod.name}
                         </div>
-                      ))}
-                  </div>
+                        <div className="mt-0.5 text-xs truncate" style={{ color: 'var(--color-muted)' }}>
+                          {prod.description}
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-2">
+                        <span
+                          className="fig text-sm font-semibold mr-1"
+                          style={{ color: 'var(--color-ink)' }}
+                        >
+                          ${prod.priceUsdc.toFixed(2)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => copyProductLink(prod)}
+                          title="Copy item checkout link"
+                          className="coral-btn-card"
+                          style={{ minHeight: 32, padding: '0 12px', fontSize: '0.75rem' }}
+                        >
+                          {copiedProductId === prod.id ? (
+                            <Check className="h-3.5 w-3.5 text-emerald-600" />
+                          ) : (
+                            <Link2 className="h-3.5 w-3.5" />
+                          )}
+                          <span>{copiedProductId === prod.id ? 'Copied' : 'Link'}</span>
+                        </button>
+                        <Link
+                          href={`/pay/${activeShop.slug}?amount=${prod.priceUsdc}&item=${encodeURIComponent(prod.name)}`}
+                          className="coral-btn-ink"
+                          style={{ minHeight: 32, padding: '0 14px', fontSize: '0.75rem' }}
+                        >
+                          <span>Checkout</span>
+                          <ArrowUpRight className="h-3.5 w-3.5" />
+                        </Link>
+                      </div>
+                    </div>
+                  ))}
+              </div>
+
+              {activeShop.products.length > CATALOG_PAGE_SIZE ? (
+                <div className="border-t px-6 py-2.5" style={{ borderColor: 'var(--color-rule)' }}>
                   <PaginationBar
                     page={catalogPage}
                     pageSize={CATALOG_PAGE_SIZE}
@@ -478,53 +608,126 @@ export default function ShopsStudioPage() {
                     label="items"
                   />
                 </div>
-              </div>
-            ) : (
-              <div className="mt-4 space-y-3">
-                <div className="flex items-center justify-between gap-3">
-                  <p className="text-xs" style={{ color: 'var(--color-muted)' }}>
-                    Drop this single script tag into any site to render a Stellar USDC / XLM
-                    checkout button for <strong>{activeShop.name}</strong>.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      navigator.clipboard.writeText(embedSnippet).catch(() => {});
-                      setCopiedCode(true);
-                      setTimeout(() => setCopiedCode(false), 1600);
-                    }}
-                    className="coral-btn-card shrink-0"
-                    style={{ minHeight: 34, padding: '0 12px', fontSize: '0.75rem' }}
-                  >
-                    {copiedCode ? (
-                      <Check className="h-3.5 w-3.5" style={{ color: 'var(--color-accent-2)' }} />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5" />
-                    )}
-                    {copiedCode ? 'Copied' : 'Copy HTML'}
-                  </button>
+              ) : null}
+            </section>
+          ) : shopTab === 'till' ? (
+            <section className="coral-stock p-6">
+              <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-center">
+                <div className="shrink-0">
+                  <QrCodeBox value={sep7TillUri} size={164} label={activeShop.name} />
                 </div>
-                <div className="cobalt-code overflow-hidden">
-                  <div
-                    className="flex items-center justify-between border-b px-4 py-2 text-[11px]"
-                    style={{
-                      background: 'var(--color-graphite-2)',
-                      borderColor: 'var(--color-board-rule)',
-                      color: 'var(--color-graphite-muted)',
-                    }}
-                  >
-                    <span>{activeShop.slug}.html</span>
-                    <span style={{ color: 'var(--color-accent-light)' }}>nogah.xyz/checkout.js</span>
+
+                <div className="min-w-0 flex-1 space-y-3 text-center sm:text-left">
+                  <div>
+                    <h3 className="font-display text-lg font-semibold" style={{ color: 'var(--color-ink)' }}>
+                      Counter SEP-7 QR till
+                    </h3>
+                    <p className="mt-1 text-xs leading-relaxed" style={{ color: 'var(--color-muted)' }}>
+                      Print and place on your checkout counter. Customers scan with Lobstr,
+                      Freighter, or any SEP-7 Stellar wallet to pay{' '}
+                      <strong style={{ color: 'var(--color-ink)' }}>{activeShop.name}</strong>{' '}
+                      instantly.
+                    </p>
                   </div>
-                  <pre className="overflow-x-auto p-4 text-xs leading-relaxed">
-                    {embedSnippet}
-                  </pre>
+
+                  <div
+                    className="rounded-xl border px-3.5 py-2.5 text-xs space-y-1"
+                    style={{ background: 'var(--color-paper)', borderColor: 'var(--color-rule)' }}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span style={{ color: 'var(--color-muted)' }}>Federation tag</span>
+                      <span className="fig font-semibold" style={{ color: 'var(--color-ink)' }}>
+                        {activeShop.federationAddress}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span style={{ color: 'var(--color-muted)' }}>Destination</span>
+                      <span className="fig" style={{ color: 'var(--color-ink-2)' }}>
+                        {shortKey(activeShop.payoutAddress, 8, 6)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="no-print flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => window.print()}
+                      className="coral-btn-ink"
+                      style={{ minHeight: 36, padding: '0 16px', fontSize: '0.8125rem' }}
+                    >
+                      <Printer className="h-3.5 w-3.5" />
+                      <span>Print QR till</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(sep7TillUri).catch(() => {});
+                        setCopiedUri(true);
+                        setTimeout(() => setCopiedUri(false), 1800);
+                      }}
+                      className="coral-btn-card"
+                      style={{ minHeight: 36, padding: '0 14px', fontSize: '0.8125rem' }}
+                    >
+                      {copiedUri ? (
+                        <Check className="h-3.5 w-3.5 text-emerald-600" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" />
+                      )}
+                      <span>{copiedUri ? 'Copied URI' : 'Copy SEP-7 URI'}</span>
+                    </button>
+                  </div>
                 </div>
               </div>
-            )}
-          </section>
-        ) : null}
-      </div>
+            </section>
+          ) : (
+            <section className="coral-stock p-6 space-y-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-semibold" style={{ color: 'var(--color-ink)' }}>
+                    One-tag checkout embed
+                  </h3>
+                  <p className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
+                    Paste into any website or store page to accept Stellar USDC &amp; XLM for{' '}
+                    <strong style={{ color: 'var(--color-ink)' }}>{activeShop.name}</strong>.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard.writeText(embedSnippet).catch(() => {});
+                    setCopiedCode(true);
+                    setTimeout(() => setCopiedCode(false), 1600);
+                  }}
+                  className="coral-btn-ink shrink-0"
+                  style={{ minHeight: 34, padding: '0 14px', fontSize: '0.75rem' }}
+                >
+                  {copiedCode ? (
+                    <Check className="h-3.5 w-3.5 text-emerald-400" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
+                  <span>{copiedCode ? 'Copied HTML' : 'Copy HTML'}</span>
+                </button>
+              </div>
+
+              <div className="cobalt-code overflow-hidden">
+                <div
+                  className="flex items-center justify-between border-b px-4 py-2 text-[11px]"
+                  style={{
+                    background: 'var(--color-graphite-2)',
+                    borderColor: 'var(--color-board-rule)',
+                    color: 'var(--color-graphite-muted)',
+                  }}
+                >
+                  <span>{activeShop.slug}.html</span>
+                  <span>nogah.xyz/checkout.js</span>
+                </div>
+                <pre className="overflow-x-auto p-4 text-xs leading-relaxed">{embedSnippet}</pre>
+              </div>
+            </section>
+          )}
+        </>
+      ) : null}
     </div>
   );
 }
