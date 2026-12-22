@@ -7,9 +7,9 @@ import {
   ArrowRight,
   Building2,
   Check,
-  Clock,
   Copy,
   ExternalLink,
+  Home,
   KeyRound,
   LogOut,
   Menu,
@@ -26,17 +26,24 @@ type SidebarNavItem = {
   id: string;
   href: string;
   label: string;
-  icon: typeof PlusCircle;
+  icon: typeof Home;
   match: (pathname: string, tab: string) => boolean;
 };
 
 const PRIMARY_WORKSPACE_NAV: SidebarNavItem[] = [
   {
+    id: 'overview',
+    href: '/app',
+    label: 'Overview',
+    icon: Home,
+    match: (p, t) => p === '/app' && (t === '' || t === 'overview' || t === 'activity'),
+  },
+  {
     id: 'deposit',
     href: '/app?tab=deposit',
     label: 'Deposit',
     icon: PlusCircle,
-    match: (p, t) => p === '/app' && (t === '' || t === 'deposit'),
+    match: (p, t) => p === '/app' && t === 'deposit',
   },
   {
     id: 'send',
@@ -51,13 +58,6 @@ const PRIMARY_WORKSPACE_NAV: SidebarNavItem[] = [
     label: 'Withdraw',
     icon: Building2,
     match: (p, t) => p === '/app' && t === 'withdraw',
-  },
-  {
-    id: 'activity',
-    href: '/app?tab=activity',
-    label: 'Activity',
-    icon: Clock,
-    match: (p, t) => p === '/app' && t === 'activity',
   },
   {
     id: 'ai',

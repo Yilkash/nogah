@@ -1,9 +1,12 @@
 'use client';
 
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
+  ArrowUpRight,
+  Building2,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -12,7 +15,9 @@ import {
   Eye,
   EyeOff,
   Loader2,
+  PlusCircle,
   RefreshCw,
+  Send,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
@@ -24,7 +29,7 @@ import { QrCodeBox } from '@/components/qr-code-box';
 import { PaginationBar } from '@/components/pagination-bar';
 import { buildSep7Uri, shortKey } from '@/lib/stellar';
 
-type WalletTab = 'deposit' | 'send' | 'withdraw' | 'activity';
+type WalletTab = 'overview' | 'deposit' | 'send' | 'withdraw';
 type RampAsset = 'USDC' | 'XLM';
 
 interface BankItem {
@@ -117,25 +122,28 @@ function WalletAppInner() {
   const initialCountryParam = (searchParams.get('country') || '').toUpperCase();
   const initialAmountParam = searchParams.get('amount') || '';
 
-  const [tab, setTab] = useState<WalletTab>(
-    initialTabParam === 'send' || initialTabParam === 'withdraw' || initialTabParam === 'activity'
-      ? initialTabParam
-      : 'deposit'
-  );
+  const [tab, setTab] = useState<WalletTab>(() => {
+    if (initialTabParam === 'deposit' || initialTabParam === 'send' || initialTabParam === 'withdraw') {
+      return initialTabParam;
+    }
+    if (initialCountryParam || initialAmountParam) return 'deposit';
+    return 'overview';
+  });
 
   // Sync active screen immediately when sidebar link (?tab=...) changes
   useEffect(() => {
     if (
       initialTabParam === 'deposit' ||
       initialTabParam === 'send' ||
-      initialTabParam === 'withdraw' ||
-      initialTabParam === 'activity'
+      initialTabParam === 'withdraw'
     ) {
       setTab(initialTabParam);
-    } else if (!initialTabParam) {
+    } else if (initialCountryParam || initialAmountParam) {
       setTab('deposit');
+    } else {
+      setTab('overview');
     }
-  }, [initialTabParam]);
+  }, [initialTabParam, initialCountryParam, initialAmountParam]);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [showSecret, setShowSecret] = useState(false);
   const [friendbotMsg, setFriendbotMsg] = useState<string | null>(null);
@@ -143,7 +151,6 @@ function WalletAppInner() {
   const [actionBusy, setActionBusy] = useState(false);
 
   // Claim SEP-2 Handle
-  const [showClaimTag, setShowClaimTag] = useState(false);
   const [claimHandle, setClaimHandle] = useState('');
   const [claimName, setClaimName] = useState('');
   const [claimStatus, setClaimStatus] = useState<string | null>(null);
@@ -889,27 +896,28 @@ function WalletAppInner() {
         ];
 
   const pageHeading =
-    tab === 'send'
-      ? { title: 'Send & Pay', sub: 'Instant Stellar transfers with verified Nogah tags.' }
-      : tab === 'withdraw'
-        ? { title: 'Withdraw', sub: '1-click payouts from Stellar straight to Nigerian banks.' }
-        : tab === 'activity'
-          ? { title: 'Activity', sub: 'Recent Stellar ledger transfers and key custody.' }
+    tab === 'overview'
+      ? { title: 'Overview', sub: 'Your Stellar balance, quick transfers, and recent activity.' }
+      : tab === 'send'
+        ? { title: 'Send & Pay', sub: 'Instant Stellar transfers with verified Nogah tags.' }
+        : tab === 'withdraw'
+          ? { title: 'Withdraw', sub: '1-click payouts from Stellar straight to Nigerian banks.' }
           : { title: 'Deposit', sub: 'Fund your account via African bank transfer or Mobile Money.' };
 
   return (
-    <div className="mx-auto max-w-[980px] px-5 py-5 sm:px-8 sm:py-6">
-      {/* Compact Account Balance Bar */}
-      {!address ? (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="font-display text-xl sm:text-2xl" style={{ color: 'var(--color-ink)' }}>
-              {pageHeading.title}
-            </h1>
-            <p className="mt-0.5 text-xs sm:text-sm" style={{ color: 'var(--color-muted)' }}>
-              {pageHeading.sub}
-            </p>
-          </div>
+    <div className="mx-auto max-w-[1020px] px-5 py-5 sm:px-8 sm:py-6">
+      {/* Top Page Header (on sub-views shows compact inline balance pill; Overview has full Hero Balance Card below) */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="font-display text-xl sm:text-2xl" style={{ color: 'var(--color-ink)' }}>
+            {pageHeading.title}
+          </h1>
+          <p className="mt-0.5 text-xs sm:text-sm" style={{ color: 'var(--color-muted)' }}>
+            {pageHeading.sub}
+          </p>
+        </div>
+
+        {!address ? (
           <button
             type="button"
             onClick={() => setConnectModalOpen(true)}
@@ -919,168 +927,360 @@ function WalletAppInner() {
             <Wallet className="h-3.5 w-3.5" />
             Connect wallet
           </button>
-        </div>
-      ) : (
-        <section className="coral-stock px-5 py-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-              <div className="flex items-baseline gap-2.5">
-                <span className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
-                  USDC
-                </span>
-                <span className="fig text-2xl font-semibold" style={{ color: 'var(--color-ink)' }}>
-                  ${balances.usdc}
-                </span>
-              </div>
-              <div
-                className="flex items-baseline gap-2.5 sm:border-l sm:pl-6"
-                style={{ borderColor: 'var(--color-rule)' }}
+        ) : tab !== 'overview' ? (
+          <div
+            className="flex items-center gap-3 rounded-xl border px-3.5 py-2 text-xs"
+            style={{ background: 'var(--color-cotton)', borderColor: 'var(--color-rule)' }}
+          >
+            <span className="fig">
+              <span style={{ color: 'var(--color-muted)' }}>USDC </span>
+              <strong style={{ color: 'var(--color-ink)' }}>${balances.usdc}</strong>
+            </span>
+            <span style={{ color: 'var(--color-rule-2)' }}>|</span>
+            <span className="fig">
+              <span style={{ color: 'var(--color-muted)' }}>XLM </span>
+              <strong style={{ color: 'var(--color-ink)' }}>{balances.xlm}</strong>
+            </span>
+            <span className="coral-outline-tag capitalize">{network}</span>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void refreshAccount()}
+              disabled={loadingAccount}
+              className="coral-btn-card"
+              style={{ minHeight: 36, padding: '0 12px', fontSize: '0.8125rem' }}
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loadingAccount ? 'animate-spin' : ''}`} />
+              Refresh
+            </button>
+            {network === 'testnet' && !funded ? (
+              <button
+                type="button"
+                disabled={actionBusy}
+                onClick={() => void handleFriendbot()}
+                className="coral-btn-card"
+                style={{ minHeight: 36, padding: '0 12px', fontSize: '0.8125rem' }}
               >
-                <span className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
-                  XLM
-                </span>
-                <span className="fig text-2xl font-semibold" style={{ color: 'var(--color-ink-2)' }}>
-                  {balances.xlm}
-                </span>
-              </div>
-              <div className="flex items-center gap-2 text-xs">
-                <span className="coral-outline-tag capitalize">{network}</span>
-                <button
-                  type="button"
-                  onClick={() => copyValue('wallet-addr', address)}
-                  className="fig inline-flex items-center gap-1 text-xs"
-                  style={{ color: 'var(--color-muted)' }}
-                >
-                  {shortKey(address, 5, 4)}
-                  {copiedKey === 'wallet-addr' ? (
-                    <Check className="h-3 w-3" style={{ color: 'var(--color-accent)' }} />
+                <Sparkles className="h-3.5 w-3.5" style={{ color: 'var(--color-accent)' }} />
+                Fund 10k XLM
+              </button>
+            ) : null}
+            {funded && !balances.hasUsdcTrustline ? (
+              <button
+                type="button"
+                disabled={actionBusy}
+                onClick={() => void handleEnableUsdc()}
+                className="coral-btn-card"
+                style={{ minHeight: 36, padding: '0 12px', fontSize: '0.8125rem' }}
+              >
+                Enable USDC
+              </button>
+            ) : null}
+          </div>
+        )}
+      </div>
+
+      {/* OVERVIEW DASHBOARD HOME (Balance + Quick Actions + Recent Activity + @tag/Custody) */}
+      {tab === 'overview' ? (
+        <div className="mt-4 space-y-4">
+          {/* Hero Balance & Quick Actions Card */}
+          <section className="coral-stock p-5">
+            <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+              <div>
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="coral-outline-tag capitalize">Stellar {network}</span>
+                  {address ? (
+                    <button
+                      type="button"
+                      onClick={() => copyValue('wallet-addr', address)}
+                      className="fig inline-flex items-center gap-1.5 text-xs"
+                      style={{ color: 'var(--color-muted)' }}
+                    >
+                      {shortKey(address, 6, 5)}
+                      {copiedKey === 'wallet-addr' ? (
+                        <Check className="h-3.5 w-3.5" style={{ color: 'var(--color-accent)' }} />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" />
+                      )}
+                    </button>
                   ) : (
-                    <Copy className="h-3 w-3" />
+                    <span style={{ color: 'var(--color-muted)' }}>Not connected</span>
                   )}
-                </button>
+                  {address ? (
+                    <span className="text-[11px]" style={{ color: 'var(--color-accent-deep)' }}>
+                      {balances.hasUsdcTrustline ? '· Circle USDC active' : '· XLM ready'}
+                    </span>
+                  ) : null}
+                </div>
+
+                <div className="mt-3 flex flex-wrap items-baseline gap-x-8 gap-y-2">
+                  <div>
+                    <div className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
+                      Circle USDC
+                    </div>
+                    <div className="fig mt-0.5 text-3xl font-bold" style={{ color: 'var(--color-ink)' }}>
+                      ${address ? balances.usdc : '0.00'}
+                    </div>
+                  </div>
+                  <div
+                    className="sm:border-l sm:pl-8"
+                    style={{ borderColor: 'var(--color-rule)' }}
+                  >
+                    <div className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
+                      Native Stellar XLM
+                    </div>
+                    <div className="fig mt-0.5 text-3xl font-bold" style={{ color: 'var(--color-ink-2)' }}>
+                      {address ? balances.xlm : '0.0000'}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Link
+                  href="/app?tab=deposit"
+                  className="coral-btn-ink"
+                  style={{ minHeight: 40, padding: '0 16px', fontSize: '0.84rem' }}
+                >
+                  <PlusCircle className="h-4 w-4" />
+                  Deposit
+                </Link>
+                <Link
+                  href="/app?tab=send"
+                  className="coral-btn-card"
+                  style={{ minHeight: 40, padding: '0 16px', fontSize: '0.84rem' }}
+                >
+                  <Send className="h-3.5 w-3.5" />
+                  Send
+                </Link>
+                <Link
+                  href="/app?tab=withdraw"
+                  className="coral-btn-card"
+                  style={{ minHeight: 40, padding: '0 16px', fontSize: '0.84rem' }}
+                >
+                  <Building2 className="h-3.5 w-3.5" />
+                  Withdraw
+                </Link>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => void refreshAccount()}
-                disabled={loadingAccount}
-                className="coral-btn-card"
-                style={{ minHeight: 34, padding: '0 12px', fontSize: '0.8125rem' }}
+            {friendbotMsg ? (
+              <div
+                className="mt-3 rounded-xl border px-3.5 py-2 text-xs"
+                style={{
+                  background: 'var(--color-paper)',
+                  borderColor: 'var(--color-rule-2)',
+                  color: 'var(--color-ink)',
+                }}
               >
-                <RefreshCw className={`h-3.5 w-3.5 ${loadingAccount ? 'animate-spin' : ''}`} />
-                Refresh
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowClaimTag((v) => !v)}
-                className="coral-btn-card"
-                style={{ minHeight: 34, padding: '0 12px', fontSize: '0.8125rem' }}
+                {friendbotMsg}
+              </div>
+            ) : null}
+            {trustMsg ? (
+              <div
+                className="mt-3 rounded-xl border px-3.5 py-2 text-xs"
+                style={{
+                  background: 'var(--color-paper)',
+                  borderColor: 'var(--color-rule-2)',
+                  color: 'var(--color-ink)',
+                }}
               >
-                {showClaimTag ? 'Hide tag' : 'Claim @tag'}
-              </button>
-              {network === 'testnet' && !funded ? (
-                <button
-                  type="button"
-                  disabled={actionBusy}
-                  onClick={() => void handleFriendbot()}
-                  className="coral-btn-card"
-                  style={{ minHeight: 34, padding: '0 12px', fontSize: '0.8125rem' }}
+                {trustMsg}
+              </div>
+            ) : null}
+          </section>
+
+          {/* Dashboard Main Grid: Recent Activity + Account/@tag & Custody */}
+          <div className="grid gap-4 lg:grid-cols-12 lg:items-start">
+            <section className="coral-stock p-5 lg:col-span-8">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="font-display text-base font-semibold" style={{ color: 'var(--color-ink)' }}>
+                    Recent activity
+                  </h2>
+                  <p className="text-xs" style={{ color: 'var(--color-muted)' }}>
+                    Live transfers on Stellar {network}
+                  </p>
+                </div>
+                {transactions.length > 0 ? (
+                  <span className="coral-outline-tag fig">{transactions.length} records</span>
+                ) : null}
+              </div>
+
+              {transactions.length === 0 ? (
+                <div
+                  className="mt-4 rounded-xl border border-dashed px-4 py-8 text-center text-xs"
+                  style={{ borderColor: 'var(--color-rule-2)', color: 'var(--color-muted)' }}
                 >
-                  <Sparkles className="h-3.5 w-3.5" style={{ color: 'var(--color-accent)' }} />
-                  Fund 10k XLM
-                </button>
-              ) : null}
-              {funded && !balances.hasUsdcTrustline ? (
-                <button
-                  type="button"
-                  disabled={actionBusy}
-                  onClick={() => void handleEnableUsdc()}
-                  className="coral-btn-card"
-                  style={{ minHeight: 34, padding: '0 12px', fontSize: '0.8125rem' }}
-                >
-                  Enable USDC
-                </button>
-              ) : null}
+                  {address
+                    ? 'No activity on this network yet. Make a deposit or send your first payment.'
+                    : 'Connect Freighter or start a Testnet wallet to view live activity.'}
+                </div>
+              ) : (
+                <>
+                  <div className="mt-3 divide-y" style={{ borderColor: 'var(--color-rule)' }}>
+                    {transactions
+                      .slice((txPage - 1) * TX_PAGE_SIZE, txPage * TX_PAGE_SIZE)
+                      .map((tx) => {
+                        const isBatchAirdrop = tx.operationCount >= 20;
+                        const label = isBatchAirdrop
+                          ? `Network batch (${tx.operationCount} ops)`
+                          : tx.memo
+                            ? tx.memo
+                            : `Stellar transfer (${tx.operationCount} op${tx.operationCount > 1 ? 's' : ''})`;
+                        return (
+                          <div
+                            key={tx.hash}
+                            className="flex items-center justify-between gap-3 py-2.5 text-sm"
+                            style={{ borderColor: 'var(--color-rule)' }}
+                          >
+                            <div className="flex min-w-0 items-center gap-3">
+                              <span
+                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border"
+                                style={{
+                                  background: 'var(--color-paper)',
+                                  borderColor: 'var(--color-rule)',
+                                  color: 'var(--color-accent)',
+                                }}
+                              >
+                                <ArrowUpRight className="h-4 w-4" />
+                              </span>
+                              <div className="min-w-0">
+                                <div className="truncate text-sm font-medium" style={{ color: 'var(--color-ink)' }}>
+                                  {label}
+                                </div>
+                                <div className="fig text-[11px]" style={{ color: 'var(--color-muted)' }}>
+                                  Ledger #{tx.ledger.toLocaleString()} · {new Date(tx.createdAt).toLocaleString()}
+                                </div>
+                              </div>
+                            </div>
+                            <a
+                              href={tx.explorerUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="fig inline-flex shrink-0 items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors hover:underline"
+                              style={{
+                                background: 'var(--color-paper)',
+                                borderColor: 'var(--color-rule)',
+                                color: 'var(--color-ink-2)',
+                                textDecorationColor: 'var(--color-accent)',
+                              }}
+                            >
+                              {shortKey(tx.hash, 5, 4)}
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
+                          </div>
+                        );
+                      })}
+                  </div>
+                  <PaginationBar
+                    page={txPage}
+                    pageSize={TX_PAGE_SIZE}
+                    totalItems={transactions.length}
+                    onPageChange={setTxPage}
+                    label="transactions"
+                  />
+                </>
+              )}
+            </section>
+
+            {/* Right: Claim @tag + Key Custody */}
+            <div className="space-y-4 lg:col-span-4">
+              <section className="coral-stock p-5">
+                <h2 className="font-display text-base font-semibold" style={{ color: 'var(--color-ink)' }}>
+                  Claim your @tag
+                </h2>
+                <p className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
+                  Let anyone pay you with a human-readable SEP-2 tag.
+                </p>
+                <form onSubmit={(e) => void handleClaimHandle(e)} className="mt-3 space-y-2.5">
+                  <div
+                    className="flex items-center rounded-xl border px-3"
+                    style={{ background: 'var(--color-cotton)', borderColor: 'var(--color-rule-2)', minHeight: 40 }}
+                  >
+                    <input
+                      type="text"
+                      value={claimHandle}
+                      onChange={(e) => setClaimHandle(e.target.value)}
+                      placeholder="yourname"
+                      className="fig w-full min-w-0 bg-transparent text-xs focus:outline-none"
+                      style={{ color: 'var(--color-ink)' }}
+                    />
+                    <span className="fig shrink-0 text-xs" style={{ color: 'var(--color-muted)' }}>
+                      *nogah.xyz
+                    </span>
+                  </div>
+                  <input
+                    type="text"
+                    value={claimName}
+                    onChange={(e) => setClaimName(e.target.value)}
+                    placeholder="Display name"
+                    className="coral-input text-xs"
+                    style={{ minHeight: 38 }}
+                  />
+                  <button
+                    type="submit"
+                    disabled={!claimHandle.trim()}
+                    className="coral-btn-ink w-full"
+                    style={{ minHeight: 38, fontSize: '0.8125rem' }}
+                  >
+                    Register tag
+                  </button>
+                  {claimStatus ? (
+                    <p className="text-xs font-medium" style={{ color: 'var(--color-accent-deep)' }}>
+                      {claimStatus}
+                    </p>
+                  ) : null}
+                </form>
+              </section>
+
+              <section className="coral-stock p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="font-display text-sm font-semibold" style={{ color: 'var(--color-ink)' }}>
+                    Key custody
+                  </h2>
+                  <span className="coral-outline-tag">
+                    {walletMode === 'freighter' ? 'Freighter' : walletMode === 'embedded' ? 'Testnet session' : 'Guest'}
+                  </span>
+                </div>
+                {walletMode === 'embedded' ? (
+                  <div className="mt-2.5 space-y-2">
+                    <div
+                      className="fig rounded-lg border p-2 text-[11px] break-all"
+                      style={{
+                        background: 'var(--color-paper)',
+                        borderColor: 'var(--color-rule)',
+                        color: 'var(--color-ink)',
+                      }}
+                    >
+                      {showSecret
+                        ? exportEmbeddedSecret() || 'No active session key.'
+                        : 'S••••••••••••••••••••••••••••••••••••••••••••'}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowSecret((v) => !v)}
+                      className="coral-btn-card w-full"
+                      style={{ minHeight: 32, fontSize: '0.75rem' }}
+                    >
+                      {showSecret ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                      {showSecret ? 'Hide secret' : 'Reveal Testnet secret'}
+                    </button>
+                  </div>
+                ) : (
+                  <p className="mt-1.5 text-xs leading-relaxed" style={{ color: 'var(--color-muted)' }}>
+                    {walletMode === 'freighter'
+                      ? 'Non-custodial — signing keys stay inside your Freighter wallet.'
+                      : 'Connect Freighter for Mainnet or start a Testnet demo wallet.'}
+                  </p>
+                )}
+              </section>
             </div>
           </div>
-
-          {friendbotMsg ? (
-            <div
-              className="mt-2.5 rounded-xl border px-3 py-1.5 text-xs"
-              style={{
-                background: 'var(--color-paper)',
-                borderColor: 'var(--color-rule-2)',
-                color: 'var(--color-ink)',
-              }}
-            >
-              {friendbotMsg}
-            </div>
-          ) : null}
-          {trustMsg ? (
-            <div
-              className="mt-2.5 rounded-xl border px-3 py-1.5 text-xs"
-              style={{
-                background: 'var(--color-paper)',
-                borderColor: 'var(--color-rule-2)',
-                color: 'var(--color-ink)',
-              }}
-            >
-              {trustMsg}
-            </div>
-          ) : null}
-
-          {showClaimTag ? (
-            <form
-              onSubmit={(e) => void handleClaimHandle(e)}
-              className="mt-3 flex flex-wrap items-center gap-2 border-t pt-3"
-              style={{ borderColor: 'var(--color-rule)' }}
-            >
-              <span className="text-xs font-medium" style={{ color: 'var(--color-ink-2)' }}>
-                SEP-2 handle
-              </span>
-              <div
-                className="flex items-center rounded-xl border px-3"
-                style={{ background: 'var(--color-cotton)', borderColor: 'var(--color-rule-2)' }}
-              >
-                <input
-                  type="text"
-                  value={claimHandle}
-                  onChange={(e) => setClaimHandle(e.target.value)}
-                  placeholder="yourname"
-                  className="fig w-28 bg-transparent py-1.5 text-xs focus:outline-none"
-                  style={{ color: 'var(--color-ink)' }}
-                />
-                <span className="fig text-xs" style={{ color: 'var(--color-muted)' }}>
-                  *nogah.xyz
-                </span>
-              </div>
-              <input
-                type="text"
-                value={claimName}
-                onChange={(e) => setClaimName(e.target.value)}
-                placeholder="Display name"
-                className="coral-input max-w-[180px]"
-                style={{ minHeight: 34, fontSize: '0.8125rem' }}
-              />
-              <button
-                type="submit"
-                disabled={!claimHandle.trim()}
-                className="coral-btn-ink"
-                style={{ minHeight: 34, padding: '0 14px', fontSize: '0.8125rem' }}
-              >
-                Register
-              </button>
-              {claimStatus ? (
-                <span className="text-xs font-medium" style={{ color: 'var(--color-accent)' }}>
-                  {claimStatus}
-                </span>
-              ) : null}
-            </form>
-          ) : null}
-        </section>
-      )}
+        </div>
+      ) : null}
 
       {/* TAB 1: DEPOSIT */}
       {tab === 'deposit' ? (
@@ -2366,109 +2566,6 @@ function WalletAppInner() {
         </section>
       ) : null}
 
-      {/* TAB 4: ACTIVITY & SELF-CUSTODY */}
-      {tab === 'activity' ? (
-        <div className="mt-3.5 grid gap-4 lg:grid-cols-12">
-          <section className="coral-stock p-4 sm:p-5 lg:col-span-8">
-            <h2 className="font-display text-lg" style={{ color: 'var(--color-print)' }}>
-              Recent Horizon transactions
-            </h2>
-            {transactions.length === 0 ? (
-              <p className="mt-3 text-sm" style={{ color: 'var(--color-muted)' }}>
-                {address
-                  ? 'No transactions found on this network yet.'
-                  : 'Connect a wallet to inspect Horizon history.'}
-              </p>
-            ) : (
-              <>
-                <div className="mt-3 divide-y" style={{ borderColor: 'var(--color-rule)' }}>
-                  {transactions
-                    .slice((txPage - 1) * TX_PAGE_SIZE, txPage * TX_PAGE_SIZE)
-                    .map((tx) => (
-                      <div
-                        key={tx.hash}
-                        className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"
-                        style={{ borderColor: 'var(--color-rule)' }}
-                      >
-                        <div>
-                          <div className="font-medium num" style={{ color: 'var(--color-print)' }}>
-                            Ledger #{tx.ledger.toLocaleString()} ({tx.operationCount} op
-                            {tx.operationCount > 1 ? 's' : ''})
-                            {tx.memo ? `, ${tx.memo}` : ''}
-                          </div>
-                          <div className="text-xs" style={{ color: 'var(--color-muted)' }}>
-                            {new Date(tx.createdAt).toLocaleString()}
-                          </div>
-                        </div>
-                        <a
-                          href={tx.explorerUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="fig inline-flex items-center gap-1 text-xs underline underline-offset-4"
-                          style={{
-                            color: 'var(--color-print)',
-                            textDecorationColor: 'var(--color-accent-2)',
-                          }}
-                        >
-                          {shortKey(tx.hash, 8, 6)}
-                          <ExternalLink className="h-3.5 w-3.5" />
-                        </a>
-                      </div>
-                    ))}
-                </div>
-                <PaginationBar
-                  page={txPage}
-                  pageSize={TX_PAGE_SIZE}
-                  totalItems={transactions.length}
-                  onPageChange={setTxPage}
-                  label="transactions"
-                />
-              </>
-            )}
-          </section>
-
-          <section className="coral-stock p-4 sm:p-5 lg:col-span-4">
-            <h2 className="font-display text-lg" style={{ color: 'var(--color-print)' }}>
-              Key custody
-            </h2>
-            {walletMode === 'embedded' ? (
-              <div className="mt-2.5 space-y-2.5">
-                <p className="text-xs leading-relaxed" style={{ color: 'var(--color-muted)' }}>
-                  Your ephemeral Testnet demo key lives only in this tab&apos;s sessionStorage and
-                  is restricted to Testnet. Use Freighter for Mainnet funds.
-                </p>
-                <div
-                  className="fig rounded-[6px] border p-2.5 text-xs break-all"
-                  style={{
-                    background: 'var(--color-paper)',
-                    borderColor: 'var(--color-rule)',
-                    color: 'var(--color-print)',
-                  }}
-                >
-                  {showSecret
-                    ? exportEmbeddedSecret() || 'No active session key.'
-                    : 'S•••••••••••••••••••••••••••••••••••••••••••••••••••••••'}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowSecret((v) => !v)}
-                  className="coral-btn-card"
-                  style={{ minHeight: 34, padding: '0 12px', fontSize: '0.8125rem' }}
-                >
-                  {showSecret ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                  {showSecret ? 'Hide secret' : 'Reveal Testnet secret'}
-                </button>
-              </div>
-            ) : (
-              <p className="mt-2.5 text-xs leading-relaxed" style={{ color: 'var(--color-muted)' }}>
-                {walletMode === 'freighter'
-                  ? 'Signing keys stay inside your Freighter extension.'
-                  : 'Connect Freighter or create a Testnet demo wallet.'}
-              </p>
-            )}
-          </section>
-        </div>
-      ) : null}
     </div>
   );
 }
