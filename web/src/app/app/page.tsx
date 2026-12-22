@@ -25,9 +25,8 @@ import {
   X,
 } from 'lucide-react';
 import { useStellarWallet } from '@/components/stellar-wallet-provider';
-import { QrCodeBox } from '@/components/qr-code-box';
 import { PaginationBar } from '@/components/pagination-bar';
-import { buildSep7Uri, shortKey } from '@/lib/stellar';
+import { shortKey } from '@/lib/stellar';
 
 type WalletTab = 'overview' | 'deposit' | 'send' | 'withdraw';
 type RampAsset = 'USDC' | 'XLM';
@@ -876,15 +875,6 @@ function WalletAppInner() {
     }
   }
 
-  const sep7ReceiveUri = address
-    ? buildSep7Uri({
-        destination: address,
-        assetCode: balances.hasUsdcTrustline ? 'USDC' : 'XLM',
-        network,
-        memo: 'Nogah Deposit',
-      })
-    : '';
-
   const activeCountryObj = countries.find((c) => c.code === depCountry) || {
     code: 'NG',
     name: 'Nigeria',
@@ -921,11 +911,7 @@ function WalletAppInner() {
       : `$${totalUsdValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
   return (
-    <div
-      className={`mx-auto px-5 py-5 sm:px-8 sm:py-6 ${
-        tab === 'overview' ? 'max-w-[820px]' : 'max-w-[980px]'
-      }`}
-    >
+    <div className="mx-auto max-w-[820px] px-5 py-5 sm:px-7 sm:py-6">
       {/* Top Page Header (Only shown on focused form pages Deposit / Send / Withdraw; Overview leads cleanly with Balance Card like TekPay) */}
       {tab !== 'overview' ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1358,178 +1344,180 @@ function WalletAppInner() {
         </div>
       ) : null}
 
-      {/* TAB 1: DEPOSIT */}
+      {/* TAB 1: DEPOSIT — Full-Width TekPay-Style Consumer Deposit Form */}
       {tab === 'deposit' ? (
-        <div className="mt-4 grid gap-5 lg:grid-cols-12 lg:items-start">
-          <section className="coral-stock overflow-hidden lg:col-span-8">
-            <form onSubmit={(e) => void handleCreateDeposit(e)}>
-              <div className="p-5 sm:p-6 space-y-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <h2 className="font-display text-lg font-semibold" style={{ color: 'var(--color-ink)' }}>
-                      Deposit from bank or Mobile Money
-                    </h2>
-                    <p className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
-                      African local rails settled into native Stellar Mainnet USDC or XLM.
-                    </p>
-                  </div>
-                  <div className="coral-groove" role="group" aria-label="Receive asset">
-                    {(
-                      [
-                        { id: 'USDC' as const, label: 'USDC' },
-                        { id: 'XLM' as const, label: 'XLM' },
-                      ]
-                    ).map((opt) => (
+        <section className="coral-stock mt-4 overflow-hidden">
+          <form onSubmit={(e) => void handleCreateDeposit(e)}>
+            <div className="p-6 sm:p-7 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="font-display text-base font-semibold" style={{ color: 'var(--color-ink)' }}>
+                  Bank &amp; Mobile Money (10 countries)
+                </h2>
+                <div className="coral-groove" role="group" aria-label="Receive asset">
+                  {(
+                    [
+                      { id: 'USDC' as const, label: 'USDC' },
+                      { id: 'XLM' as const, label: 'XLM' },
+                    ]
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      data-active={depAsset === opt.id}
+                      onClick={() => {
+                        setDepAsset(opt.id);
+                        setDepResult(null);
+                        setDepError(null);
+                      }}
+                      className="coral-groove-item"
+                      style={{ minHeight: 28, padding: '0 14px', fontSize: '0.75rem' }}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {address && network === 'testnet' ? (
+                <div
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs"
+                  style={{
+                    background: 'var(--color-paper)',
+                    borderColor: 'var(--color-rule)',
+                    color: 'var(--color-ink-2)',
+                  }}
+                >
+                  <span>Real local deposits settle to Stellar Mainnet via Freighter.</span>
+                  {walletMode === 'freighter' ? (
+                    <button
+                      type="button"
+                      onClick={() => setNetwork('mainnet')}
+                      className="coral-btn-card shrink-0"
+                      style={{ minHeight: 28, padding: '0 12px', fontSize: '0.75rem' }}
+                    >
+                      Switch to Mainnet
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {address && network === 'mainnet' && depAsset === 'USDC' && !balances.hasUsdcTrustline ? (
+                <div
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs"
+                  style={{
+                    background: 'var(--color-paper)',
+                    borderColor: 'var(--color-rule)',
+                    color: 'var(--color-ink-2)',
+                  }}
+                >
+                  <span>Enable Circle USDC on your Stellar account first, or deposit directly as XLM.</span>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {funded ? (
                       <button
-                        key={opt.id}
                         type="button"
-                        data-active={depAsset === opt.id}
-                        onClick={() => {
-                          setDepAsset(opt.id);
-                          setDepResult(null);
-                          setDepError(null);
-                        }}
-                        className="coral-groove-item"
+                        disabled={actionBusy}
+                        onClick={() => void handleEnableUsdc()}
+                        className="coral-btn-ink"
                         style={{ minHeight: 28, padding: '0 12px', fontSize: '0.75rem' }}
                       >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {address && network === 'testnet' ? (
-                  <div
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs"
-                    style={{
-                      background: 'var(--color-paper)',
-                      borderColor: 'var(--color-rule)',
-                      color: 'var(--color-ink-2)',
-                    }}
-                  >
-                    <span>Real local deposits settle to Stellar Mainnet via Freighter.</span>
-                    {walletMode === 'freighter' ? (
-                      <button
-                        type="button"
-                        onClick={() => setNetwork('mainnet')}
-                        className="coral-btn-card shrink-0"
-                        style={{ minHeight: 28, padding: '0 10px', fontSize: '0.75rem' }}
-                      >
-                        Switch to Mainnet
+                        Enable USDC
                       </button>
                     ) : null}
+                    <button
+                      type="button"
+                      onClick={() => setDepAsset('XLM')}
+                      className="coral-btn-card"
+                      style={{ minHeight: 28, padding: '0 12px', fontSize: '0.75rem' }}
+                    >
+                      Use XLM
+                    </button>
                   </div>
-                ) : null}
+                </div>
+              ) : null}
 
-                {address && network === 'mainnet' && depAsset === 'USDC' && !balances.hasUsdcTrustline ? (
-                  <div
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs"
+              {/* Full-Width Stacked Country & Payment Rail */}
+              <div>
+                <div className="flex items-center justify-between">
+                  <label
+                    htmlFor="dep-country"
+                    className="block text-xs font-medium"
+                    style={{ color: 'var(--color-ink-2)' }}
+                  >
+                    Country &amp; payment rail
+                  </label>
+                  <span className="text-[11px]" style={{ color: 'var(--color-muted)' }}>
+                    10 live African markets
+                  </span>
+                </div>
+                <select
+                  id="dep-country"
+                  value={depCountry}
+                  onChange={(e) => {
+                    const nextCode = e.target.value;
+                    setDepCountry(nextCode);
+                    setDepResult(null);
+                    const match = countries.find((c) => c.code === nextCode);
+                    if (match) setDepAmount(String(match.defaultFiat));
+                  }}
+                  className="coral-input mt-1.5"
+                  style={{ minHeight: 50 }}
+                >
+                  {(countries.length > 0 ? countries : [activeCountryObj]).map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.name} — {c.channelLabel || 'Local rail'} ({c.currency})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Full-Width Stacked You Pay Input */}
+              <div>
+                <div className="flex items-center justify-between">
+                  <label
+                    htmlFor="dep-amount"
+                    className="block text-xs font-medium"
+                    style={{ color: 'var(--color-ink-2)' }}
+                  >
+                    You pay
+                  </label>
+                  <span className="fig text-[11px]" style={{ color: 'var(--color-muted)' }}>
+                    Min {activeCountryObj.symbol}
+                    {activeCountryObj.minFiat.toLocaleString()}
+                  </span>
+                </div>
+                <div className="nogah-amount-well mt-1.5" style={{ minHeight: 54 }}>
+                  <span
+                    className="shrink-0 text-base font-medium select-none"
+                    style={{ color: 'var(--color-muted)' }}
+                  >
+                    {activeCountryObj.symbol}
+                  </span>
+                  <input
+                    id="dep-amount"
+                    type="number"
+                    min={1}
+                    value={depAmount}
+                    onChange={(e) => {
+                      setDepAmount(e.target.value);
+                      setDepResult(null);
+                    }}
+                    className="fig w-full min-w-0 bg-transparent text-2xl font-semibold focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                    style={{ color: 'var(--color-ink)' }}
+                  />
+                  <span
+                    className="shrink-0 rounded-lg border px-2.5 py-1 text-[11px] font-semibold"
                     style={{
                       background: 'var(--color-paper)',
                       borderColor: 'var(--color-rule)',
                       color: 'var(--color-ink-2)',
                     }}
                   >
-                    <span>Enable Circle USDC on your Stellar account first, or deposit directly as XLM.</span>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      {funded ? (
-                        <button
-                          type="button"
-                          disabled={actionBusy}
-                          onClick={() => void handleEnableUsdc()}
-                          className="coral-btn-ink"
-                          style={{ minHeight: 28, padding: '0 12px', fontSize: '0.75rem' }}
-                        >
-                          Enable USDC
-                        </button>
-                      ) : null}
-                      <button
-                        type="button"
-                        onClick={() => setDepAsset('XLM')}
-                        className="coral-btn-card"
-                        style={{ minHeight: 28, padding: '0 12px', fontSize: '0.75rem' }}
-                      >
-                        Use XLM
-                      </button>
-                    </div>
-                  </div>
-                ) : null}
-
-                <div className="grid gap-3.5 sm:grid-cols-12">
-                  <div className="sm:col-span-5">
-                    <label
-                      htmlFor="dep-country"
-                      className="block text-xs font-medium"
-                      style={{ color: 'var(--color-ink-2)' }}
-                    >
-                      Country &amp; rail
-                    </label>
-                    <select
-                      id="dep-country"
-                      value={depCountry}
-                      onChange={(e) => {
-                        const nextCode = e.target.value;
-                        setDepCountry(nextCode);
-                        setDepResult(null);
-                        const match = countries.find((c) => c.code === nextCode);
-                        if (match) setDepAmount(String(match.defaultFiat));
-                      }}
-                      className="coral-input mt-1.5"
-                      style={{ minHeight: 52 }}
-                    >
-                      {(countries.length > 0 ? countries : [activeCountryObj]).map((c) => (
-                        <option key={c.code} value={c.code}>
-                          {c.name} ({c.currency})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="sm:col-span-7">
-                    <div className="flex items-center justify-between">
-                      <label
-                        htmlFor="dep-amount"
-                        className="block text-xs font-medium"
-                        style={{ color: 'var(--color-ink-2)' }}
-                      >
-                        You pay
-                      </label>
-                      <span className="fig text-[11px]" style={{ color: 'var(--color-muted)' }}>
-                        Min {activeCountryObj.symbol}
-                        {activeCountryObj.minFiat.toLocaleString()}
-                      </span>
-                    </div>
-                    <div className="nogah-amount-well mt-1.5" style={{ minHeight: 52 }}>
-                      <span
-                        className="shrink-0 text-base font-semibold select-none"
-                        style={{ color: 'var(--color-muted)' }}
-                      >
-                        {activeCountryObj.symbol}
-                      </span>
-                      <input
-                        id="dep-amount"
-                        type="number"
-                        min={1}
-                        value={depAmount}
-                        onChange={(e) => {
-                          setDepAmount(e.target.value);
-                          setDepResult(null);
-                        }}
-                        className="fig w-full min-w-0 bg-transparent text-xl font-bold focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                        style={{ color: 'var(--color-ink)' }}
-                      />
-                      <span
-                        className="fig shrink-0 rounded-lg px-2 py-1 text-[11px] font-semibold"
-                        style={{ background: 'var(--color-paper-2)', color: 'var(--color-ink-2)' }}
-                      >
-                        {depQuote?.currency || activeCountryObj.currency}
-                      </span>
-                    </div>
-                  </div>
+                    {depQuote?.currency || activeCountryObj.currency}
+                  </span>
                 </div>
 
-                {/* Quick amount chips */}
-                <div className="flex flex-wrap items-center gap-1.5">
+                {/* Quick amount pills */}
+                <div className="mt-2.5 flex flex-wrap items-center gap-2">
                   {depQuickAmounts.map((preset) => {
                     const active = Number(depAmount) === preset;
                     return (
@@ -1540,7 +1528,7 @@ function WalletAppInner() {
                           setDepAmount(String(preset));
                           setDepResult(null);
                         }}
-                        className="fig rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer"
+                        className="fig rounded-full border px-3.5 py-1 text-xs font-medium transition-colors cursor-pointer"
                         style={{
                           background: active ? 'var(--color-paper-2)' : 'var(--color-cotton)',
                           borderColor: active ? 'var(--color-ink-2)' : 'var(--color-rule)',
@@ -1553,139 +1541,163 @@ function WalletAppInner() {
                     );
                   })}
                 </div>
+              </div>
 
-                {depCountry !== 'NG' ? (
-                  <div className="grid gap-3.5 sm:grid-cols-2">
-                    <div>
-                      <label
-                        htmlFor="dep-momo-net"
-                        className="block text-xs font-medium"
-                        style={{ color: 'var(--color-ink-2)' }}
-                      >
-                        Mobile Money network
-                      </label>
-                      <select
-                        id="dep-momo-net"
-                        value={depMobileNetwork}
-                        onChange={(e) => {
-                          setDepMobileNetwork(e.target.value);
-                          setDepResult(null);
-                        }}
-                        className="coral-input mt-1.5"
-                      >
-                        {momoProviders.length > 0 ? (
-                          momoProviders.map((p) => (
-                            <option key={p.code} value={p.code}>
-                              {p.name}
-                            </option>
-                          ))
-                        ) : (
-                          <option value="">Loading networks…</option>
-                        )}
-                      </select>
-                    </div>
-                    <div>
-                      <label
-                        htmlFor="dep-momo-phone"
-                        className="block text-xs font-medium"
-                        style={{ color: 'var(--color-ink-2)' }}
-                      >
-                        Mobile Money phone
-                      </label>
-                      <input
-                        id="dep-momo-phone"
-                        type="tel"
-                        value={depMobileNumber}
-                        onChange={(e) => {
-                          setDepMobileNumber(e.target.value);
-                          setDepResult(null);
-                        }}
-                        placeholder={`${activeCountryObj.dialCode || '+233'}712345678`}
-                        className="coral-input fig mt-1.5"
-                      />
-                    </div>
-                  </div>
-                ) : null}
-
-                {depQuote ? (
-                  <div
-                    className="rounded-xl border px-4 py-3 space-y-2"
-                    style={{ background: 'var(--color-paper)', borderColor: 'var(--color-rule)' }}
-                  >
-                    <div className="flex items-baseline justify-between gap-3">
-                      <div>
-                        <div className="text-xs font-medium" style={{ color: 'var(--color-ink-2)' }}>
-                          You receive
-                        </div>
-                        <div className="text-[11px]" style={{ color: 'var(--color-muted)' }}>
-                          Stellar Mainnet · {depAsset === 'USDC' ? 'Circle USDC' : 'Native XLM'}
-                        </div>
-                      </div>
-                      <div className="fig text-2xl font-bold" style={{ color: 'var(--color-ink)' }}>
-                        {depAsset === 'XLM'
-                          ? `${depQuote.destinationAmount.toFixed(2)} XLM`
-                          : `${depQuote.destinationAmount.toFixed(2)} USDC`}
-                      </div>
-                    </div>
-                    <div
-                      className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-[11.5px]"
-                      style={{ borderColor: 'var(--color-rule)', color: 'var(--color-muted)' }}
+              {depCountry !== 'NG' ? (
+                <div className="grid gap-3.5 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="dep-momo-net"
+                      className="block text-xs font-medium"
+                      style={{ color: 'var(--color-ink-2)' }}
                     >
-                      <span className="fig">
-                        Rate:{' '}
-                        <strong style={{ color: 'var(--color-ink)' }}>
-                          1 USD = {depQuote.rate.toLocaleString()} {depQuote.currency}
-                        </strong>
-                      </span>
-                      <span>{depQuote.live ? 'Live Switch rate · ~45–60s' : 'Reference rate'}</span>
+                      Mobile Money network
+                    </label>
+                    <select
+                      id="dep-momo-net"
+                      value={depMobileNetwork}
+                      onChange={(e) => {
+                        setDepMobileNetwork(e.target.value);
+                        setDepResult(null);
+                      }}
+                      className="coral-input mt-1.5"
+                    >
+                      {momoProviders.length > 0 ? (
+                        momoProviders.map((p) => (
+                          <option key={p.code} value={p.code}>
+                            {p.name}
+                          </option>
+                        ))
+                      ) : (
+                        <option value="">Loading networks…</option>
+                      )}
+                    </select>
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="dep-momo-phone"
+                      className="block text-xs font-medium"
+                      style={{ color: 'var(--color-ink-2)' }}
+                    >
+                      Mobile Money phone
+                    </label>
+                    <input
+                      id="dep-momo-phone"
+                      type="tel"
+                      value={depMobileNumber}
+                      onChange={(e) => {
+                        setDepMobileNumber(e.target.value);
+                        setDepResult(null);
+                      }}
+                      placeholder={`${activeCountryObj.dialCode || '+233'}712345678`}
+                      className="coral-input fig mt-1.5"
+                    />
+                  </div>
+                </div>
+              ) : null}
+
+              {depQuote ? (
+                <div
+                  className="rounded-xl border px-4 py-3.5 space-y-2.5"
+                  style={{ background: 'var(--color-paper)', borderColor: 'var(--color-rule)' }}
+                >
+                  <div className="flex items-baseline justify-between gap-3">
+                    <div>
+                      <div className="text-xs font-medium" style={{ color: 'var(--color-ink-2)' }}>
+                        You receive
+                      </div>
+                      <div className="text-[11px]" style={{ color: 'var(--color-muted)' }}>
+                        Stellar Mainnet · {depAsset === 'USDC' ? 'Circle USDC' : 'Native XLM'}
+                      </div>
+                    </div>
+                    <div className="fig text-2xl font-semibold tracking-tight" style={{ color: 'var(--color-ink)' }}>
+                      {depAsset === 'XLM'
+                        ? `${depQuote.destinationAmount.toFixed(2)} XLM`
+                        : `${depQuote.destinationAmount.toFixed(2)} USDC`}
                     </div>
                   </div>
-                ) : null}
-
-                {depError ? (
                   <div
-                    className="rounded-xl border px-3.5 py-2.5 text-xs"
-                    style={{
-                      background: 'var(--color-paper)',
-                      borderColor: 'var(--color-paid)',
-                      color: 'var(--color-paid)',
-                    }}
+                    className="flex flex-wrap items-center justify-between gap-2 border-t pt-2.5 text-xs"
+                    style={{ borderColor: 'var(--color-rule)', color: 'var(--color-muted)' }}
                   >
-                    {depError}
+                    <span className="fig">
+                      Rate:{' '}
+                      <strong style={{ color: 'var(--color-ink)' }}>
+                        1 USD = {depQuote.rate.toLocaleString()} {depQuote.currency}
+                      </strong>
+                    </span>
+                    <span>{depQuote.live ? 'Est. arrival 45–60 seconds' : 'Reference rate'}</span>
                   </div>
-                ) : null}
-              </div>
+                </div>
+              ) : null}
 
-              <div
-                className="flex flex-col gap-3 border-t px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6"
-                style={{ background: 'var(--color-paper)', borderColor: 'var(--color-rule)' }}
-              >
-                <span className="inline-flex items-center gap-1.5 text-xs" style={{ color: 'var(--color-muted)' }}>
-                  <ShieldCheck className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--color-accent)' }} />
-                  <span>Rate locks when payment details are generated</span>
-                </span>
+              {address ? (
+                <div
+                  className="flex items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-xs"
+                  style={{ borderColor: 'var(--color-rule)', background: 'var(--color-cotton)' }}
+                >
+                  <span className="inline-flex items-center gap-2 min-w-0">
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                    <span style={{ color: 'var(--color-muted)' }}>Deliver to</span>
+                    <span className="font-mono font-semibold truncate" style={{ color: 'var(--color-ink)' }}>
+                      {shortKey(address, 8, 6)}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => copyValue('dep-dest', address)}
+                    className="text-xs font-medium hover:underline cursor-pointer shrink-0"
+                    style={{ color: 'var(--color-ink-2)' }}
+                  >
+                    {copiedKey === 'dep-dest' ? 'Copied' : 'Copy'}
+                  </button>
+                </div>
+              ) : null}
 
-                <button type="submit" disabled={depBusy} className="coral-btn-ink shrink-0">
-                  {depBusy ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Preparing deposit…
-                    </>
-                  ) : address ? (
-                    <>
-                      <span>
-                        {depCountry !== 'NG'
-                          ? `Pay with ${activeCountryObj.name} Mobile Money`
-                          : 'Get transfer account'}
-                      </span>
-                      <ArrowRight className="h-4 w-4" />
-                    </>
-                  ) : (
-                    'Connect wallet to deposit'
-                  )}
-                </button>
-              </div>
-            </form>
+              {depError ? (
+                <div
+                  className="rounded-xl border px-3.5 py-2.5 text-xs"
+                  style={{
+                    background: 'var(--color-paper)',
+                    borderColor: 'var(--color-paid)',
+                    color: 'var(--color-paid)',
+                  }}
+                >
+                  {depError}
+                </div>
+              ) : null}
+            </div>
+
+            <div
+              className="flex flex-col gap-3 border-t px-6 py-4 sm:flex-row sm:items-center sm:justify-between"
+              style={{ background: 'var(--color-paper)', borderColor: 'var(--color-rule)' }}
+            >
+              <span className="inline-flex items-center gap-1.5 text-xs" style={{ color: 'var(--color-muted)' }}>
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--color-ink-2)' }} />
+                <span>Rate locks when payment details are generated</span>
+              </span>
+
+              <button type="submit" disabled={depBusy} className="coral-btn-ink shrink-0">
+                {depBusy ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Preparing deposit…
+                  </>
+                ) : address ? (
+                  <>
+                    <span>
+                      {depCountry !== 'NG'
+                        ? `Pay with ${activeCountryObj.name} Mobile Money`
+                        : 'Get transfer account'}
+                    </span>
+                    <ArrowRight className="h-4 w-4" />
+                  </>
+                ) : (
+                  'Connect wallet to deposit'
+                )}
+              </button>
+            </div>
+          </form>
 
             {depResult ? (
               <div
@@ -1810,53 +1822,12 @@ function WalletAppInner() {
                 ) : null}
               </div>
             ) : null}
-          </section>
-
-          <section className="coral-stock p-5 lg:col-span-4">
-            <h2 className="font-display text-base font-semibold" style={{ color: 'var(--color-ink)' }}>
-              Receive via Stellar QR
-            </h2>
-            <p className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
-              Scan from Lobstr, Freighter, or any SEP-7 wallet.
-            </p>
-            <div className="mt-4 flex flex-col items-center">
-              {address ? (
-                <>
-                  <QrCodeBox
-                    value={sep7ReceiveUri}
-                    size={140}
-                    label={`${shortKey(address, 6, 4)} (${network})`}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => copyValue('qr-addr', address)}
-                    className="fig mt-3 inline-flex items-center gap-1.5 text-[11px] hover:underline"
-                    style={{ color: 'var(--color-muted)' }}
-                  >
-                    <span>{shortKey(address, 10, 8)}</span>
-                    {copiedKey === 'qr-addr' ? (
-                      <Check className="h-3 w-3 shrink-0" style={{ color: 'var(--color-accent)' }} />
-                    ) : (
-                      <Copy className="h-3 w-3 shrink-0" />
-                    )}
-                  </button>
-                </>
-              ) : (
-                <div
-                  className="w-full rounded-xl border border-dashed px-4 py-8 text-center text-xs"
-                  style={{ borderColor: 'var(--color-rule-2)', color: 'var(--color-muted)' }}
-                >
-                  Connect a wallet to show your receive QR.
-                </div>
-              )}
-            </div>
-          </section>
-        </div>
+        </section>
       ) : null}
 
       {/* TAB 2: SEND & PAY */}
       {tab === 'send' ? (
-        <section className="coral-stock mt-4 max-w-[680px] overflow-hidden">
+        <section className="coral-stock mt-4 overflow-hidden">
           <form onSubmit={(e) => void handleSendSubmit(e)}>
             <div className="p-5 sm:p-6 space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -2117,7 +2088,7 @@ function WalletAppInner() {
 
       {/* TAB 3: WITHDRAW (1-CLICK STELLAR USDC OR XLM -> NIGERIAN BANK NGN) */}
       {tab === 'withdraw' ? (
-        <section className="coral-stock mt-4 max-w-[680px] overflow-hidden">
+        <section className="coral-stock mt-4 overflow-hidden">
           {wdReceipt ? (
             <div className="p-5 sm:p-6 space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-3">

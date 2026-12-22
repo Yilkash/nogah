@@ -1,27 +1,18 @@
 import type { Metadata } from 'next';
-import { Familjen_Grotesk, IBM_Plex_Sans, JetBrains_Mono } from 'next/font/google';
+import { Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
 import { StellarWalletProvider } from '@/components/stellar-wallet-provider';
 import { AppShell } from '@/components/app-shell';
 
-const familjen = Familjen_Grotesk({
+const geistSans = Geist({
   subsets: ['latin'],
-  weight: ['500', '600', '700'],
-  variable: '--font-familjen',
+  variable: '--font-geist-sans',
   display: 'swap',
 });
 
-const ibmPlex = IBM_Plex_Sans({
+const geistMono = Geist_Mono({
   subsets: ['latin'],
-  weight: ['400', '500', '600'],
-  variable: '--font-ibm-plex',
-  display: 'swap',
-});
-
-const jetbrains = JetBrains_Mono({
-  subsets: ['latin'],
-  weight: ['400', '500'],
-  variable: '--font-jetbrains',
+  variable: '--font-geist-mono',
   display: 'swap',
 });
 
@@ -40,7 +31,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${familjen.variable} ${ibmPlex.variable} ${jetbrains.variable}`}
+      className={`${geistSans.variable} ${geistMono.variable}`}
     >
       <body>
         <StellarWalletProvider>

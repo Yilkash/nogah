@@ -68,13 +68,15 @@ p {
   text-wrap: pretty;
 }
 
-code, pre, .font-mono, .fig {
+code, pre, .font-mono {
   font-family: var(--font-outlier);
   font-variant-numeric: tabular-nums;
 }
 
-.num, .tabular-nums {
+.fig, .num, .tabular-nums {
+  font-family: var(--font-body);
   font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
 }
 
 .coral-container {
