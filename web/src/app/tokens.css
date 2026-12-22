@@ -50,57 +50,57 @@
   --z-toast: 500;
   --z-tooltip: 600;
 
-  /* Obsidian Black & Forest Emerald Modern Fintech Palette */
-  --color-paper: oklch(98.2% 0.002 165);
-  --color-paper-2: oklch(96.2% 0.003 165);
-  --color-paper-3: oklch(93.6% 0.004 165);
-  --color-ink: oklch(18% 0.010 165);
-  --color-ink-2: oklch(34% 0.010 165);
-  --color-muted: oklch(50% 0.009 165);
-  --color-rule: oklch(90.5% 0.005 165);
-  --color-rule-2: oklch(84% 0.007 165);
+  /* Pure Neutral Monochrome Obsidian Palette — Zero Green Tint */
+  --color-paper: #f8f9fb;
+  --color-paper-2: #f3f5f8;
+  --color-paper-3: #e8ecf1;
+  --color-ink: #0d1117;
+  --color-ink-2: #334155;
+  --color-muted: #525d6d;
+  --color-rule: #eaedf2;
+  --color-rule-2: #d8dee6;
 
-  --color-graphite: oklch(17.5% 0.012 165);
-  --color-graphite-2: oklch(23% 0.013 165);
-  --color-graphite-ink: oklch(94% 0.005 165);
-  --color-graphite-muted: oklch(68% 0.010 165);
+  --color-graphite: #0d1117;
+  --color-graphite-2: #1e293b;
+  --color-graphite-ink: #f8fafc;
+  --color-graphite-muted: #94a3b8;
 
   /* Obsidian Black Primary CTA */
-  --color-cta: oklch(17.5% 0.012 165);
-  --color-cta-hover: oklch(25% 0.014 165);
-  --color-cta-edge: oklch(11% 0.010 165);
-  --color-cta-ink: oklch(99% 0.002 165);
+  --color-cta: #0d1117;
+  --color-cta-hover: #1e293b;
+  --color-cta-edge: #090d12;
+  --color-cta-ink: #ffffff;
 
-  /* Forest Emerald Signal Accent */
-  --color-accent: oklch(48% 0.135 158);
-  --color-accent-2: oklch(46% 0.135 158);
-  --color-accent-light: oklch(75% 0.135 158);
-  --color-accent-wash: oklch(96% 0.020 158);
-  --color-accent-soft: oklch(96% 0.020 158);
-  --color-accent-border: oklch(85% 0.048 158);
-  --color-accent-ink: oklch(99% 0.002 165);
-  --color-accent-deep: oklch(38% 0.125 158);
-  --color-accent-edge: oklch(11% 0.010 165);
-  --color-focus: oklch(48% 0.135 158);
+  /* Crisp Monochrome Ink Accent (Zero Green Backgrounds/Rings) */
+  --color-accent: #0d1117;
+  --color-accent-2: #334155;
+  --color-accent-light: #94a3b8;
+  --color-accent-wash: #f8f9fb;
+  --color-accent-soft: #f3f5f8;
+  --color-accent-border: #eaedf2;
+  --color-accent-ink: #ffffff;
+  --color-accent-deep: #0d1117;
+  --color-accent-edge: #090d12;
+  --color-focus: #0d1117;
 
-  --color-glyph-1: oklch(92% 0.008 165);
-  --color-glyph-2: oklch(86% 0.010 165);
-  --color-glyph-3: oklch(74% 0.028 160);
+  --color-glyph-1: #eaedf2;
+  --color-glyph-2: #d8dee6;
+  --color-glyph-3: #94a3b8;
 
-  --color-key-face: oklch(100% 0 0);
-  --color-key-edge: oklch(85% 0.006 165);
+  --color-key-face: #ffffff;
+  --color-key-edge: #d8dee6;
 
-  --color-cotton: oklch(100% 0 0);
-  --color-desk: oklch(98.2% 0.002 165);
-  --color-print: oklch(18% 0.010 165);
-  --color-board: oklch(17.5% 0.012 165);
-  --color-board-type: oklch(94% 0.005 165);
-  --color-board-muted: oklch(68% 0.010 165);
-  --color-board-rule: oklch(29% 0.012 165);
+  --color-cotton: #ffffff;
+  --color-desk: #ffffff;
+  --color-print: #0d1117;
+  --color-board: #0d1117;
+  --color-board-type: #f8fafc;
+  --color-board-muted: #94a3b8;
+  --color-board-rule: #263142;
 
-  --color-error: oklch(52% 0.19 25);
-  --color-paid: oklch(52% 0.19 25);
-  --color-success: oklch(48% 0.135 158);
+  --color-error: #dc2626;
+  --color-paid: #dc2626;
+  --color-success: #059669;
 
   --font-display: var(--font-familjen), "Familjen Grotesk", system-ui, sans-serif;
   --font-body: var(--font-ibm-plex), "IBM Plex Sans", system-ui, sans-serif;
@@ -108,16 +108,16 @@
 
   --radius-card: 16px;
   --radius-input: 12px;
-  --radius-pill: 999px;
+  --radius-pill: 9999px;
   --radius-stock: 16px;
-  --radius-groove: 12px;
+  --radius-groove: 9999px;
   --rule-hair: 1px;
 
-  --shadow-card: 0 1px 3px oklch(18% 0.010 165 / 0.04), 0 1px 2px oklch(18% 0.010 165 / 0.02);
-  --shadow-key: 0 1px 2px oklch(18% 0.010 165 / 0.06);
-  --shadow-key-accent: 0 1px 3px oklch(15% 0.010 165 / 0.18);
-  --shadow-key-press: inset 0 1px 2px oklch(18% 0.010 165 / 0.12);
-  --cast-deep: 0 10px 28px -8px oklch(12% 0.012 165 / 0.35);
+  --shadow-card: 0 1px 2px rgba(13, 17, 23, 0.04);
+  --shadow-key: 0 1px 2px rgba(13, 17, 23, 0.06);
+  --shadow-key-accent: 0 1px 3px rgba(13, 17, 23, 0.16);
+  --shadow-key-press: inset 0 1px 2px rgba(13, 17, 23, 0.12);
+  --cast-deep: 0 10px 28px -8px rgba(13, 17, 23, 0.28);
 
   --tracking-display: -0.025em;
   --display-weight: 600;

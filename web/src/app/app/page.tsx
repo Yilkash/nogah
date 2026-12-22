@@ -940,7 +940,7 @@ function WalletAppInner() {
 
           {address ? (
             <div
-              className="flex items-center gap-3 rounded-xl border px-3.5 py-2 text-xs"
+              className="flex items-center gap-3 rounded-full border px-4 py-1.5 text-xs"
               style={{ background: 'var(--color-cotton)', borderColor: 'var(--color-rule)' }}
             >
               <span className="fig">
@@ -972,7 +972,7 @@ function WalletAppInner() {
                 <div className="flex items-center gap-2">
                   {/* Live / Testnet switcher */}
                   <div
-                    className="flex items-center rounded-lg p-0.5"
+                    className="flex items-center rounded-full p-0.5"
                     style={{ background: 'var(--color-paper-2)' }}
                     role="group"
                     aria-label="Network balance view"
@@ -990,7 +990,7 @@ function WalletAppInner() {
                           type="button"
                           aria-pressed={active}
                           onClick={() => setNetwork(net.id)}
-                          className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold transition-colors cursor-pointer"
                           style={{
                             background: active ? 'var(--color-cotton)' : 'transparent',
                             color: active ? 'var(--color-ink)' : 'var(--color-muted)',
@@ -999,8 +999,7 @@ function WalletAppInner() {
                         >
                           {net.id === 'mainnet' && active ? (
                             <span
-                              className="h-1.5 w-1.5 rounded-full"
-                              style={{ background: 'var(--color-accent)' }}
+                              className="h-1.5 w-1.5 rounded-full bg-emerald-500"
                               aria-hidden="true"
                             />
                           ) : null}
@@ -1012,7 +1011,7 @@ function WalletAppInner() {
 
                   {/* USD / NGN display switcher */}
                   <div
-                    className="hidden sm:flex items-center rounded-lg p-0.5"
+                    className="hidden sm:flex items-center rounded-full p-0.5"
                     style={{ background: 'var(--color-paper-2)' }}
                     role="group"
                     aria-label="Display currency"
@@ -1025,7 +1024,7 @@ function WalletAppInner() {
                           type="button"
                           aria-pressed={active}
                           onClick={() => setDisplayCurrency(curr)}
-                          className="rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer"
+                          className="rounded-full px-3 py-1 text-[11px] font-semibold transition-colors cursor-pointer"
                           style={{
                             background: active ? 'var(--color-cotton)' : 'transparent',
                             color: active ? 'var(--color-ink)' : 'var(--color-muted)',
@@ -1042,7 +1041,7 @@ function WalletAppInner() {
                     type="button"
                     onClick={() => setHideBalances((v) => !v)}
                     aria-label="Toggle balance visibility"
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-lg transition-colors cursor-pointer"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-full transition-colors hover:bg-[#f3f5f8] cursor-pointer"
                     style={{ color: 'var(--color-muted)' }}
                   >
                     {hideBalances ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
@@ -1424,22 +1423,22 @@ function WalletAppInner() {
 
                 {address && network === 'mainnet' && depAsset === 'USDC' && !balances.hasUsdcTrustline ? (
                   <div
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs"
                     style={{
                       background: 'var(--color-paper)',
-                      borderColor: 'var(--color-paid)',
-                      color: 'var(--color-paid)',
+                      borderColor: 'var(--color-rule)',
+                      color: 'var(--color-ink-2)',
                     }}
                   >
-                    <span>Needs Circle USDC trustline — enable it or switch to XLM.</span>
+                    <span>Enable Circle USDC on your Stellar account first, or deposit directly as XLM.</span>
                     <div className="flex shrink-0 items-center gap-1.5">
                       {funded ? (
                         <button
                           type="button"
                           disabled={actionBusy}
                           onClick={() => void handleEnableUsdc()}
-                          className="coral-btn-card"
-                          style={{ minHeight: 26, padding: '0 10px', fontSize: '0.75rem' }}
+                          className="coral-btn-ink"
+                          style={{ minHeight: 28, padding: '0 12px', fontSize: '0.75rem' }}
                         >
                           Enable USDC
                         </button>
@@ -1448,7 +1447,7 @@ function WalletAppInner() {
                         type="button"
                         onClick={() => setDepAsset('XLM')}
                         className="coral-btn-card"
-                        style={{ minHeight: 26, padding: '0 10px', fontSize: '0.75rem' }}
+                        style={{ minHeight: 28, padding: '0 12px', fontSize: '0.75rem' }}
                       >
                         Use XLM
                       </button>
@@ -1541,7 +1540,7 @@ function WalletAppInner() {
                           setDepAmount(String(preset));
                           setDepResult(null);
                         }}
-                        className="fig rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors"
+                        className="fig rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer"
                         style={{
                           background: active ? 'var(--color-cta)' : 'var(--color-cotton)',
                           borderColor: active ? 'var(--color-cta)' : 'var(--color-rule)',
@@ -1911,19 +1910,14 @@ function WalletAppInner() {
                   <div
                     className="mt-2 flex items-center justify-between rounded-xl border px-3.5 py-2 text-xs"
                     style={{
-                      background: resolvedPayee.verified ? 'var(--color-accent-wash)' : 'var(--color-paper)',
-                      borderColor: resolvedPayee.verified
-                        ? 'var(--color-accent-border)'
-                        : 'var(--color-paid)',
+                      background: 'var(--color-paper)',
+                      borderColor: resolvedPayee.verified ? 'var(--color-rule)' : 'var(--color-paid)',
                       color: resolvedPayee.verified ? 'var(--color-ink)' : 'var(--color-paid)',
                     }}
                   >
                     <span className="flex items-center gap-2">
                       {resolvedPayee.verified ? (
-                        <CheckCircle2
-                          className="h-4 w-4 shrink-0"
-                          style={{ color: 'var(--color-accent)' }}
-                        />
+                        <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
                       ) : (
                         <ShieldAlert className="h-4 w-4 shrink-0" />
                       )}
@@ -1936,7 +1930,7 @@ function WalletAppInner() {
                     </span>
                     <span
                       className="font-semibold"
-                      style={{ color: resolvedPayee.verified ? 'var(--color-accent-deep)' : 'var(--color-paid)' }}
+                      style={{ color: resolvedPayee.verified ? 'var(--color-ink)' : 'var(--color-paid)' }}
                     >
                       {resolvedPayee.verified ? 'Verified payee' : 'Unverified'}
                     </span>
@@ -1995,7 +1989,7 @@ function WalletAppInner() {
                         key={val}
                         type="button"
                         onClick={() => setSendAmount(val)}
-                        className="fig rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors"
+                        className="fig rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer"
                         style={{
                           background: active ? 'var(--color-cta)' : 'var(--color-cotton)',
                           borderColor: active ? 'var(--color-cta)' : 'var(--color-rule)',

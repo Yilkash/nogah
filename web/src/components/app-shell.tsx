@@ -91,7 +91,7 @@ function NogahMark() {
     >
       <path
         d="M8 0.75L9.75 6.25L15.25 8L9.75 9.75L8 15.25L6.25 9.75L0.75 8L6.25 6.25L8 0.75Z"
-        fill="var(--color-accent)"
+        fill="var(--color-ink)"
       />
     </svg>
   );
@@ -214,10 +214,10 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                 <span>Nogah</span>
               </Link>
 
-              <nav aria-label="Primary" className="hidden items-center gap-7 md:flex">
+              <nav aria-label="Primary" className="hidden items-center gap-1 md:flex">
                 {[
                   { href: '/#how-it-works', label: 'How it settles' },
-                  { href: '/ai', label: 'AI guard' },
+                  { href: '/ai', label: 'Ask Nogah' },
                   { href: '/shops', label: 'Merchants' },
                   { href: '/proof', label: 'Proof ledger' },
                 ].map((link) => {
@@ -226,11 +226,10 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                     <Link
                       key={link.href}
                       href={link.href}
-                      className="text-[0.9rem] font-medium transition-colors hover:underline"
+                      className="rounded-full px-3.5 py-1.5 text-[0.875rem] font-medium transition-colors hover:bg-[#f8f9fb]"
                       style={{
-                        color: active ? 'var(--color-ink)' : 'var(--color-ink-2)',
-                        textDecorationColor: 'var(--color-accent)',
-                        textUnderlineOffset: '0.25em',
+                        background: active ? 'var(--color-paper-2)' : undefined,
+                        color: active ? 'var(--color-ink)' : 'var(--color-muted)',
                       }}
                     >
                       {link.label}
@@ -355,16 +354,18 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                     <Link
                       key={item.id}
                       href={item.href}
-                      className="flex items-center gap-3 rounded-xl px-3 py-2 text-[13.5px] transition-colors"
+                      className={`flex items-center gap-3 rounded-full px-3.5 py-2 text-[13.5px] transition-colors ${
+                        active ? '' : 'hover:bg-[#f8f9fb]'
+                      }`}
                       style={{
-                        background: active ? 'var(--color-paper-2)' : 'transparent',
+                        background: active ? 'var(--color-paper-2)' : undefined,
                         color: active ? 'var(--color-ink)' : 'var(--color-muted)',
                         fontWeight: active ? 600 : 500,
                       }}
                     >
                       <Icon
                         className="h-4 w-4 shrink-0"
-                        style={{ color: active ? 'var(--color-accent)' : 'var(--color-muted)' }}
+                        style={{ color: active ? 'var(--color-ink)' : 'var(--color-muted)' }}
                       />
                       <span>{item.label}</span>
                     </Link>
@@ -374,7 +375,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
 
               <div className="mt-5 border-t pt-4" style={{ borderColor: 'var(--color-rule)' }}>
                 <div
-                  className="px-3 pb-1.5 text-[11px] font-medium"
+                  className="px-3.5 pb-1.5 text-[11px] font-medium"
                   style={{ color: 'var(--color-muted)' }}
                 >
                   Business
@@ -387,16 +388,18 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                       <Link
                         key={item.id}
                         href={item.href}
-                        className="flex items-center gap-3 rounded-xl px-3 py-2 text-[13.5px] transition-colors"
+                        className={`flex items-center gap-3 rounded-full px-3.5 py-2 text-[13.5px] transition-colors ${
+                          active ? '' : 'hover:bg-[#f8f9fb]'
+                        }`}
                         style={{
-                          background: active ? 'var(--color-paper-2)' : 'transparent',
+                          background: active ? 'var(--color-paper-2)' : undefined,
                           color: active ? 'var(--color-ink)' : 'var(--color-muted)',
                           fontWeight: active ? 600 : 500,
                         }}
                       >
                         <Icon
                           className="h-4 w-4 shrink-0"
-                          style={{ color: active ? 'var(--color-accent)' : 'var(--color-muted)' }}
+                          style={{ color: active ? 'var(--color-ink)' : 'var(--color-muted)' }}
                         />
                         <span>{item.label}</span>
                       </Link>
@@ -404,10 +407,9 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                   })}
                   <Link
                     href="/pay/kola-provisions"
-                    className="flex items-center justify-between rounded-xl px-3 py-2 text-[13.5px] font-medium transition-colors hover:underline"
+                    className="flex items-center justify-between rounded-full px-3.5 py-2 text-[13.5px] font-medium transition-colors hover:bg-[#f8f9fb]"
                     style={{
                       color: 'var(--color-muted)',
-                      textDecorationColor: 'var(--color-accent)',
                     }}
                   >
                     <span>Guest checkout</span>

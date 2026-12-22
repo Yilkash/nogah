@@ -36,17 +36,22 @@ body {
   font-family: var(--font-body);
   font-size: var(--text-md);
   line-height: 1.5;
-  caret-color: var(--color-accent);
+  caret-color: var(--color-ink);
 }
 
 ::selection {
-  background: var(--color-accent-wash);
-  color: var(--color-ink);
+  background: #e2e8f0;
+  color: #0d1117;
 }
 
-:focus-visible {
-  outline: 2px solid var(--color-focus);
+:where(a, button, summary, [role="button"], [tabindex]):focus-visible {
+  outline: 2px solid var(--color-ink);
   outline-offset: 2px;
+}
+
+:where(input, textarea, select):focus,
+:where(input, textarea, select):focus-visible {
+  outline: none;
 }
 
 h1, h2, h3, h4, .font-display {
@@ -97,10 +102,9 @@ code, pre, .font-mono, .fig {
   }
 }
 
-/* Calm Modern Fintech Hero Surface — Pure clean daylight gradient, zero dot clutter */
+/* Pure Crisp White Hero Surface */
 .coral-desk {
-  background-color: var(--color-cotton);
-  background-image: linear-gradient(180deg, var(--color-cotton) 0%, var(--color-paper) 100%);
+  background-color: #ffffff;
   color: var(--color-ink);
 }
 
@@ -125,8 +129,6 @@ code, pre, .font-mono, .fig {
 .coral-board {
   background-color: var(--color-graphite);
   color: var(--color-graphite-ink);
-  background-image: radial-gradient(oklch(32% 0.016 165 / 0.5) 1px, transparent 1px);
-  background-size: 18px 18px;
 }
 
 .cobalt-code {
@@ -137,33 +139,33 @@ code, pre, .font-mono, .fig {
   font-family: var(--font-outlier);
 }
 
-/* Forest Emerald Status Pill */
+/* Monochrome Clean Status Pill */
 .coral-stamp {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
+  gap: 6px;
+  padding: 4px 11px;
   border-radius: var(--radius-pill);
-  border: var(--rule-hair) solid var(--color-accent-border);
-  background: var(--color-accent-wash);
-  color: var(--color-accent-deep);
+  border: var(--rule-hair) solid var(--color-rule);
+  background: var(--color-paper);
+  color: var(--color-ink);
   font-family: var(--font-display);
   font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.25;
 }
 
-/* Obsidian Black Primary Buttons — Crisp rounded-xl fintech CTA */
+/* Obsidian Black Primary Buttons — Full 100% Pill Radius */
 .coral-btn-ink,
 .coral-btn-primary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-xs);
-  min-height: 42px;
-  padding: 0 20px;
+  min-height: 44px;
+  padding: 0 22px;
   border: var(--rule-hair) solid transparent;
-  border-radius: var(--radius-input);
+  border-radius: var(--radius-pill);
   background: var(--color-cta);
   color: var(--color-cta-ink);
   font-family: var(--font-display);
@@ -201,10 +203,10 @@ code, pre, .font-mono, .fig {
   align-items: center;
   justify-content: center;
   gap: var(--space-xs);
-  min-height: 38px;
-  padding: 0 14px;
+  min-height: 40px;
+  padding: 0 18px;
   border: var(--rule-hair) solid var(--color-rule-2);
-  border-radius: 10px;
+  border-radius: var(--radius-pill);
   background-color: var(--color-cotton);
   color: var(--color-ink);
   font-family: var(--font-display);
@@ -265,9 +267,9 @@ code, pre, .font-mono, .fig {
   align-items: center;
   justify-content: center;
   min-height: 34px;
-  padding: 0 14px;
+  padding: 0 16px;
   border: var(--rule-hair) solid transparent;
-  border-radius: 9px;
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--color-muted);
   font-family: var(--font-display);
@@ -292,7 +294,7 @@ code, pre, .font-mono, .fig {
   box-shadow: var(--shadow-key);
 }
 
-/* Fintech Inputs — Rounded-xl with soft obsidian focus ring */
+/* Fintech Inputs — Rounded-xl with neutral slate focus ring */
 .coral-input {
   width: 100%;
   min-height: 44px;
@@ -310,7 +312,7 @@ code, pre, .font-mono, .fig {
 }
 
 .coral-input:hover {
-  border-color: oklch(76% 0.008 165);
+  border-color: #cbd5e1;
 }
 
 .coral-input::placeholder {
@@ -320,7 +322,7 @@ code, pre, .font-mono, .fig {
 .coral-input:focus-visible {
   outline: none;
   border-color: var(--color-ink);
-  box-shadow: 0 0 0 3px oklch(18% 0.010 165 / 0.08);
+  box-shadow: 0 0 0 3px rgba(13, 17, 23, 0.08);
 }
 
 /* Prominent Amount Input Well (Mercury / Wise / TekPay style) */
@@ -338,12 +340,12 @@ code, pre, .font-mono, .fig {
 }
 
 .nogah-amount-well:hover {
-  border-color: oklch(76% 0.008 165);
+  border-color: #cbd5e1;
 }
 
 .nogah-amount-well:focus-within {
   border-color: var(--color-ink);
-  box-shadow: 0 0 0 3px oklch(18% 0.010 165 / 0.08);
+  box-shadow: 0 0 0 3px rgba(13, 17, 23, 0.08);
 }
 
 /* Clean Outline Pill Tag */

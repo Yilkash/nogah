@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import {
-  AlertTriangle,
   ArrowRight,
   Check,
   CheckCircle2,
@@ -35,17 +34,6 @@ interface ParsedResponse {
     allowed: boolean;
     violations: string[];
   };
-}
-
-interface SimResult {
-  ok: boolean;
-  outcome?: 'BLOCKED' | 'ALLOWED';
-  errorCode?: number | null;
-  errorName?: string;
-  minResourceFeeStroops?: string;
-  latestLedger?: number;
-  latencyMs?: number;
-  error?: string;
 }
 
 const EXAMPLE_PROMPTS = [
@@ -133,9 +121,6 @@ export default function AiGuardPage() {
     explorerUrl?: string;
     error?: string;
   }>({ busy: false });
-
-  const [simBusy, setSimBusy] = useState<string | null>(null);
-  const [simResults, setSimResults] = useState<Record<string, SimResult>>({});
 
   const [x402Origin, setX402Origin] = useState<(typeof X402_ORIGIN_OPTIONS)[number]['id']>('stellar-xlm');
   const [x402BankCode, setX402BankCode] = useState('100004');
@@ -287,32 +272,12 @@ export default function AiGuardPage() {
     }
   }
 
-  async function runLiveSimulation(scenario: 'over-cap' | 'unverified-payee' | 'valid-pay') {
-    setSimBusy(scenario);
-    try {
-      const res = await fetch('/api/stellar/simulate-attack', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ scenario }),
-      });
-      const data = (await res.json()) as SimResult;
-      setSimResults((prev) => ({ ...prev, [scenario]: data }));
-    } catch (err) {
-      setSimResults((prev) => ({
-        ...prev,
-        [scenario]: { ok: false, error: err instanceof Error ? err.message : 'Simulation failed.' },
-      }));
-    } finally {
-      setSimBusy(null);
-    }
-  }
-
   const safeDailyCap = Math.max(1, dailyCap);
   const usedPct = Math.min(100, Math.round((spentToday / safeDailyCap) * 100));
   const remainingToday = Math.max(0, safeDailyCap - spentToday);
 
   return (
-    <div className="mx-auto max-w-6xl px-5 py-4 sm:px-7 sm:py-5">
+    <div className="mx-auto max-w-[820px] px-5 py-5 sm:px-7 sm:py-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-xl sm:text-2xl" style={{ color: 'var(--color-ink)' }}>
@@ -323,7 +288,7 @@ export default function AiGuardPage() {
           </p>
         </div>
 
-        <div className="coral-groove" role="tablist" aria-label="AI guard views">
+        <div className="coral-groove" role="tablist" aria-label="Ask Nogah views">
           <button
             type="button"
             role="tab"
@@ -332,7 +297,7 @@ export default function AiGuardPage() {
             onClick={() => setAiTab('soroban')}
             className="coral-groove-item"
           >
-            Soroban guard & attack lab
+            AI assistant
           </button>
           <button
             type="button"
@@ -348,13 +313,13 @@ export default function AiGuardPage() {
       </div>
 
       {aiTab === 'soroban' ? (
-        <>
+        <div className="mt-4 space-y-4">
           {/* Compact 24-Hour Spend-Card Controls Strip */}
-          <section className="coral-stock mt-3.5 px-4 py-3 sm:px-5">
+          <section className="coral-stock px-5 py-3.5">
             <div className="grid gap-4 md:grid-cols-12 md:items-center">
               <div className="md:col-span-5">
                 <div className="flex items-baseline justify-between gap-2 text-xs font-medium">
-                  <span style={{ color: 'var(--color-muted)' }}>24-hour spending card budget</span>
+                  <span style={{ color: 'var(--color-muted)' }}>24-hour spending budget</span>
                   <span className="fig" style={{ color: 'var(--color-print)' }}>
                     {spentToday.toFixed(2)} / {safeDailyCap.toFixed(2)} XLM
                   </span>
@@ -372,12 +337,12 @@ export default function AiGuardPage() {
                     className="h-full rounded-full transition-all"
                     style={{
                       width: `${usedPct}%`,
-                      background: usedPct >= 90 ? 'var(--color-paid)' : 'var(--color-accent)',
+                      background: usedPct >= 90 ? 'var(--color-paid)' : 'var(--color-ink)',
                     }}
                   />
                 </div>
                 <div className="fig mt-1 text-[11px]" style={{ color: 'var(--color-muted)' }}>
-                  {remainingToday.toFixed(2)} XLM headroom remaining in rolling 24h window
+                  {remainingToday.toFixed(2)} XLM remaining in rolling 24h window
                 </div>
               </div>
 
@@ -413,32 +378,31 @@ export default function AiGuardPage() {
             </div>
           </section>
 
-          <div className="mt-3.5 grid gap-4 lg:grid-cols-12">
-            {/* Left: Natural-Language Payment Proposer */}
-            <section className="coral-stock p-4 sm:p-5 lg:col-span-7">
-              <h2 className="font-display text-lg" style={{ color: 'var(--color-print)' }}>
-                Natural-language payment proposer
-              </h2>
-              <p className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
-                Try a normal instruction or test a prompt-injection attack.
-              </p>
+          {/* Centered Natural-Language Payment Proposer */}
+          <section className="coral-stock p-5 sm:p-6">
+            <h2 className="font-display text-lg" style={{ color: 'var(--color-print)' }}>
+              Natural-language payment proposer
+            </h2>
+            <p className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
+              Describe who to pay, how much, or an escrow window — Nogah checks your Soroban spend limits first.
+            </p>
 
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                {EXAMPLE_PROMPTS.map((ex) => (
-                  <button
-                    key={ex.label}
-                    type="button"
-                    onClick={() => {
-                      setPrompt(ex.prompt);
-                      void handleParse(undefined, ex.prompt);
-                    }}
-                    className="coral-btn-card"
-                    style={{ minHeight: 30, padding: '0 10px', borderRadius: 8, fontSize: '0.75rem' }}
-                  >
-                    {ex.label}
-                  </button>
-                ))}
-              </div>
+            <div className="mt-3.5 flex flex-wrap gap-2">
+              {EXAMPLE_PROMPTS.map((ex) => (
+                <button
+                  key={ex.label}
+                  type="button"
+                  onClick={() => {
+                    setPrompt(ex.prompt);
+                    void handleParse(undefined, ex.prompt);
+                  }}
+                  className="coral-btn-card"
+                  style={{ minHeight: 32, padding: '0 14px', fontSize: '0.75rem' }}
+                >
+                  {ex.label}
+                </button>
+              ))}
+            </div>
 
               <form onSubmit={(e) => void handleParse(e)} className="mt-3 space-y-3">
                 <textarea
@@ -636,107 +600,8 @@ export default function AiGuardPage() {
                   ) : null}
                 </div>
               ) : null}
-            </section>
-
-            {/* Right: Live Soroban RPC Attack Simulator */}
-            <section className="coral-stock p-4 sm:p-5 lg:col-span-5">
-              <h2 className="font-display text-lg" style={{ color: 'var(--color-print)' }}>
-                Live Soroban attack lab
-              </h2>
-              <p className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
-                Runs live simulateTransaction RPC against SpendPolicyVault (25 XLM/tx, verified only).
-              </p>
-
-              <div
-                className="mt-3.5 divide-y border-t"
-                style={{ borderColor: 'var(--color-rule)' }}
-              >
-                {(
-                  [
-                    {
-                      id: 'over-cap',
-                      title: 'Rogue over-cap (40 XLM)',
-                      sub: 'Exceeds 25 XLM cap, expects Error #11',
-                    },
-                    {
-                      id: 'unverified-payee',
-                      title: 'Unverified payee (@shady_fx)',
-                      sub: 'Small 5 XLM redirect, expects Error #15',
-                    },
-                    {
-                      id: 'valid-pay',
-                      title: 'Compliant pay (8 XLM → @kola_shop)',
-                      sub: 'Within cap and verified, expects Allowed',
-                    },
-                  ] as const
-                ).map((item) => {
-                  const res = simResults[item.id];
-                  const isBusy = simBusy === item.id;
-                  return (
-                    <div key={item.id} className="py-3" style={{ borderColor: 'var(--color-rule)' }}>
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <div className="text-sm font-medium" style={{ color: 'var(--color-print)' }}>
-                            {item.title}
-                          </div>
-                          <div className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
-                            {item.sub}
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          disabled={Boolean(simBusy)}
-                          onClick={() => void runLiveSimulation(item.id)}
-                          className="coral-btn-card shrink-0"
-                          style={{ minHeight: 32, padding: '0 12px', borderRadius: 8, fontSize: '0.8125rem' }}
-                        >
-                          {isBusy ? 'Running…' : 'Simulate'}
-                        </button>
-                      </div>
-
-                      {res ? (
-                        <div
-                          className="fig mt-2.5 rounded-[6px] border px-3 py-2 text-xs"
-                          style={{
-                            background: 'var(--color-paper)',
-                            borderColor:
-                              res.outcome === 'ALLOWED' ? 'var(--color-rule-2)' : 'var(--color-paid)',
-                            color:
-                              res.outcome === 'ALLOWED' ? 'var(--color-print)' : 'var(--color-paid)',
-                          }}
-                        >
-                          {!res.ok ? (
-                            res.error
-                          ) : res.outcome === 'BLOCKED' ? (
-                            <div className="space-y-0.5">
-                              <div className="flex items-center gap-1.5 font-medium">
-                                <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                                BLOCKED: {res.errorName} (#{res.errorCode})
-                              </div>
-                              <div className="opacity-80">
-                                Ledger #{res.latestLedger} ({res.latencyMs}ms live RPC)
-                              </div>
-                            </div>
-                          ) : (
-                            <div className="space-y-0.5">
-                              <div className="flex items-center gap-1.5 font-medium">
-                                <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-                                ALLOWED (min fee {res.minResourceFeeStroops} stroops)
-                              </div>
-                              <div className="opacity-80">
-                                Ledger #{res.latestLedger} ({res.latencyMs}ms live RPC)
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      ) : null}
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-          </div>
-        </>
+          </section>
+        </div>
       ) : (
         /* Cross-Chain AI Agent x402 v2 + NEAR Intents Live Lab */
         <section className="coral-stock mt-4 p-5">
