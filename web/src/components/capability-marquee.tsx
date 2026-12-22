@@ -63,8 +63,12 @@ export function CapabilityMarquee() {
                 <span>{item.label}</span>
                 {item.tag ? (
                   <span
-                    className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
-                    style={{ background: 'var(--color-cta)', color: 'var(--color-cta-ink)' }}
+                    className="rounded-full border px-2 py-0.5 text-[10px] font-semibold"
+                    style={{
+                      background: 'var(--color-paper-2)',
+                      borderColor: 'var(--color-rule)',
+                      color: 'var(--color-ink-2)',
+                    }}
                   >
                     {item.tag}
                   </span>

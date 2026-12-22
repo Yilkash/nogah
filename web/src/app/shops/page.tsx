@@ -231,7 +231,7 @@ export default function ShopsStudioPage() {
             setShowCreate((v) => !v);
             setCreateErr(null);
           }}
-          className={showCreate ? 'coral-btn-card shrink-0' : 'coral-btn-ink shrink-0'}
+          className="coral-btn-card shrink-0"
           style={{ minHeight: 38, padding: '0 16px', fontSize: '0.8125rem' }}
         >
           {showCreate ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
@@ -239,7 +239,7 @@ export default function ShopsStudioPage() {
         </button>
       </div>
 
-      {/* Horizontal Full-Pill Shop Switcher (replaces awkward left sidebar rail) */}
+      {/* Horizontal Full-Pill Shop Switcher (Calm active slate pill — keeps Open storefront as the single primary CTA) */}
       {!showCreate && shops.length > 1 ? (
         <div className="no-print flex flex-wrap items-center gap-2">
           {shops.map((shop) => {
@@ -252,11 +252,12 @@ export default function ShopsStudioPage() {
                   setSelectedSlug(shop.slug);
                   setCatalogPage(1);
                 }}
-                className="inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs transition-colors cursor-pointer"
                 style={{
-                  background: active ? 'var(--color-cta)' : 'var(--color-cotton)',
-                  borderColor: active ? 'var(--color-cta)' : 'var(--color-rule)',
-                  color: active ? 'var(--color-cta-ink)' : 'var(--color-ink-2)',
+                  background: active ? 'var(--color-paper-2)' : 'var(--color-cotton)',
+                  borderColor: active ? 'var(--color-ink-2)' : 'var(--color-rule)',
+                  color: active ? 'var(--color-ink)' : 'var(--color-muted)',
+                  fontWeight: active ? 600 : 500,
                 }}
               >
                 <span>{shop.name}</span>
@@ -586,7 +587,7 @@ export default function ShopsStudioPage() {
                         </button>
                         <Link
                           href={`/pay/${activeShop.slug}?amount=${prod.priceUsdc}&item=${encodeURIComponent(prod.name)}`}
-                          className="coral-btn-ink"
+                          className="coral-btn-card"
                           style={{ minHeight: 32, padding: '0 14px', fontSize: '0.75rem' }}
                         >
                           <span>Checkout</span>

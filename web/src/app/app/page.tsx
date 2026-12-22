@@ -1542,9 +1542,9 @@ function WalletAppInner() {
                         }}
                         className="fig rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer"
                         style={{
-                          background: active ? 'var(--color-cta)' : 'var(--color-cotton)',
-                          borderColor: active ? 'var(--color-cta)' : 'var(--color-rule)',
-                          color: active ? 'var(--color-cta-ink)' : 'var(--color-ink-2)',
+                          background: active ? 'var(--color-paper-2)' : 'var(--color-cotton)',
+                          borderColor: active ? 'var(--color-ink-2)' : 'var(--color-rule)',
+                          color: active ? 'var(--color-ink)' : 'var(--color-muted)',
                         }}
                       >
                         {activeCountryObj.symbol}
@@ -1991,9 +1991,9 @@ function WalletAppInner() {
                         onClick={() => setSendAmount(val)}
                         className="fig rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer"
                         style={{
-                          background: active ? 'var(--color-cta)' : 'var(--color-cotton)',
-                          borderColor: active ? 'var(--color-cta)' : 'var(--color-rule)',
-                          color: active ? 'var(--color-cta-ink)' : 'var(--color-ink-2)',
+                          background: active ? 'var(--color-paper-2)' : 'var(--color-cotton)',
+                          borderColor: active ? 'var(--color-ink-2)' : 'var(--color-rule)',
+                          color: active ? 'var(--color-ink)' : 'var(--color-muted)',
                         }}
                       >
                         {val} {sendAsset}

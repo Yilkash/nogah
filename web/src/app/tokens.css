@@ -50,38 +50,38 @@
   --z-toast: 500;
   --z-tooltip: 600;
 
-  /* Pure Neutral Monochrome Obsidian Palette — Zero Green Tint */
+  /* Soft Refined Charcoal & Neutral Canvas — Airy, Zero Harsh Pitch Black */
   --color-paper: #f8f9fb;
-  --color-paper-2: #f3f5f8;
-  --color-paper-3: #e8ecf1;
-  --color-ink: #0d1117;
-  --color-ink-2: #334155;
-  --color-muted: #525d6d;
+  --color-paper-2: #f2f4f7;
+  --color-paper-3: #e7ebf0;
+  --color-ink: #1a202c;
+  --color-ink-2: #3b4656;
+  --color-muted: #5c6777;
   --color-rule: #eaedf2;
   --color-rule-2: #d8dee6;
 
-  --color-graphite: #0d1117;
-  --color-graphite-2: #1e293b;
+  --color-graphite: #1e2430;
+  --color-graphite-2: #283040;
   --color-graphite-ink: #f8fafc;
   --color-graphite-muted: #94a3b8;
 
-  /* Obsidian Black Primary CTA */
-  --color-cta: #0d1117;
-  --color-cta-hover: #1e293b;
-  --color-cta-edge: #090d12;
+  /* Soft Charcoal Primary CTA (Balanced, Never Harsh Jet Black) */
+  --color-cta: #242b38;
+  --color-cta-hover: #353f52;
+  --color-cta-edge: #1c222d;
   --color-cta-ink: #ffffff;
 
-  /* Crisp Monochrome Ink Accent (Zero Green Backgrounds/Rings) */
-  --color-accent: #0d1117;
-  --color-accent-2: #334155;
+  /* Crisp Charcoal Accent */
+  --color-accent: #242b38;
+  --color-accent-2: #3b4656;
   --color-accent-light: #94a3b8;
   --color-accent-wash: #f8f9fb;
-  --color-accent-soft: #f3f5f8;
+  --color-accent-soft: #f2f4f7;
   --color-accent-border: #eaedf2;
   --color-accent-ink: #ffffff;
-  --color-accent-deep: #0d1117;
-  --color-accent-edge: #090d12;
-  --color-focus: #0d1117;
+  --color-accent-deep: #1a202c;
+  --color-accent-edge: #1c222d;
+  --color-focus: #242b38;
 
   --color-glyph-1: #eaedf2;
   --color-glyph-2: #d8dee6;
@@ -92,8 +92,8 @@
 
   --color-cotton: #ffffff;
   --color-desk: #ffffff;
-  --color-print: #0d1117;
-  --color-board: #0d1117;
+  --color-print: #1a202c;
+  --color-board: #1e2430;
   --color-board-type: #f8fafc;
   --color-board-muted: #94a3b8;
   --color-board-rule: #263142;
