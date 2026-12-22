@@ -29,6 +29,7 @@ Stellar already has ~5-second finality, native Circle USDC, a built-in decentral
 | **Horizon DEX Auto-FX & Gasless UX** | Customers holding XLM pay USDC invoices atomically via `pathPaymentStrictReceive` (`/api/stellar/path-quote`), wrapped with native Stellar `FeeBumpTransaction` gas sponsorship (`/api/stellar/sponsor`). |
 | **60-Min Escrow, Split-Pay & Subscriptions** | On-chain buyer-protected checkout escrow (`create_escrow`, `release_escrow`, `dispute_escrow`, `refund_escrow`), up to 20-way atomic `split_pay`, and capped recurring subscriptions. |
 | **2-Line Checkout & Printable QR Tills** | Merchants publish shops at `/shops`, embed `/checkout.js` in two lines of HTML, print SEP-7 Counter QR Tills, and share guest checkout links (`/pay/[slug]`) requiring zero customer signup. |
+| **Cross-Chain `x402` v2 Agent Rail** | Implements the merged `x402-foundation/x402#3370` (`exact` + `transaction-proof` `instrument` + `near-intents` `upfront`) spec at `/api/x402/supported` and `/api/x402/pay` so AI agents holding Stellar USDC/XLM (`depositMemo`), Arbitrum, Base, Solana, or NEAR USDC can pay any verified Nigerian bank via `HTTP 402` with RFC 8785 JCS `operationToken` replay protection. |
 
 ---
 
@@ -82,8 +83,7 @@ nogah/
 ├── deployments/                # Verified on-chain deployment manifests (testnet.json)
 ├── scripts/                    # Automated deploy-testnet.sh & guarded deploy-mainnet.sh
 ├── ARCHITECTURE.md             # Deep technical architecture & threat model
-├── CONTRIBUTING.md             # Contributor setup & Conventional Commits guide
-└── DRIPS_ISSUES.md             # Modular Wave contributor roadmap (100/150/200-pt scopes)
+└── CONTRIBUTING.md             # Contributor setup & Conventional Commits guide
 ```
 
 ---

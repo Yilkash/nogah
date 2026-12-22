@@ -512,6 +512,75 @@ export async function initiateStellarOfframp(params: {
   };
 }
 
+/**
+ * Locks a live Switch `base:usdc` -> Nigerian bank NGN off-ramp deposit address for a target USDC amount.
+ * Reused by Nogah's merged x402 v2 (`exact` + `near-intents`) cross-chain agent payment rail.
+ */
+export async function initiateExactBaseUsdcOfframp(params: {
+  targetBaseUsdc: number;
+  bankCode: string;
+  accountNumber: string;
+  accountName: string;
+}) {
+  if (!/^\d{10}$/.test(params.accountNumber.trim())) {
+    throw new Error('Enter a valid 10-digit Nigerian bank account number.');
+  }
+  const roundedUsdc = Math.ceil(params.targetBaseUsdc * 100) / 100;
+  if (!Number.isFinite(roundedUsdc) || roundedUsdc < 1) {
+    throw new Error('Minimum Nigerian bank payout is $1.00 USDC equivalent.');
+  }
+  const { live, settlementAsset, baseRefundAddress } = getSwitchConfig();
+  if (!live) {
+    throw new Error(
+      'SWITCH_API_KEY is not configured on this server. Add SWITCH_API_KEY to allocate live Nigerian bank payout addresses.'
+    );
+  }
+  const switchRef = randomUUID();
+  const swData = await callSwitch<{
+    reference?: string;
+    rate?: number;
+    destination?: { amount?: number };
+    deposit?: {
+      address?: string;
+      amount?: number;
+      expires_at?: string;
+    };
+  }>('POST', '/offramp/initiate', {
+    country: 'NG',
+    currency: 'NGN',
+    asset: settlementAsset,
+    channel: 'BANK',
+    amount: roundedUsdc,
+    reference: switchRef,
+    refund_address: baseRefundAddress,
+    exact_output: false,
+    beneficiary: {
+      holder_type: 'INDIVIDUAL',
+      holder_name: sanitizeHolderName(params.accountName, 'Nogah Beneficiary'),
+      bank_code: params.bankCode.trim(),
+      account_number: params.accountNumber.trim(),
+    },
+  });
+
+  const switchDepositAddress = swData.deposit?.address?.trim();
+  if (!switchDepositAddress || !/^0x[a-fA-F0-9]{40}$/.test(switchDepositAddress)) {
+    throw new Error('Switch did not return a valid Base USDC deposit address.');
+  }
+  const requiredBaseUsdc = Number(swData.deposit?.amount ?? roundedUsdc);
+  if (!Number.isFinite(requiredBaseUsdc) || requiredBaseUsdc <= 0) {
+    throw new Error('Switch returned an invalid settlement amount.');
+  }
+  return {
+    switchReference: swData.reference ?? switchRef,
+    switchDepositAddress,
+    requiredBaseUsdc,
+    requiredBaseUsdcMinor: String(Math.round(requiredBaseUsdc * 1_000_000)),
+    destinationNgn: Number(swData.destination?.amount || 0),
+    rate: Number(swData.rate || 0),
+    expiresAt: swData.deposit?.expires_at || null,
+  };
+}
+
 export async function getSwitchPaymentStatus(reference: string) {
   const qs = new URLSearchParams({ reference: reference.trim() });
   return callSwitch<{

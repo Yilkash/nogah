@@ -20,6 +20,9 @@ export const ONECLICK_ASSETS = {
     'nep245:v2_1.omni.hot.tg:1100_111bzQBB65GxAPAVoxqmMcgYo5oS3txhqs1Uh1cgahKQUeTUq1TJu',
   STELLAR_XLM:
     'nep245:v2_1.omni.hot.tg:1100_111bzQBB5v7AhLyPMDwS8uJgQV24KaAPXtwyVWu2KXbbfQU6NXRCz',
+  ARBITRUM_USDC: 'nep141:arb-0xaf88d065e77c8cc2239327c5edb3a432268e5831.omft.near',
+  SOLANA_USDC: 'nep141:sol-5ce3bf3a31af18be40ba30f721101b4341690186.omft.near',
+  NEAR_USDC: 'nep141:17208628f84f5d6ad33f0da3bbbeb27ffcb398eac501a31bd6ad2011e36133a1',
 } as const;
 
 export type StellarIntentAsset = 'USDC' | 'XLM';
@@ -35,6 +38,8 @@ export interface OneClickQuote {
   minAmountOut?: string;
   timeEstimate: number;
   deadline?: string;
+  /** The refund deadline sent in the quote request (per x402 PR #3370 timing rules). */
+  requestedDeadline?: string;
   depositAddress?: string;
   depositMemo?: string;
 }
@@ -47,6 +52,12 @@ export interface OneClickStatusResult {
   originChainTxHashes: string[];
   destinationChainTxHashes: string[];
   refundReason?: string | null;
+  quoteRequest?: {
+    recipient?: string;
+    destinationAsset?: string;
+    amount?: string;
+    refundTo?: string;
+  } | null;
 }
 
 function stellarAssetId(asset: StellarIntentAsset): string {
@@ -227,6 +238,51 @@ export async function submitOneClickDeposit(params: {
 }
 
 /**
+ * Generic cross-chain EXACT_OUTPUT quote into Base Mainnet USDC via NEAR Intents 1Click.
+ * Used by Nogah's merged x402 v2 (`exact` + `near-intents` `upfront`) payment endpoint.
+ */
+export async function quoteCrossChainToBaseUsdc(params: {
+  originAssetId: string;
+  depositMode: 'SIMPLE' | 'MEMO';
+  destinationAmountMinor: string;
+  refundTo: string;
+  recipientBaseAddress: string;
+  slippageToleranceBps: number;
+  maxTimeoutSeconds: number;
+  dry: boolean;
+}): Promise<OneClickQuote> {
+  const requestedDeadline = new Date(
+    Date.now() + Math.max(60, params.maxTimeoutSeconds) * 1000
+  ).toISOString();
+  const data = await callOneClick<{ quote?: OneClickQuote }>('POST', '/v0/quote', {
+    dry: params.dry,
+    depositMode: params.depositMode,
+    swapType: 'EXACT_OUTPUT',
+    slippageTolerance: Math.min(300, Math.max(10, Math.round(params.slippageToleranceBps))),
+    originAsset: params.originAssetId,
+    depositType: 'ORIGIN_CHAIN',
+    destinationAsset: ONECLICK_ASSETS.BASE_USDC,
+    amount: params.destinationAmountMinor,
+    refundTo: params.refundTo.trim(),
+    refundType: 'ORIGIN_CHAIN',
+    recipient: params.recipientBaseAddress.trim(),
+    recipientType: 'DESTINATION_CHAIN',
+    deadline: requestedDeadline,
+  });
+
+  if (!data.quote) {
+    throw new Error('1Click did not return a cross-chain settlement quote.');
+  }
+  if (!params.dry && !data.quote.depositAddress) {
+    throw new Error('1Click did not return a deposit address.');
+  }
+  if (!params.dry && params.depositMode === 'MEMO' && !data.quote.depositMemo) {
+    throw new Error('1Click did not return a required depositMemo for this origin network.');
+  }
+  return { ...data.quote, requestedDeadline };
+}
+
+/**
  * Polls live 1Click intent execution status by depositAddress (and depositMemo for Stellar-origin swaps).
  */
 export async function getOneClickStatus(params: {
@@ -240,6 +296,14 @@ export async function getOneClickStatus(params: {
   const data = await callOneClick<{
     status?: string;
     updatedAt?: string;
+    quoteResponse?: {
+      quoteRequest?: {
+        recipient?: string;
+        destinationAsset?: string;
+        amount?: string;
+        refundTo?: string;
+      };
+    };
     swapDetails?: {
       amountInFormatted?: string | null;
       amountOutFormatted?: string | null;
@@ -264,5 +328,6 @@ export async function getOneClickStatus(params: {
     originChainTxHashes: extractHashes(data.swapDetails?.originChainTxHashes),
     destinationChainTxHashes: extractHashes(data.swapDetails?.destinationChainTxHashes),
     refundReason: data.swapDetails?.refundReason ?? null,
+    quoteRequest: data.quoteResponse?.quoteRequest ?? null,
   };
 }

@@ -23,6 +23,7 @@ Nogah is organized as a modular three-layer monorepo designed natively for Stell
 │  • /api/stellar/proof       → Dual-network RPC ledger & contract health │
 │  • /api/ai/parse            → Untrusted prompt parser & anti-scam check │
 │  • /api/switch/*            → Switch + 1Click African bank/MoMo ↔ Stellar │
+│  • /api/x402/*              → x402 v2 PR #3370 cross-chain agent payouts  │
 └───────────────────────────────┬─────────────────────────────────────────┘
                                 │
 ┌───────────────────────────────▼─────────────────────────────────────────┐
@@ -46,6 +47,7 @@ Nogah is organized as a modular three-layer monorepo designed natively for Stell
    - Live cross-contract `PayeeRegistry::resolve_handle` check rejecting paused (`#14`) or unverified (`#15`) payees and resolving the canonical on-chain `payout_address`. Rotating a verified payout address resets `verified = false` until re-verified by admin, and non-owner payout addresses must `require_auth()`.
 4. **Escrow & Subscription State Machines:** `create_escrow` locks buyer tokens in `SpendPolicyVault` with symmetrical dispute resolution (buyer can release anytime; merchant after `unlock_at` if undisputed; admin can either `refund_escrow` or `release_escrow` on disputed orders). `charge_subscription` dynamically authorizes against the latest `PayeeRegistry` payout address so payout rotation never bricks active subscriptions.
 5. **Fee-Bump Sponsorship Guard:** `/api/stellar/sponsor` validates that incoming XDR is an inner `Transaction` containing 1–5 allowlisted operations (`payment` for XLM/Circle USDC, `pathPaymentStrictReceive` for Circle USDC, or `changeTrust` for Circle USDC), enforces per-IP and per-account rate limits, and caps the per-operation `baseFee` so total sponsored fees remain bounded (`<= 0.006 XLM`).
+6. **Cross-Chain `x402` Replay & Quote Protection:** `/api/x402/pay` enforces pilot caps (`₦2,000–₦50,000`), live Switch NUBAN payee verification, per-IP quote rate limiting, RFC 8785 JCS canonical `operationToken` verification (`timingSafeEqual` + `expiry` bound), destination-term matching against 1Click's recorded `quoteRequest`, and atomic consumption-key claims (`<network>:<payTo>[:<depositMemo>]`) via serialized store mutations (`duplicate_settlement`).
 
 ## Soroban Storage & TTL Lifecycle
 

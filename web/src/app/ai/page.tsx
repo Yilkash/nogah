@@ -4,7 +4,9 @@ import { useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
+  Check,
   CheckCircle2,
+  Copy,
   ExternalLink,
   Send,
   ShieldAlert,
@@ -65,6 +67,52 @@ const EXAMPLE_PROMPTS = [
   },
 ];
 
+interface X402ChallengeState {
+  busy: boolean;
+  step: 'idle' | 'challenge' | 'quoted';
+  httpStatus?: number;
+  error?: string;
+  resourceUrl?: string;
+  payment?: {
+    id: string;
+    amountNgn: number;
+    bankName: string;
+    accountNumber: string;
+    accountName: string;
+    accountVerifiedLive?: boolean;
+    rateNgnPerUsd: number;
+    destinationBaseUsdc: number;
+  };
+  firstAccept?: Record<string, unknown>;
+  quotedHint?: {
+    errorReason: string;
+    depositAddress: string;
+    depositMemo?: string;
+    amountInFormatted: string;
+    symbol: string;
+    timeEstimateSeconds: number;
+    refundDeadline: string;
+  };
+  operationToken?: string;
+}
+
+const X402_ORIGIN_OPTIONS = [
+  { id: 'stellar-xlm', label: 'Stellar XLM (MEMO)', sampleRefund: 'GBNYBOHANBEPFPXCPK2WDP4I6BV5XHIS5XNAQDCMRMO72B52V4MYJSED' },
+  { id: 'stellar-usdc', label: 'Stellar USDC (MEMO)', sampleRefund: 'GBNYBOHANBEPFPXCPK2WDP4I6BV5XHIS5XNAQDCMRMO72B52V4MYJSED' },
+  { id: 'arbitrum-usdc', label: 'Arbitrum USDC', sampleRefund: '0xc2eC7f941DA344A70203Efd433185A92641E4C1d' },
+  { id: 'base-usdc', label: 'Base USDC', sampleRefund: '0xc2eC7f941DA344A70203Efd433185A92641E4C1d' },
+  { id: 'solana-usdc', label: 'Solana USDC', sampleRefund: 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA' },
+  { id: 'near-usdc', label: 'NEAR USDC', sampleRefund: 'nogah-agent.near' },
+] as const;
+
+const X402_SAMPLE_BANKS = [
+  { code: '100004', name: 'OPay' },
+  { code: '000013', name: 'GTBank' },
+  { code: '090267', name: 'Kuda Bank' },
+  { code: '000014', name: 'Access Bank' },
+  { code: '000015', name: 'Zenith Bank' },
+];
+
 const INITIAL_SPENT_TODAY_XLM = 10;
 
 export default function AiGuardPage() {
@@ -87,6 +135,104 @@ export default function AiGuardPage() {
 
   const [simBusy, setSimBusy] = useState<string | null>(null);
   const [simResults, setSimResults] = useState<Record<string, SimResult>>({});
+
+  const [x402Origin, setX402Origin] = useState<(typeof X402_ORIGIN_OPTIONS)[number]['id']>('stellar-xlm');
+  const [x402BankCode, setX402BankCode] = useState('100004');
+  const [x402AccountNumber, setX402AccountNumber] = useState('0000000000');
+  const [x402AmountNgn, setX402AmountNgn] = useState('3500');
+  const [x402RefundTo, setX402RefundTo] = useState(
+    'GBNYBOHANBEPFPXCPK2WDP4I6BV5XHIS5XNAQDCMRMO72B52V4MYJSED'
+  );
+  const [x402State, setX402State] = useState<X402ChallengeState>({ busy: false, step: 'idle' });
+  const [copiedCurl, setCopiedCurl] = useState(false);
+
+  async function handleX402Challenge(e: React.FormEvent) {
+    e.preventDefault();
+    setX402State({ busy: true, step: 'idle' });
+    try {
+      const res = await fetch('/api/x402/pay', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          amountNgn: Number(x402AmountNgn),
+          bankCode: x402BankCode,
+          accountNumber: x402AccountNumber.trim(),
+          origin: x402Origin,
+        }),
+      });
+      const data = await res.json();
+      if (res.status !== 402 || !Array.isArray(data.accepts)) {
+        setX402State({
+          busy: false,
+          step: 'idle',
+          httpStatus: res.status,
+          error: data.error || 'Could not create x402 challenge.',
+        });
+        return;
+      }
+      setX402State({
+        busy: false,
+        step: 'challenge',
+        httpStatus: res.status,
+        resourceUrl: data.resource?.url,
+        payment: data.payment,
+        firstAccept: data.accepts[0],
+      });
+    } catch (err) {
+      setX402State({
+        busy: false,
+        step: 'idle',
+        error: err instanceof Error ? err.message : 'Request failed.',
+      });
+    }
+  }
+
+  async function handleX402MintQuote() {
+    if (!x402State.payment?.id || !x402State.resourceUrl || !x402State.firstAccept) return;
+    setX402State((prev) => ({ ...prev, busy: true, error: undefined }));
+    try {
+      const sigObj = {
+        x402Version: 2,
+        resource: { url: x402State.resourceUrl },
+        accepted: x402State.firstAccept,
+        payload: {
+          type: 'quote',
+          refundTo: x402RefundTo.trim(),
+          slippageTolerance: 100,
+        },
+      };
+      const sigB64 = btoa(JSON.stringify(sigObj));
+      const res = await fetch(`/api/x402/pay/${x402State.payment.id}`, {
+        method: 'POST',
+        headers: { 'PAYMENT-SIGNATURE': sigB64 },
+      });
+      const data = await res.json();
+      if (res.status !== 402 || !data.settlementHint) {
+        setX402State((prev) => ({
+          ...prev,
+          busy: false,
+          httpStatus: res.status,
+          error: data.message || data.error || data.errorReason || 'Failed to mint live deposit quote.',
+        }));
+        return;
+      }
+      const quotedAccept = data.accepts?.[0];
+      setX402State((prev) => ({
+        ...prev,
+        busy: false,
+        step: 'quoted',
+        httpStatus: res.status,
+        quotedHint: data.settlementHint,
+        operationToken: quotedAccept?.extra?.operationToken,
+      }));
+    } catch (err) {
+      setX402State((prev) => ({
+        ...prev,
+        busy: false,
+        error: err instanceof Error ? err.message : 'Quote request failed.',
+      }));
+    }
+  }
 
   async function handleParse(e?: React.FormEvent, overridePrompt?: string) {
     if (e) e.preventDefault();
@@ -562,6 +708,265 @@ export default function AiGuardPage() {
           </div>
         </section>
       </div>
+
+      {/* Cross-Chain AI Agent x402 v2 + NEAR Intents Live Lab */}
+      <section className="coral-stock mt-6 p-6 sm:p-7">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="max-w-2xl">
+            <h2 className="font-display text-xl" style={{ color: 'var(--color-print)' }}>
+              Cross-chain AI agent payouts (`x402` v2 + NEAR Intents)
+            </h2>
+            <p className="mt-1 text-sm" style={{ color: 'var(--color-muted)' }}>
+              Implements the merged <code className="fig">x402-foundation/x402#3370</code>{' '}
+              <code className="fig">exact</code> + <code className="fig">near-intents</code>{' '}
+              (<code className="fig">upfront</code>) spec. Autonomous agents holding Stellar XLM/USDC,
+              Arbitrum, Base, Solana, or NEAR USDC can pay any verified Nigerian bank via{' '}
+              <code className="fig">HTTP 402</code> with zero signup and{' '}
+              <code className="fig">depositMemo</code> support.
+            </p>
+          </div>
+          <a
+            href="/api/x402/supported"
+            target="_blank"
+            rel="noreferrer"
+            className="coral-btn-card shrink-0 inline-flex items-center gap-1.5"
+            style={{ minHeight: 36, padding: '0 14px', fontSize: '0.8125rem' }}
+          >
+            GET /api/x402/supported
+            <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+        </div>
+
+        <form onSubmit={handleX402Challenge} className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <label className="block">
+            <span className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
+              Agent origin chain
+            </span>
+            <select
+              value={x402Origin}
+              onChange={(e) => {
+                const next = e.target.value as (typeof X402_ORIGIN_OPTIONS)[number]['id'];
+                setX402Origin(next);
+                const spec = X402_ORIGIN_OPTIONS.find((o) => o.id === next);
+                if (spec) setX402RefundTo(spec.sampleRefund);
+              }}
+              className="mt-1.5 w-full rounded-[6px] border px-3 py-2 text-sm"
+              style={{
+                background: 'var(--color-paper)',
+                borderColor: 'var(--color-rule-2)',
+                color: 'var(--color-print)',
+              }}
+            >
+              {X402_ORIGIN_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="block">
+            <span className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
+              Nigerian bank
+            </span>
+            <select
+              value={x402BankCode}
+              onChange={(e) => setX402BankCode(e.target.value)}
+              className="mt-1.5 w-full rounded-[6px] border px-3 py-2 text-sm"
+              style={{
+                background: 'var(--color-paper)',
+                borderColor: 'var(--color-rule-2)',
+                color: 'var(--color-print)',
+              }}
+            >
+              {X402_SAMPLE_BANKS.map((b) => (
+                <option key={b.code} value={b.code}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="block">
+            <span className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
+              10-digit NUBAN (or 0000000000 demo)
+            </span>
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={10}
+              placeholder="0000000000"
+              value={x402AccountNumber}
+              onChange={(e) => setX402AccountNumber(e.target.value.replace(/\D/g, '').slice(0, 10))}
+              className="fig mt-1.5 w-full rounded-[6px] border px-3 py-2 text-sm"
+              style={{
+                background: 'var(--color-paper)',
+                borderColor: 'var(--color-rule-2)',
+                color: 'var(--color-print)',
+              }}
+            />
+          </label>
+
+          <label className="block">
+            <span className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
+              Amount (NGN, ₦2k–₦50k)
+            </span>
+            <input
+              type="number"
+              min={2000}
+              max={50000}
+              step={100}
+              value={x402AmountNgn}
+              onChange={(e) => setX402AmountNgn(e.target.value)}
+              className="fig mt-1.5 w-full rounded-[6px] border px-3 py-2 text-sm"
+              style={{
+                background: 'var(--color-paper)',
+                borderColor: 'var(--color-rule-2)',
+                color: 'var(--color-print)',
+              }}
+            />
+          </label>
+
+          <label className="block sm:col-span-2 lg:col-span-3">
+            <span className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
+              Origin refundTo address (used in Step 2 quote)
+            </span>
+            <input
+              type="text"
+              value={x402RefundTo}
+              onChange={(e) => setX402RefundTo(e.target.value)}
+              className="fig mt-1.5 w-full rounded-[6px] border px-3 py-2 text-xs"
+              style={{
+                background: 'var(--color-paper)',
+                borderColor: 'var(--color-rule-2)',
+                color: 'var(--color-print)',
+              }}
+            />
+          </label>
+
+          <div className="flex items-end">
+            <button
+              type="submit"
+              disabled={x402State.busy || x402AccountNumber.length !== 10}
+              className="coral-btn-primary w-full"
+              style={{ minHeight: 40, fontSize: '0.875rem' }}
+            >
+              {x402State.busy && x402State.step === 'idle'
+                ? 'Verifying NUBAN…'
+                : 'Step 1: Get HTTP 402'}
+            </button>
+          </div>
+        </form>
+
+        {x402State.error ? (
+          <div
+            className="mt-4 rounded-[6px] border px-3.5 py-2.5 text-xs"
+            style={{
+              background: 'var(--color-paper)',
+              borderColor: 'var(--color-paid)',
+              color: 'var(--color-paid)',
+            }}
+          >
+            {x402State.error}
+          </div>
+        ) : null}
+
+        {x402State.step !== 'idle' && x402State.payment ? (
+          <div
+            className="mt-5 rounded-[6px] border p-4 text-xs space-y-3"
+            style={{
+              background: 'var(--color-paper)',
+              borderColor: 'var(--color-rule-2)',
+              color: 'var(--color-print)',
+            }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 font-semibold">
+                <CheckCircle2 className="h-4 w-4 shrink-0" style={{ color: 'var(--color-board)' }} />
+                <span>
+                  HTTP {x402State.httpStatus} PAYMENT-REQUIRED · Verified Payee:{' '}
+                  {x402State.payment.accountName} ({x402State.payment.bankName})
+                </span>
+              </div>
+              <span className="fig" style={{ color: 'var(--color-muted)' }}>
+                ₦{x402State.payment.amountNgn.toLocaleString('en-NG')} ≈ $
+                {x402State.payment.destinationBaseUsdc.toFixed(2)} Base USDC (@ ₦
+                {x402State.payment.rateNgnPerUsd.toLocaleString('en-NG')}/USD)
+              </span>
+            </div>
+
+            {x402State.step === 'challenge' ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3" style={{ borderColor: 'var(--color-rule)' }}>
+                <div style={{ color: 'var(--color-muted)' }}>
+                  Unquoted challenge ready (<code className="fig">payTo: &quot;x402:unresolved&quot;</code>,{' '}
+                  <code className="fig">bindingMode: &quot;instrument&quot;</code>,{' '}
+                  <code className="fig">assetDeliveryMethod: &quot;near-intents&quot;</code>).
+                </div>
+                <button
+                  type="button"
+                  disabled={x402State.busy}
+                  onClick={() => void handleX402MintQuote()}
+                  className="coral-btn-card shrink-0"
+                  style={{ minHeight: 36, padding: '0 14px', fontSize: '0.8125rem' }}
+                >
+                  {x402State.busy ? 'Allocating live route…' : 'Step 2: Send type:"quote" → Live Deposit'}
+                </button>
+              </div>
+            ) : null}
+
+            {x402State.step === 'quoted' && x402State.quotedHint ? (
+              <div className="space-y-1.5 border-t pt-3 fig" style={{ borderColor: 'var(--color-rule)' }}>
+                <div>
+                  <span style={{ color: 'var(--color-muted)' }}>Exact origin deposit: </span>
+                  <strong>
+                    {x402State.quotedHint.amountInFormatted} {x402State.quotedHint.symbol}
+                  </strong>{' '}
+                  (~{x402State.quotedHint.timeEstimateSeconds}s via 1Click)
+                </div>
+                <div className="break-all">
+                  <span style={{ color: 'var(--color-muted)' }}>payTo (1Click depositAddress): </span>
+                  {x402State.quotedHint.depositAddress}
+                </div>
+                {x402State.quotedHint.depositMemo ? (
+                  <div>
+                    <span style={{ color: 'var(--color-muted)' }}>extra.depositMemo (MEMO_TEXT): </span>
+                    <strong>{x402State.quotedHint.depositMemo}</strong>
+                  </div>
+                ) : null}
+                <div className="break-all">
+                  <span style={{ color: 'var(--color-muted)' }}>extra.operationToken (RFC 8785 JCS): </span>
+                  {x402State.operationToken}
+                </div>
+                <div>
+                  <span style={{ color: 'var(--color-muted)' }}>extra.refundDeadline: </span>
+                  {x402State.quotedHint.refundDeadline}
+                </div>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs" style={{ color: 'var(--color-muted)' }}>
+          <span>
+            CLI test: <code className="fig">curl -i -X POST /api/x402/pay -H &apos;content-type: application/json&apos; -d &apos;&#123;&quot;amountNgn&quot;:3500,&quot;bankCode&quot;:&quot;100004&quot;,&quot;accountNumber&quot;:&quot;0000000000&quot;,&quot;origin&quot;:&quot;stellar-xlm&quot;&#125;&apos;</code>
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              const originUrl = typeof window !== 'undefined' ? window.location.origin : 'https://nogah.xyz';
+              const cmd = `curl -i -X POST ${originUrl}/api/x402/pay -H 'content-type: application/json' -d '{"amountNgn":${Number(x402AmountNgn) || 3500},"bankCode":"${x402BankCode}","accountNumber":"${x402AccountNumber || '0000000000'}","origin":"${x402Origin}"}'`;
+              void navigator.clipboard.writeText(cmd);
+              setCopiedCurl(true);
+              setTimeout(() => setCopiedCurl(false), 1800);
+            }}
+            className="inline-flex items-center gap-1 underline-offset-4 hover:underline"
+            style={{ color: 'var(--color-print)' }}
+          >
+            {copiedCurl ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+            {copiedCurl ? 'Copied curl' : 'Copy curl'}
+          </button>
+        </div>
+      </section>
     </div>
   );
 }

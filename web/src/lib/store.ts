@@ -51,11 +51,33 @@ export interface StoredOrder {
   createdAt: string;
 }
 
+export interface StoredX402Payment {
+  id: string;
+  amountNgn: number;
+  bankCode: string;
+  bankName: string;
+  accountNumber: string;
+  accountName: string;
+  rateNgnPerUsd: number;
+  destinationBaseUsdcMinor: string;
+  switchReference?: string;
+  switchDepositAddress?: string;
+  originNetworkFilter?: string;
+  status: 'unquoted' | 'quoted' | 'settled' | 'failed';
+  originNetwork?: string;
+  originTxHash?: string;
+  destinationTxHash?: string;
+  createdAt: string;
+  settledAt?: string;
+}
+
 export interface NogahDatabase {
   handles: StoredHandle[];
   shops: MerchantShop[];
   orders: StoredOrder[];
   processedWebhooks: string[];
+  x402Payments: StoredX402Payment[];
+  x402ConsumedKeys: string[];
 }
 
 function resolveDataDir(): string {
@@ -223,6 +245,8 @@ function createSeedDatabase(): NogahDatabase {
       },
     ],
     processedWebhooks: [],
+    x402Payments: [],
+    x402ConsumedKeys: [],
   };
 }
 
@@ -255,6 +279,8 @@ export function readDb(): NogahDatabase {
     shops: Array.isArray(parsed.shops) ? parsed.shops : seed.shops,
     orders: Array.isArray(parsed.orders) ? parsed.orders : seed.orders,
     processedWebhooks: Array.isArray(parsed.processedWebhooks) ? parsed.processedWebhooks : [],
+    x402Payments: Array.isArray(parsed.x402Payments) ? parsed.x402Payments : [],
+    x402ConsumedKeys: Array.isArray(parsed.x402ConsumedKeys) ? parsed.x402ConsumedKeys : [],
   };
 }
 
