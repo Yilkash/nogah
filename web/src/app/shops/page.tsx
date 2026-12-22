@@ -1,23 +1,22 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowUpRight,
   Check,
-  ChevronDown,
   Code2,
   Copy,
   Link2,
   Plus,
   Printer,
   QrCode,
-  Search,
   ShoppingBag,
   X,
 } from 'lucide-react';
 import { QrCodeBox } from '@/components/qr-code-box';
 import { PaginationBar } from '@/components/pagination-bar';
+import { CustomSelect } from '@/components/custom-select';
 import { useStellarWallet } from '@/components/stellar-wallet-provider';
 import { buildSep7Uri, shortKey } from '@/lib/stellar';
 
@@ -101,14 +100,6 @@ export default function ShopsStudioPage() {
   const [copiedUri, setCopiedUri] = useState(false);
   const CATALOG_PAGE_SIZE = 3;
 
-  // Scalable searchable shop picker dropdown (handles 1 to 100+ shops cleanly)
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [shopSearch, setShopSearch] = useState('');
-  const [pickerPage, setPickerPage] = useState(1);
-  const PICKER_PAGE_SIZE = 5;
-  const pickerRef = useRef<HTMLDivElement>(null);
-  const pickerSearchRef = useRef<HTMLInputElement>(null);
-
   // Create shop form
   const [showCreate, setShowCreate] = useState(false);
   const [name, setName] = useState('');
@@ -145,42 +136,7 @@ export default function ShopsStudioPage() {
     if (address && !payoutAddress) setPayoutAddress(address);
   }, [address, payoutAddress]);
 
-  useEffect(() => {
-    if (!pickerOpen) return;
-    const raf = window.requestAnimationFrame(() => pickerSearchRef.current?.focus());
-    const onDown = (e: MouseEvent) => {
-      if (pickerRef.current && !pickerRef.current.contains(e.target as Node)) {
-        setPickerOpen(false);
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setPickerOpen(false);
-    };
-    document.addEventListener('mousedown', onDown);
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.cancelAnimationFrame(raf);
-      document.removeEventListener('mousedown', onDown);
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [pickerOpen]);
-
   const activeShop = shops.find((s) => s.slug === selectedSlug) || shops[0] || null;
-  const filteredShops = useMemo(() => {
-    const q = shopSearch.trim().toLowerCase();
-    if (!q) return shops;
-    return shops.filter((s) =>
-      `${s.name} ${s.handle} ${s.city} ${s.category}`.toLowerCase().includes(q)
-    );
-  }, [shops, shopSearch]);
-  const pagedPickerShops = useMemo(
-    () =>
-      filteredShops.slice(
-        (pickerPage - 1) * PICKER_PAGE_SIZE,
-        pickerPage * PICKER_PAGE_SIZE
-      ),
-    [filteredShops, pickerPage]
-  );
   const leadProduct = activeShop?.products[0];
 
   const embedSnippet = activeShop
@@ -270,7 +226,6 @@ export default function ShopsStudioPage() {
           onClick={() => {
             setShowCreate((v) => !v);
             setCreateErr(null);
-            setPickerOpen(false);
           }}
           className="coral-btn-card shrink-0"
           style={{ minHeight: 38, padding: '0 16px', fontSize: '0.8125rem' }}
@@ -279,6 +234,31 @@ export default function ShopsStudioPage() {
           <span>{showCreate ? 'Cancel' : 'New shop'}</span>
         </button>
       </div>
+
+      {/* Prominent Left-Aligned Searchable Shop Dropdown (TekPay ShopPicker Placement) */}
+      {!showCreate && activeShop ? (
+        <div className="no-print max-w-[360px]">
+          <CustomSelect
+            id="my-shop-switcher"
+            ariaLabel="Select active shop"
+            value={activeShop.slug}
+            searchable={shops.length >= 4}
+            minHeight={48}
+            onChange={(nextSlug) => {
+              setSelectedSlug(nextSlug);
+              setCatalogPage(1);
+            }}
+            options={shops.map((s) => ({
+              value: s.slug,
+              badge: shopInitials(s.name),
+              label: s.name,
+              sublabel: `@${s.handle} · ${s.products.length} item${s.products.length === 1 ? '' : 's'}`,
+              rightTag: shops.length > 1 ? `${shops.length} shops` : undefined,
+              searchText: `${s.name} ${s.handle} ${s.city} ${s.category}`,
+            }))}
+          />
+        </div>
+      ) : null}
 
       {/* Inline Create Shop Card (Cleanly takes focus when open) */}
       {showCreate ? (
@@ -406,10 +386,10 @@ export default function ShopsStudioPage() {
         </form>
       ) : activeShop ? (
         <>
-          {/* Block 1: Calm Storefront Identity + Built-in Discoverable Shop Switcher */}
-          <section className="no-print coral-stock">
+          {/* Block 1: Calm Storefront Identity + 3-Metric Strip */}
+          <section className="no-print coral-stock overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-5">
-              <div ref={pickerRef} className="relative flex items-center gap-3.5 min-w-0">
+              <div className="flex items-center gap-3.5 min-w-0">
                 <span
                   className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full font-display text-sm font-semibold"
                   style={{ background: 'var(--color-paper-2)', color: 'var(--color-ink)' }}
@@ -424,161 +404,17 @@ export default function ShopsStudioPage() {
                     >
                       {activeShop.name}
                     </h2>
-                    <button
-                      type="button"
-                      aria-haspopup="listbox"
-                      aria-expanded={pickerOpen}
-                      onClick={() => {
-                        setPickerOpen((v) => !v);
-                        setShopSearch('');
-                        setPickerPage(1);
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors hover:bg-[#e7ebf0] cursor-pointer"
-                      style={{
-                        background: 'var(--color-paper-2)',
-                        borderColor: pickerOpen ? 'var(--color-ink-2)' : 'var(--color-rule-2)',
-                        color: 'var(--color-ink)',
-                      }}
-                    >
-                      <span>Switch shop</span>
-                      {shops.length > 1 ? (
-                        <span className="fig opacity-70">({shops.length})</span>
-                      ) : null}
-                      <ChevronDown
-                        className={`h-3.5 w-3.5 shrink-0 transition-transform ${pickerOpen ? 'rotate-180' : ''}`}
-                      />
-                    </button>
+                    {activeShop.verified ? (
+                      <span className="coral-stamp text-[11px]">
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+                        <span>Live</span>
+                      </span>
+                    ) : null}
                   </div>
                   <p className="fig mt-0.5 text-xs truncate" style={{ color: 'var(--color-muted)' }}>
                     {activeShop.federationAddress}
                   </p>
                 </div>
-
-                {pickerOpen ? (
-                  <div
-                    role="listbox"
-                    aria-label="Switch shop"
-                    className="coral-stock absolute left-0 top-full z-[320] mt-2.5 w-[310px] overflow-hidden"
-                    style={{ boxShadow: '0 14px 36px rgba(15, 23, 42, 0.12)' }}
-                  >
-                    <div
-                      className="flex items-center gap-2 border-b px-3.5 py-2.5"
-                      style={{ borderColor: 'var(--color-rule)' }}
-                    >
-                      <Search className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--color-muted)' }} />
-                      <input
-                        ref={pickerSearchRef}
-                        type="text"
-                        value={shopSearch}
-                        onChange={(e) => {
-                          setShopSearch(e.target.value);
-                          setPickerPage(1);
-                        }}
-                        placeholder={`Search ${shops.length} shops…`}
-                        className="w-full min-w-0 bg-transparent text-xs outline-none focus:outline-none"
-                        style={{ color: 'var(--color-ink)' }}
-                      />
-                      {shopSearch ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setShopSearch('');
-                            setPickerPage(1);
-                          }}
-                          aria-label="Clear search"
-                          className="cursor-pointer"
-                          style={{ color: 'var(--color-muted)' }}
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      ) : null}
-                    </div>
-
-                    <div className="p-1.5 space-y-0.5">
-                      {pagedPickerShops.length === 0 ? (
-                        <div className="px-4 py-5 text-center text-xs" style={{ color: 'var(--color-muted)' }}>
-                          No shops match &ldquo;{shopSearch}&rdquo;
-                        </div>
-                      ) : (
-                        pagedPickerShops.map((shop) => {
-                          const selected = shop.slug === activeShop.slug;
-                          return (
-                            <button
-                              key={shop.id}
-                              type="button"
-                              role="option"
-                              aria-selected={selected}
-                              onClick={() => {
-                                setSelectedSlug(shop.slug);
-                                setCatalogPage(1);
-                                setPickerOpen(false);
-                              }}
-                              className="flex w-full items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-left transition-colors hover:bg-[#f2f4f7] cursor-pointer"
-                              style={{
-                                background: selected ? 'var(--color-paper-2)' : undefined,
-                              }}
-                            >
-                              <div className="flex items-center gap-2.5 min-w-0">
-                                <span
-                                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-display text-[10px] font-semibold"
-                                  style={{ background: 'var(--color-cotton)', color: 'var(--color-ink)' }}
-                                >
-                                  {shopInitials(shop.name)}
-                                </span>
-                                <div className="min-w-0">
-                                  <p
-                                    className="truncate text-[13px] font-semibold"
-                                    style={{ color: 'var(--color-ink)' }}
-                                  >
-                                    {shop.name}
-                                  </p>
-                                  <p className="fig truncate text-[11px]" style={{ color: 'var(--color-muted)' }}>
-                                    @{shop.handle} · {shop.products.length} item{shop.products.length === 1 ? '' : 's'}
-                                  </p>
-                                </div>
-                              </div>
-                              {selected ? (
-                                <Check className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--color-ink)' }} />
-                              ) : null}
-                            </button>
-                          );
-                        })
-                      )}
-                    </div>
-
-                    {filteredShops.length > PICKER_PAGE_SIZE ? (
-                      <div className="border-t px-3 py-1.5" style={{ borderColor: 'var(--color-rule)' }}>
-                        <PaginationBar
-                          page={pickerPage}
-                          pageSize={PICKER_PAGE_SIZE}
-                          totalItems={filteredShops.length}
-                          onPageChange={setPickerPage}
-                          compact
-                          label="shops"
-                        />
-                      </div>
-                    ) : null}
-
-                    <div
-                      className="border-t p-2"
-                      style={{ background: 'var(--color-paper)', borderColor: 'var(--color-rule)' }}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPickerOpen(false);
-                          setShowCreate(true);
-                          setCreateErr(null);
-                        }}
-                        className="flex w-full items-center justify-center gap-1.5 rounded-full py-1.5 text-xs font-medium transition-colors hover:bg-[#e7ebf0] cursor-pointer"
-                        style={{ color: 'var(--color-ink)' }}
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                        <span>Create new shop</span>
-                      </button>
-                    </div>
-                  </div>
-                ) : null}
               </div>
 
               <div className="flex shrink-0 items-center gap-2">
