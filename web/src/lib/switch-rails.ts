@@ -13,6 +13,7 @@ export interface AfricanCountryRail {
   name: string;
   currency: string;
   symbol: string;
+  dialCode: string;
   channel: 'BANK' | 'MOBILEMONEY';
   channelLabel: string;
   minFiat: number;
@@ -21,17 +22,61 @@ export interface AfricanCountryRail {
 }
 
 export const AFRICAN_RAILS: AfricanCountryRail[] = [
-  { code: 'NG', name: 'Nigeria', currency: 'NGN', symbol: '₦', channel: 'BANK', channelLabel: 'Bank Transfer', minFiat: 1600, defaultFiat: 16000, approxRatePerUsd: 1500 },
-  { code: 'KE', name: 'Kenya', currency: 'KES', symbol: 'KSh', channel: 'MOBILEMONEY', channelLabel: 'M-Pesa', minFiat: 1350, defaultFiat: 2600, approxRatePerUsd: 129 },
-  { code: 'GH', name: 'Ghana', currency: 'GHS', symbol: '₵', channel: 'MOBILEMONEY', channelLabel: 'MTN MoMo', minFiat: 150, defaultFiat: 300, approxRatePerUsd: 15.2 },
-  { code: 'UG', name: 'Uganda', currency: 'UGX', symbol: 'USh', channel: 'MOBILEMONEY', channelLabel: 'Mobile Money', minFiat: 45000, defaultFiat: 75000, approxRatePerUsd: 3680 },
-  { code: 'TZ', name: 'Tanzania', currency: 'TZS', symbol: 'TSh', channel: 'MOBILEMONEY', channelLabel: 'Mobile Money', minFiat: 29000, defaultFiat: 52000, approxRatePerUsd: 2640 },
-  { code: 'RW', name: 'Rwanda', currency: 'RWF', symbol: 'RF', channel: 'MOBILEMONEY', channelLabel: 'MoMo Pay', minFiat: 15500, defaultFiat: 28000, approxRatePerUsd: 1390 },
-  { code: 'ZM', name: 'Zambia', currency: 'ZMW', symbol: 'ZK', channel: 'MOBILEMONEY', channelLabel: 'Mobile Money', minFiat: 250, defaultFiat: 560, approxRatePerUsd: 27.5 },
-  { code: 'CI', name: "Côte d'Ivoire", currency: 'XOF', symbol: 'CFA', channel: 'MOBILEMONEY', channelLabel: 'Wave / Orange', minFiat: 1000, defaultFiat: 6500, approxRatePerUsd: 615 },
-  { code: 'SN', name: 'Senegal', currency: 'XOF', symbol: 'CFA', channel: 'MOBILEMONEY', channelLabel: 'Wave / Orange', minFiat: 6500, defaultFiat: 12500, approxRatePerUsd: 615 },
-  { code: 'BJ', name: 'Benin', currency: 'XOF', symbol: 'CFA', channel: 'MOBILEMONEY', channelLabel: 'MoMo', minFiat: 6500, defaultFiat: 12500, approxRatePerUsd: 615 },
+  { code: 'NG', name: 'Nigeria', currency: 'NGN', symbol: '₦', dialCode: '+234', channel: 'BANK', channelLabel: 'Bank Transfer', minFiat: 1600, defaultFiat: 16000, approxRatePerUsd: 1500 },
+  { code: 'GH', name: 'Ghana', currency: 'GHS', symbol: '₵', dialCode: '+233', channel: 'MOBILEMONEY', channelLabel: 'MTN / Airtel MoMo', minFiat: 150, defaultFiat: 300, approxRatePerUsd: 15.2 },
+  { code: 'UG', name: 'Uganda', currency: 'UGX', symbol: 'USh', dialCode: '+256', channel: 'MOBILEMONEY', channelLabel: 'MTN / Airtel MoMo', minFiat: 45000, defaultFiat: 75000, approxRatePerUsd: 3680 },
+  { code: 'TZ', name: 'Tanzania', currency: 'TZS', symbol: 'TSh', dialCode: '+255', channel: 'MOBILEMONEY', channelLabel: 'Airtel / Tigo / HaloPesa', minFiat: 29000, defaultFiat: 52000, approxRatePerUsd: 2640 },
+  { code: 'RW', name: 'Rwanda', currency: 'RWF', symbol: 'RF', dialCode: '+250', channel: 'MOBILEMONEY', channelLabel: 'MTN / Airtel MoMo', minFiat: 15500, defaultFiat: 28000, approxRatePerUsd: 1390 },
+  { code: 'KE', name: 'Kenya', currency: 'KES', symbol: 'KSh', dialCode: '+254', channel: 'MOBILEMONEY', channelLabel: 'M-Pesa / Airtel', minFiat: 1350, defaultFiat: 2600, approxRatePerUsd: 129 },
+  { code: 'ZM', name: 'Zambia', currency: 'ZMW', symbol: 'ZK', dialCode: '+260', channel: 'MOBILEMONEY', channelLabel: 'MTN / Airtel / Zamtel', minFiat: 250, defaultFiat: 560, approxRatePerUsd: 27.5 },
+  { code: 'CI', name: "Côte d'Ivoire", currency: 'XOF', symbol: 'CFA', dialCode: '+225', channel: 'MOBILEMONEY', channelLabel: 'Orange / MTN / Moov', minFiat: 1000, defaultFiat: 6500, approxRatePerUsd: 615 },
+  { code: 'SN', name: 'Senegal', currency: 'XOF', symbol: 'CFA', dialCode: '+221', channel: 'MOBILEMONEY', channelLabel: 'Wave / Orange', minFiat: 6500, defaultFiat: 12500, approxRatePerUsd: 615 },
+  { code: 'BJ', name: 'Benin', currency: 'XOF', symbol: 'CFA', dialCode: '+229', channel: 'MOBILEMONEY', channelLabel: 'MTN / Moov MoMo', minFiat: 6500, defaultFiat: 12500, approxRatePerUsd: 615 },
 ];
+
+export const MOMO_PROVIDERS_FALLBACK: Record<string, Array<{ code: string; name: string }>> = {
+  GH: [
+    { code: 'MTN', name: 'MTN' },
+    { code: 'AIRTEL', name: 'AirtelTigo' },
+    { code: 'VODAFONE', name: 'Vodafone Cash' },
+  ],
+  UG: [
+    { code: 'MTN', name: 'MTN MoMo' },
+    { code: 'AIRTEL', name: 'Airtel Money' },
+  ],
+  TZ: [
+    { code: 'AIRTEL', name: 'Airtel Money' },
+    { code: 'TIGO', name: 'Tigo Pesa' },
+    { code: 'HALOPESA', name: 'HaloPesa' },
+    { code: 'VODAFONE', name: 'M-Pesa (Vodacom)' },
+  ],
+  RW: [
+    { code: 'MTN', name: 'MTN MoMo' },
+    { code: 'AIRTEL', name: 'Airtel Money' },
+  ],
+  KE: [
+    { code: 'MPESA', name: 'M-Pesa' },
+    { code: 'AIRTEL', name: 'Airtel Money' },
+  ],
+  ZM: [
+    { code: 'MTN', name: 'MTN MoMo' },
+    { code: 'AIRTEL', name: 'Airtel Money' },
+    { code: 'ZAMTEL', name: 'Zamtel Kwacha' },
+  ],
+  CI: [
+    { code: 'ORANGE', name: 'Orange Money' },
+    { code: 'MTN', name: 'MTN MoMo' },
+    { code: 'MOOV', name: 'Moov Money' },
+  ],
+  SN: [
+    { code: 'WAVE', name: 'Wave' },
+    { code: 'ORANGE', name: 'Orange Money' },
+  ],
+  BJ: [
+    { code: 'MTN', name: 'MTN MoMo' },
+    { code: 'MOOV', name: 'Moov Money' },
+  ],
+};
 
 export const NIGERIAN_BANKS_FALLBACK = [
   { code: '000013', name: 'Guaranty Trust Bank (GTBank)' },
@@ -247,12 +292,52 @@ export async function getStellarFiatQuote(params: {
   };
 }
 
+const cachedProviders = new Map<
+  string,
+  { list: Array<{ code: string; name: string }>; expiresAt: number }
+>();
+
+export async function getMobileMoneyProviders(
+  countryCode: string
+): Promise<{ live: boolean; providers: Array<{ code: string; name: string }> }> {
+  const code = (countryCode || 'GH').trim().toUpperCase();
+  const fallback = MOMO_PROVIDERS_FALLBACK[code] || [];
+  const now = Date.now();
+  const cached = cachedProviders.get(code);
+  if (cached && cached.expiresAt > now) {
+    return { live: true, providers: cached.list };
+  }
+  if (!isSwitchConfigured()) {
+    return { live: false, providers: fallback };
+  }
+  try {
+    const list = await callSwitch<Array<{ code?: string; name?: string }>>(
+      'GET',
+      `/institution?country=${encodeURIComponent(code)}&type=MOBILEMONEY`
+    );
+    if (Array.isArray(list) && list.length > 0) {
+      const normalized = list
+        .filter((i) => i.code && i.name)
+        .map((i) => ({ code: String(i.code).trim(), name: String(i.name).trim() }));
+      if (normalized.length > 0) {
+        cachedProviders.set(code, { list: normalized, expiresAt: now + 10 * 60_000 });
+        return { live: true, providers: normalized };
+      }
+    }
+  } catch {
+    // Use fallback cleanly
+  }
+  return { live: false, providers: fallback };
+}
+
 export async function initiateStellarOnramp(params: {
   amount: number;
   country?: string;
   stellarAddress: string;
   targetAsset?: StellarIntentAsset;
   holderName?: string;
+  mobileNetwork?: string;
+  mobileNumber?: string;
 }) {
   if (!isStellarPublicKey(params.stellarAddress)) {
     throw new Error('A valid Stellar Mainnet public key (G…) is required to settle funds.');
@@ -270,6 +355,24 @@ export async function initiateStellarOnramp(params: {
     throw new Error(
       `Maximum single deposit in ${rail.name} is ${rail.symbol}${Math.round(maxLocal).toLocaleString()}.`
     );
+  }
+
+  let normalizedPhone = '';
+  let normalizedNetwork = '';
+  if (rail.channel === 'MOBILEMONEY') {
+    normalizedNetwork = (params.mobileNetwork || '').trim().toUpperCase();
+    const rawPhone = (params.mobileNumber || '').replace(/[^\d+]/g, '').trim();
+    if (!normalizedNetwork) {
+      throw new Error(`Select a Mobile Money network for ${rail.name} (e.g. MTN, Airtel).`);
+    }
+    if (!rawPhone || rawPhone.replace(/\D/g, '').length < 8) {
+      throw new Error(
+        `Enter your ${rail.name} Mobile Money phone number (e.g. ${rail.dialCode}…).`
+      );
+    }
+    normalizedPhone = rawPhone.startsWith('+')
+      ? rawPhone
+      : `${rail.dialCode}${rawPhone.replace(/^0+/, '')}`;
   }
 
   const reference = randomUUID();
@@ -299,6 +402,27 @@ export async function initiateStellarOnramp(params: {
     }
 
     // Step 2: Initiate live Switch on-ramp settling Base USDC straight into 1Click's deposit address
+    const switchPayload: Record<string, unknown> = {
+      country: rail.code,
+      currency: rail.currency,
+      asset: settlementAsset,
+      channel: rail.channel,
+      amount: params.amount,
+      reference,
+      exact_output: false,
+      beneficiary: {
+        holder_type: 'INDIVIDUAL',
+        holder_name: sanitizeHolderName(params.holderName, 'Nogah Customer'),
+        wallet_address: intentDepositAddress,
+      },
+    };
+    if (rail.channel === 'MOBILEMONEY') {
+      switchPayload.payer = {
+        mobile_network: normalizedNetwork,
+        mobile_number: normalizedPhone,
+      };
+    }
+
     const data = await callSwitch<{
       reference?: string;
       rate?: number;
@@ -313,21 +437,9 @@ export async function initiateStellarOnramp(params: {
         payment_url?: string;
         checkout_url?: string;
         expires_at?: string;
+        note?: string[];
       };
-    }>('POST', '/onramp/initiate', {
-      country: rail.code,
-      currency: rail.currency,
-      asset: settlementAsset,
-      channel: rail.channel,
-      amount: params.amount,
-      reference,
-      exact_output: false,
-      beneficiary: {
-        holder_type: 'INDIVIDUAL',
-        holder_name: sanitizeHolderName(params.holderName, 'Nogah Customer'),
-        wallet_address: intentDepositAddress,
-      },
-    });
+    }>('POST', '/onramp/initiate', switchPayload);
 
     const paymentUrl =
       data.deposit?.payment_url ||
@@ -335,9 +447,12 @@ export async function initiateStellarOnramp(params: {
       data.payment_url ||
       data.checkout_url ||
       null;
+    const notes = Array.isArray(data.deposit?.note)
+      ? data.deposit.note.map(String).filter(Boolean)
+      : [];
 
-    if (!data.deposit?.account_number && !paymentUrl) {
-      throw new Error('Switch did not return bank deposit instructions or a checkout link.');
+    if (!data.deposit?.account_number && !paymentUrl && notes.length === 0) {
+      throw new Error('Switch did not return bank or mobile money deposit instructions.');
     }
 
     return {
@@ -347,7 +462,11 @@ export async function initiateStellarOnramp(params: {
       targetAsset,
       country: rail.code,
       currency: rail.currency,
-      channelLabel: rail.channelLabel,
+      channel: rail.channel,
+      channelLabel: rail.channel === 'MOBILEMONEY' ? `${normalizedNetwork} Mobile Money` : rail.channelLabel,
+      mobileNetwork: normalizedNetwork || null,
+      mobileNumber: normalizedPhone || null,
+      notes,
       sourceAmount: data.source?.amount ?? params.amount,
       estimatedOutput: Number(intent.amountOutFormatted || quote.destinationAmount),
       estimatedUsdc:
@@ -355,7 +474,7 @@ export async function initiateStellarOnramp(params: {
           ? Number(intent.amountOutFormatted || quote.destinationAmount)
           : Number(data.destination?.amount || estBaseUsdc),
       rate: data.rate ?? quote.rate,
-      bankName: data.deposit?.bank_name || 'Switch Partner Bank',
+      bankName: data.deposit?.bank_name || (rail.channel === 'MOBILEMONEY' ? `${normalizedNetwork} Mobile Money` : 'Switch Partner Bank'),
       accountNumber: data.deposit?.account_number || '',
       accountName: data.deposit?.account_name || 'Nogah Settlement',
       paymentUrl,
@@ -373,7 +492,11 @@ export async function initiateStellarOnramp(params: {
     targetAsset,
     country: rail.code,
     currency: rail.currency,
+    channel: rail.channel,
     channelLabel: rail.channelLabel,
+    mobileNetwork: normalizedNetwork || null,
+    mobileNumber: normalizedPhone || null,
+    notes: [],
     sourceAmount: params.amount,
     estimatedOutput: quote.destinationAmount,
     estimatedUsdc: quote.destinationAmount,
@@ -382,7 +505,7 @@ export async function initiateStellarOnramp(params: {
       rail.channel === 'BANK'
         ? 'Sandbox Preview (Set SWITCH_API_KEY for live bank)'
         : `${rail.channelLabel} Sandbox Preview`,
-    accountNumber: 'PREVIEW-DO-NOT-SEND',
+    accountNumber: rail.channel === 'BANK' ? 'PREVIEW-DO-NOT-SEND' : '',
     accountName: `Nogah Sandbox / ${sanitizeHolderName(params.holderName, 'Demo User')}`,
     paymentUrl: null,
     destinationStellar: params.stellarAddress.trim(),

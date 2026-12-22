@@ -295,16 +295,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <Link
                       key={item.href}
                       href={item.href}
-                      className="flex items-center justify-between rounded-[8px] px-3 py-2 text-sm font-medium transition-colors"
+                      className="flex items-center justify-between rounded-[6px] border px-3 py-2 text-sm font-medium transition-colors"
                       style={{
-                        background: active ? 'var(--color-paper-2)' : 'transparent',
+                        background: active ? 'var(--color-accent-wash)' : 'transparent',
+                        borderColor: active ? 'var(--color-rule-2)' : 'transparent',
                         color: active ? 'var(--color-ink)' : 'var(--color-muted)',
                       }}
                     >
                       <span className="flex items-center gap-3">
                         <Icon
                           className="h-4 w-4"
-                          style={{ color: active ? 'var(--color-accent-2)' : 'var(--color-muted)' }}
+                          style={{ color: active ? 'var(--color-accent)' : 'var(--color-muted)' }}
                         />
                         {item.label}
                       </span>

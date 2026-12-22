@@ -384,16 +384,22 @@ export default function ProofPage() {
             </button>
           </div>
           {fedResult ? (
-            <pre
-              className="fig mt-3 overflow-x-auto rounded-[6px] border p-3.5 text-xs leading-relaxed"
-              style={{
-                background: 'var(--color-paper)',
-                borderColor: 'var(--color-rule)',
-                color: 'var(--color-print)',
-              }}
-            >
-              {JSON.stringify(fedResult, null, 2)}
-            </pre>
+            <div className="cobalt-code mt-3 overflow-hidden">
+              <div
+                className="flex items-center justify-between border-b px-4 py-2 text-[11px]"
+                style={{
+                  background: 'var(--color-graphite-2)',
+                  borderColor: 'var(--color-board-rule)',
+                  color: 'var(--color-graphite-muted)',
+                }}
+              >
+                <span>GET /api/federation?q={fedQuery}</span>
+                <span style={{ color: 'var(--color-accent-light)' }}>200 OK · SEP-2 JSON</span>
+              </div>
+              <pre className="overflow-x-auto p-3.5 text-xs leading-relaxed">
+                {JSON.stringify(fedResult, null, 2)}
+              </pre>
+            </div>
           ) : null}
         </section>
       ) : null}

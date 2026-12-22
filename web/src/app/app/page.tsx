@@ -38,6 +38,8 @@ interface CountryRail {
   name: string;
   currency: string;
   symbol: string;
+  dialCode?: string;
+  channel?: 'BANK' | 'MOBILEMONEY';
   channelLabel: string;
   minFiat: number;
   defaultFiat: number;
@@ -49,7 +51,11 @@ interface DepositInstructions {
   targetAsset: RampAsset;
   country: string;
   currency: string;
+  channel?: 'BANK' | 'MOBILEMONEY';
   channelLabel?: string;
+  mobileNetwork?: string | null;
+  mobileNumber?: string | null;
+  notes?: string[];
   sourceAmount: number;
   estimatedOutput: number;
   estimatedUsdc: number;
@@ -134,6 +140,9 @@ function WalletAppInner() {
   const [depCountry, setDepCountry] = useState(initialCountryParam || 'NG');
   const [depAmount, setDepAmount] = useState(initialAmountParam || '16000');
   const [depAsset, setDepAsset] = useState<RampAsset>('USDC');
+  const [momoProviders, setMomoProviders] = useState<Array<{ code: string; name: string }>>([]);
+  const [depMobileNetwork, setDepMobileNetwork] = useState('');
+  const [depMobileNumber, setDepMobileNumber] = useState('');
   const [depQuote, setDepQuote] = useState<{
     live: boolean;
     destinationAmount: number;
@@ -285,6 +294,27 @@ function WalletAppInner() {
       active = false;
     };
   }, [depCountry, depAmount, depAsset]);
+
+  // Live Mobile Money providers when a non-Nigeria corridor is selected
+  useEffect(() => {
+    if (depCountry === 'NG') {
+      setMomoProviders([]);
+      setDepMobileNetwork('');
+      return;
+    }
+    let active = true;
+    fetch(`/api/switch/providers?country=${encodeURIComponent(depCountry)}`)
+      .then((r) => r.json())
+      .then((d) => {
+        if (!active || !d.ok || !Array.isArray(d.providers)) return;
+        setMomoProviders(d.providers);
+        setDepMobileNetwork(d.providers[0]?.code || '');
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [depCountry]);
 
   // Live SEP-2 Payee Resolution
   useEffect(() => {
@@ -564,6 +594,8 @@ function WalletAppInner() {
           country: depCountry,
           targetAsset: depAsset,
           amount: Number(depAmount),
+          mobileNetwork: depCountry !== 'NG' ? depMobileNetwork : undefined,
+          mobileNumber: depCountry !== 'NG' ? depMobileNumber.trim() : undefined,
         }),
       });
       const d = await res.json();
@@ -1222,6 +1254,59 @@ function WalletAppInner() {
                 </div>
               </div>
 
+              {depCountry !== 'NG' ? (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="dep-momo-net"
+                      className="block text-xs font-medium"
+                      style={{ color: 'var(--color-ink-2)' }}
+                    >
+                      Mobile money network
+                    </label>
+                    <select
+                      id="dep-momo-net"
+                      value={depMobileNetwork}
+                      onChange={(e) => {
+                        setDepMobileNetwork(e.target.value);
+                        setDepResult(null);
+                      }}
+                      className="coral-input mt-1"
+                    >
+                      {momoProviders.length > 0 ? (
+                        momoProviders.map((p) => (
+                          <option key={p.code} value={p.code}>
+                            {p.name}
+                          </option>
+                        ))
+                      ) : (
+                        <option value="">Loading networks…</option>
+                      )}
+                    </select>
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="dep-momo-phone"
+                      className="block text-xs font-medium"
+                      style={{ color: 'var(--color-ink-2)' }}
+                    >
+                      Mobile money phone
+                    </label>
+                    <input
+                      id="dep-momo-phone"
+                      type="tel"
+                      value={depMobileNumber}
+                      onChange={(e) => {
+                        setDepMobileNumber(e.target.value);
+                        setDepResult(null);
+                      }}
+                      placeholder={`${countries.find((c) => c.code === depCountry)?.dialCode || '+233'}712345678`}
+                      className="coral-input fig mt-1"
+                    />
+                  </div>
+                </div>
+              ) : null}
+
               {depQuote ? (
                 <div
                   className="flex items-baseline justify-between border-t pt-3"
@@ -1334,6 +1419,20 @@ function WalletAppInner() {
                       </dd>
                     </div>
                   </dl>
+                ) : null}
+
+                {depResult.notes && depResult.notes.length > 0 && !depResult.accountNumber ? (
+                  <div className="space-y-1.5 text-xs">
+                    <div className="font-medium" style={{ color: 'var(--color-print)' }}>
+                      {depResult.channelLabel || 'Mobile Money'} prompt sent
+                      {depResult.mobileNumber ? ` to ${depResult.mobileNumber}` : ''}
+                    </div>
+                    <ul className="space-y-1" style={{ color: 'var(--color-muted)' }}>
+                      {depResult.notes.map((n) => (
+                        <li key={n}>{n}</li>
+                      ))}
+                    </ul>
+                  </div>
                 ) : null}
 
                 {depResult.paymentUrl ? (

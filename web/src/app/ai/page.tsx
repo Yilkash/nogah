@@ -372,7 +372,7 @@ export default function AiGuardPage() {
                     className="h-full rounded-full transition-all"
                     style={{
                       width: `${usedPct}%`,
-                      background: usedPct >= 90 ? 'var(--color-paid)' : 'var(--color-board)',
+                      background: usedPct >= 90 ? 'var(--color-paid)' : 'var(--color-accent)',
                     }}
                   />
                 </div>

@@ -10,6 +10,8 @@ export async function POST(req: NextRequest) {
       stellarAddress?: string;
       targetAsset?: string;
       holderName?: string;
+      mobileNetwork?: string;
+      mobileNumber?: string;
     };
     const amount = Number(body.amount || 0);
     const targetAsset: StellarIntentAsset =
@@ -21,6 +23,8 @@ export async function POST(req: NextRequest) {
       stellarAddress: (body.stellarAddress || '').trim(),
       targetAsset,
       holderName: body.holderName,
+      mobileNetwork: body.mobileNetwork,
+      mobileNumber: body.mobileNumber,
     });
     return NextResponse.json({ ok: true, instructions });
   } catch (err) {

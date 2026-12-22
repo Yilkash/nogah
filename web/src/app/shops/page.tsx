@@ -504,16 +504,22 @@ export default function ShopsStudioPage() {
                     {copiedCode ? 'Copied' : 'Copy HTML'}
                   </button>
                 </div>
-                <pre
-                  className="fig overflow-x-auto rounded-[6px] border p-4 text-xs leading-relaxed"
-                  style={{
-                    background: 'var(--color-paper)',
-                    borderColor: 'var(--color-rule)',
-                    color: 'var(--color-print)',
-                  }}
-                >
-                  {embedSnippet}
-                </pre>
+                <div className="cobalt-code overflow-hidden">
+                  <div
+                    className="flex items-center justify-between border-b px-4 py-2 text-[11px]"
+                    style={{
+                      background: 'var(--color-graphite-2)',
+                      borderColor: 'var(--color-board-rule)',
+                      color: 'var(--color-graphite-muted)',
+                    }}
+                  >
+                    <span>{activeShop.slug}.html</span>
+                    <span style={{ color: 'var(--color-accent-light)' }}>nogah.xyz/checkout.js</span>
+                  </div>
+                  <pre className="overflow-x-auto p-4 text-xs leading-relaxed">
+                    {embedSnippet}
+                  </pre>
+                </div>
               </div>
             )}
           </section>

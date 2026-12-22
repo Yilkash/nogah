@@ -842,16 +842,22 @@ export default function HomePage() {
                 </button>
               </div>
 
-              <pre
-                className="fig mt-5 overflow-x-auto rounded-[6px] border p-4 text-xs leading-relaxed"
-                style={{
-                  background: 'var(--color-paper)',
-                  borderColor: 'var(--color-rule)',
-                  color: 'var(--color-print)',
-                }}
-              >
-                {EMBED_CODE}
-              </pre>
+              <div className="cobalt-code mt-5 overflow-hidden">
+                <div
+                  className="flex items-center justify-between border-b px-4 py-2 text-[11px]"
+                  style={{
+                    background: 'var(--color-graphite-2)',
+                    borderColor: 'var(--color-board-rule)',
+                    color: 'var(--color-graphite-muted)',
+                  }}
+                >
+                  <span>checkout-embed.html</span>
+                  <span style={{ color: 'var(--color-accent-light)' }}>SEP-7 · Soroban ready</span>
+                </div>
+                <pre className="overflow-x-auto p-4 text-xs leading-relaxed">
+                  {EMBED_CODE}
+                </pre>
+              </div>
 
               <div className="mt-6 flex flex-wrap gap-3">
                 <Link href="/shops" className="coral-btn-ink">
