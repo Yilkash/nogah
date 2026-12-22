@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useStellarWallet } from '@/components/stellar-wallet-provider';
 import { CapabilityMarquee } from '@/components/capability-marquee';
+import { CustomSelect } from '@/components/custom-select';
 import { STELLAR_NETWORKS, explorerContractUrl, shortKey } from '@/lib/stellar';
 
 interface QuoteData {
@@ -240,30 +241,27 @@ export default function HomePage() {
                           style={{ color: 'var(--color-print)' }}
                         />
                       </div>
-                      <select
-                        id="desk-corridor"
-                        aria-label="Origin corridor"
-                        value={corridor}
-                        onChange={(e) => {
-                          const next = CORRIDORS.find((c) => c.code === e.target.value);
-                          setCorridor(e.target.value);
-                          if (next) setFiatAmt(String(next.amount));
-                        }}
-                        className="coral-input shrink-0"
-                        style={{
-                          width: 'auto',
-                          minHeight: 38,
-                          padding: '0 14px',
-                          borderRadius: 9999,
-                          fontSize: '0.84rem',
-                        }}
-                      >
-                        {CORRIDORS.map((c) => (
-                          <option key={c.code} value={c.code}>
-                            {c.label}
-                          </option>
-                        ))}
-                      </select>
+                      <div className="shrink-0 min-w-[180px]">
+                        <CustomSelect
+                          id="desk-corridor"
+                          ariaLabel="Origin corridor"
+                          value={corridor}
+                          pill
+                          align="right"
+                          menuWidthClass="w-[240px]"
+                          onChange={(nextCode) => {
+                            const next = CORRIDORS.find((c) => c.code === nextCode);
+                            setCorridor(nextCode);
+                            if (next) setFiatAmt(String(next.amount));
+                          }}
+                          options={CORRIDORS.map((c) => ({
+                            value: c.code,
+                            badge: c.code,
+                            label: c.label,
+                            sublabel: c.bank,
+                          }))}
+                        />
+                      </div>
                     </div>
                   </div>
 

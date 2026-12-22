@@ -1,0 +1,317 @@
+'use client';
+
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Check, ChevronDown, Search, X } from 'lucide-react';
+
+export interface CustomSelectOption {
+  value: string;
+  label: string;
+  sublabel?: string;
+  badge?: string;
+  rightTag?: string;
+  searchText?: string;
+}
+
+interface CustomSelectProps {
+  id?: string;
+  ariaLabel?: string;
+  value: string;
+  onChange: (nextValue: string) => void;
+  options: CustomSelectOption[];
+  placeholder?: string;
+  searchable?: boolean;
+  pill?: boolean;
+  minHeight?: number;
+  align?: 'left' | 'right';
+  menuWidthClass?: string;
+}
+
+export function CustomSelect({
+  id,
+  ariaLabel,
+  value,
+  onChange,
+  options,
+  placeholder = 'Select an option',
+  searchable,
+  pill = false,
+  minHeight,
+  align = 'left',
+  menuWidthClass,
+}: CustomSelectProps) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [activeIdx, setActiveIdx] = useState(0);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  const selected = useMemo(
+    () => options.find((o) => o.value === value) || options[0] || null,
+    [options, value]
+  );
+
+  const showSearch = searchable ?? options.length >= 6;
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return options;
+    return options.filter((o) =>
+      `${o.label} ${o.sublabel || ''} ${o.badge || ''} ${o.rightTag || ''} ${o.searchText || ''}`
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [options, query]);
+
+  useEffect(() => {
+    if (!open) return;
+    const idx = filtered.findIndex((o) => o.value === value);
+    setActiveIdx(idx >= 0 ? idx : 0);
+  }, [open, filtered, value]);
+
+  useEffect(() => {
+    if (!open) return;
+    const raf = window.requestAnimationFrame(() => {
+      if (showSearch) searchRef.current?.focus();
+    });
+    const onMouseDown = (e: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+    document.addEventListener('mousedown', onMouseDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      document.removeEventListener('mousedown', onMouseDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open, showSearch]);
+
+  function choose(nextVal: string) {
+    onChange(nextVal);
+    setOpen(false);
+    setQuery('');
+    triggerRef.current?.focus();
+  }
+
+  function handleKeyDown(e: React.KeyboardEvent) {
+    if (!open) {
+      if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        setOpen(true);
+      }
+      return;
+    }
+    if (!filtered.length) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveIdx((prev) => (prev + 1) % filtered.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveIdx((prev) => (prev - 1 + filtered.length) % filtered.length);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const target = filtered[activeIdx];
+      if (target) choose(target.value);
+    }
+  }
+
+  return (
+    <div ref={rootRef} className="relative" onKeyDown={handleKeyDown}>
+      <button
+        ref={triggerRef}
+        id={id}
+        type="button"
+        role="combobox"
+        aria-label={ariaLabel}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => {
+          setOpen((v) => !v);
+          setQuery('');
+        }}
+        className={`flex w-full items-center justify-between gap-3 border bg-white text-left transition-[border-color,box-shadow,background-color] duration-150 hover:border-[#cbd5e1] cursor-pointer ${
+          pill ? 'rounded-full px-3.5 py-2' : 'rounded-xl px-3.5 py-2.5'
+        }`}
+        style={{
+          minHeight: minHeight ?? (pill ? 38 : 44),
+          borderColor: open ? 'var(--color-ink)' : 'var(--color-rule-2)',
+          boxShadow: open ? '0 0 0 3px rgba(36, 43, 56, 0.08)' : undefined,
+        }}
+      >
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          {selected?.badge ? (
+            <span
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border text-[11px] font-semibold"
+              style={{
+                background: 'var(--color-paper)',
+                borderColor: 'var(--color-rule)',
+                color: 'var(--color-ink)',
+              }}
+            >
+              {selected.badge}
+            </span>
+          ) : null}
+
+          <div className="min-w-0 flex-1">
+            <div
+              className={`truncate font-medium ${pill ? 'text-[13px]' : 'text-sm'}`}
+              style={{ color: selected ? 'var(--color-ink)' : 'var(--color-muted)' }}
+            >
+              {selected ? selected.label : placeholder}
+            </div>
+            {selected?.sublabel ? (
+              <div className="truncate text-xs" style={{ color: 'var(--color-muted)' }}>
+                {selected.sublabel}
+              </div>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2">
+          {selected?.rightTag ? (
+            <span
+              className="rounded-md border px-2 py-0.5 text-[11px] font-semibold"
+              style={{
+                background: 'var(--color-paper)',
+                borderColor: 'var(--color-rule)',
+                color: 'var(--color-ink-2)',
+              }}
+            >
+              {selected.rightTag}
+            </span>
+          ) : null}
+          <ChevronDown
+            className={`h-4 w-4 shrink-0 transition-transform duration-150 ${
+              open ? 'rotate-180' : ''
+            }`}
+            style={{ color: 'var(--color-muted)' }}
+          />
+        </div>
+      </button>
+
+      {open ? (
+        <div
+          role="listbox"
+          aria-label={ariaLabel || placeholder}
+          className={`absolute top-full z-[320] mt-1.5 overflow-hidden rounded-2xl border bg-white ${
+            align === 'right' ? 'right-0' : 'left-0'
+          } ${menuWidthClass || 'w-full'}`}
+          style={{
+            borderColor: 'var(--color-rule)',
+            boxShadow: '0 14px 36px rgba(15, 23, 42, 0.12)',
+          }}
+        >
+          {showSearch ? (
+            <div
+              className="flex items-center gap-2 border-b px-3.5 py-2.5"
+              style={{ borderColor: 'var(--color-rule)' }}
+            >
+              <Search className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--color-muted)' }} />
+              <input
+                ref={searchRef}
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search…"
+                className="w-full min-w-0 bg-transparent text-xs outline-none focus:outline-none"
+                style={{ color: 'var(--color-ink)' }}
+              />
+              {query ? (
+                <button
+                  type="button"
+                  onClick={() => setQuery('')}
+                  aria-label="Clear filter"
+                  className="cursor-pointer"
+                  style={{ color: 'var(--color-muted)' }}
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+
+          <div className="max-h-[256px] overflow-y-auto p-1.5 space-y-0.5">
+            {filtered.length === 0 ? (
+              <div className="px-3 py-5 text-center text-xs" style={{ color: 'var(--color-muted)' }}>
+                No matching option
+              </div>
+            ) : (
+              filtered.map((opt, idx) => {
+                const isSelected = opt.value === value;
+                const isHighlighted = idx === activeIdx;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="option"
+                    aria-selected={isSelected}
+                    onMouseEnter={() => setActiveIdx(idx)}
+                    onClick={() => choose(opt.value)}
+                    className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition-colors cursor-pointer"
+                    style={{
+                      background:
+                        isSelected || isHighlighted ? 'var(--color-paper-2)' : 'transparent',
+                    }}
+                  >
+                    <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                      {opt.badge ? (
+                        <span
+                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border text-[10px] font-semibold"
+                          style={{
+                            background: 'var(--color-cotton)',
+                            borderColor: 'var(--color-rule)',
+                            color: 'var(--color-ink)',
+                          }}
+                        >
+                          {opt.badge}
+                        </span>
+                      ) : null}
+                      <div className="min-w-0 flex-1">
+                        <div
+                          className="truncate text-[13px]"
+                          style={{
+                            color: 'var(--color-ink)',
+                            fontWeight: isSelected ? 600 : 500,
+                          }}
+                        >
+                          {opt.label}
+                        </div>
+                        {opt.sublabel ? (
+                          <div className="truncate text-[11.5px]" style={{ color: 'var(--color-muted)' }}>
+                            {opt.sublabel}
+                          </div>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-2">
+                      {opt.rightTag ? (
+                        <span
+                          className="text-[11px] font-medium"
+                          style={{ color: 'var(--color-muted)' }}
+                        >
+                          {opt.rightTag}
+                        </span>
+                      ) : null}
+                      {isSelected ? (
+                        <Check className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--color-ink)' }} />
+                      ) : null}
+                    </div>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}

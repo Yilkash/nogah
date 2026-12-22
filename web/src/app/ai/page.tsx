@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { useStellarWallet } from '@/components/stellar-wallet-provider';
+import { CustomSelect } from '@/components/custom-select';
 import { shortKey } from '@/lib/stellar';
 
 interface ParsedResponse {
@@ -1064,7 +1065,7 @@ export default function AiGuardPage() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="coral-stock w-full max-w-[540px] max-h-[85vh] overflow-y-auto"
+            className="coral-stock w-full max-w-[540px]"
           >
             <div
               className="flex items-center justify-between border-b px-5 py-4"
@@ -1095,23 +1096,23 @@ export default function AiGuardPage() {
                   <label className="block text-xs font-medium" style={{ color: 'var(--color-ink-2)' }}>
                     Origin chain
                   </label>
-                  <select
-                    value={x402Origin}
-                    onChange={(e) => {
-                      const nextId = e.target.value as (typeof X402_ORIGIN_OPTIONS)[number]['id'];
-                      setX402Origin(nextId);
-                      const found = X402_ORIGIN_OPTIONS.find((o) => o.id === nextId);
-                      if (found) setX402RefundTo(found.sampleRefund);
-                      setX402State({ busy: false, step: 'idle' });
-                    }}
-                    className="coral-input mt-1 text-xs"
-                  >
-                    {X402_ORIGIN_OPTIONS.map((o) => (
-                      <option key={o.id} value={o.id}>
-                        {o.label}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="mt-1">
+                    <CustomSelect
+                      ariaLabel="Origin chain"
+                      value={x402Origin}
+                      onChange={(val) => {
+                        const nextId = val as (typeof X402_ORIGIN_OPTIONS)[number]['id'];
+                        setX402Origin(nextId);
+                        const found = X402_ORIGIN_OPTIONS.find((o) => o.id === nextId);
+                        if (found) setX402RefundTo(found.sampleRefund);
+                        setX402State({ busy: false, step: 'idle' });
+                      }}
+                      options={X402_ORIGIN_OPTIONS.map((o) => ({
+                        value: o.id,
+                        label: o.label,
+                      }))}
+                    />
+                  </div>
                 </div>
 
                 <div>
@@ -1131,17 +1132,17 @@ export default function AiGuardPage() {
                   <label className="block text-xs font-medium" style={{ color: 'var(--color-ink-2)' }}>
                     Nigerian bank
                   </label>
-                  <select
-                    value={x402BankCode}
-                    onChange={(e) => setX402BankCode(e.target.value)}
-                    className="coral-input mt-1 text-xs"
-                  >
-                    {X402_SAMPLE_BANKS.map((b) => (
-                      <option key={b.code} value={b.code}>
-                        {b.name}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="mt-1">
+                    <CustomSelect
+                      ariaLabel="Nigerian bank"
+                      value={x402BankCode}
+                      onChange={(val) => setX402BankCode(val)}
+                      options={X402_SAMPLE_BANKS.map((b) => ({
+                        value: b.code,
+                        label: b.name,
+                      }))}
+                    />
+                  </div>
                 </div>
 
                 <div>

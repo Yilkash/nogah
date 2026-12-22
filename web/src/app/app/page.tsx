@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { useStellarWallet } from '@/components/stellar-wallet-provider';
 import { PaginationBar } from '@/components/pagination-bar';
+import { CustomSelect } from '@/components/custom-select';
 import { shortKey } from '@/lib/stellar';
 
 type WalletTab = 'overview' | 'deposit' | 'send' | 'withdraw';
@@ -1389,7 +1390,7 @@ function WalletAppInner() {
 
       {/* TAB 1: DEPOSIT — Full-Width TekPay-Style Consumer Deposit Form */}
       {tab === 'deposit' ? (
-        <section className="coral-stock mt-4 overflow-hidden">
+        <section className="coral-stock mt-4">
           <form onSubmit={(e) => void handleCreateDeposit(e)}>
             <div className="p-6 sm:p-7 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1478,7 +1479,7 @@ function WalletAppInner() {
                 </div>
               ) : null}
 
-              {/* Full-Width Stacked Country & Payment Rail */}
+              {/* Full-Width Stacked Country & Payment Rail (Custom TekPay-Grade Dropdown) */}
               <div>
                 <div className="flex items-center justify-between">
                   <label
@@ -1492,25 +1493,29 @@ function WalletAppInner() {
                     10 live African markets
                   </span>
                 </div>
-                <select
-                  id="dep-country"
-                  value={depCountry}
-                  onChange={(e) => {
-                    const nextCode = e.target.value;
-                    setDepCountry(nextCode);
-                    setDepResult(null);
-                    const match = countries.find((c) => c.code === nextCode);
-                    if (match) setDepAmount(String(match.defaultFiat));
-                  }}
-                  className="coral-input mt-1.5"
-                  style={{ minHeight: 50 }}
-                >
-                  {(countries.length > 0 ? countries : [activeCountryObj]).map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.name} — {c.channelLabel || 'Local rail'} ({c.currency})
-                    </option>
-                  ))}
-                </select>
+                <div className="mt-1.5">
+                  <CustomSelect
+                    id="dep-country"
+                    ariaLabel="Country and payment rail"
+                    value={depCountry}
+                    minHeight={56}
+                    searchable
+                    onChange={(nextCode) => {
+                      setDepCountry(nextCode);
+                      setDepResult(null);
+                      const match = countries.find((c) => c.code === nextCode);
+                      if (match) setDepAmount(String(match.defaultFiat));
+                    }}
+                    options={(countries.length > 0 ? countries : [activeCountryObj]).map((c) => ({
+                      value: c.code,
+                      badge: c.code,
+                      label: c.name,
+                      sublabel: c.channelLabel || 'Local rail',
+                      rightTag: c.currency,
+                      searchText: `${c.code} ${c.currency} ${c.channelLabel || ''}`,
+                    }))}
+                  />
+                </div>
               </div>
 
               {/* Full-Width Stacked You Pay Input */}
@@ -1596,25 +1601,22 @@ function WalletAppInner() {
                     >
                       Mobile Money network
                     </label>
-                    <select
-                      id="dep-momo-net"
-                      value={depMobileNetwork}
-                      onChange={(e) => {
-                        setDepMobileNetwork(e.target.value);
-                        setDepResult(null);
-                      }}
-                      className="coral-input mt-1.5"
-                    >
-                      {momoProviders.length > 0 ? (
-                        momoProviders.map((p) => (
-                          <option key={p.code} value={p.code}>
-                            {p.name}
-                          </option>
-                        ))
-                      ) : (
-                        <option value="">Loading networks…</option>
-                      )}
-                    </select>
+                    <div className="mt-1.5">
+                      <CustomSelect
+                        id="dep-momo-net"
+                        ariaLabel="Mobile Money network"
+                        value={depMobileNetwork}
+                        placeholder="Loading networks…"
+                        onChange={(nextNet) => {
+                          setDepMobileNetwork(nextNet);
+                          setDepResult(null);
+                        }}
+                        options={momoProviders.map((p) => ({
+                          value: p.code,
+                          label: p.name,
+                        }))}
+                      />
+                    </div>
                   </div>
                   <div>
                     <label
@@ -1712,7 +1714,7 @@ function WalletAppInner() {
             </div>
 
             <div
-              className="flex flex-col gap-3 border-t px-6 py-4 sm:flex-row sm:items-center sm:justify-between"
+              className="flex flex-col gap-3 rounded-b-2xl border-t px-6 py-4 sm:flex-row sm:items-center sm:justify-between"
               style={{ background: 'var(--color-paper)', borderColor: 'var(--color-rule)' }}
             >
               <span className="inline-flex items-center gap-1.5 text-xs" style={{ color: 'var(--color-muted)' }}>
@@ -2131,7 +2133,7 @@ function WalletAppInner() {
 
       {/* TAB 3: WITHDRAW (1-CLICK STELLAR USDC OR XLM -> NIGERIAN BANK NGN) */}
       {tab === 'withdraw' ? (
-        <section className="coral-stock mt-4 overflow-hidden">
+        <section className="coral-stock mt-4">
           {wdReceipt ? (
             <div className="p-5 sm:p-6 space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -2431,15 +2433,16 @@ function WalletAppInner() {
 
                     {bankOpen ? (
                       <div
-                        className="absolute left-0 right-0 top-full z-30 mt-1 rounded-xl border shadow-md"
+                        className="absolute left-0 right-0 top-full z-[320] mt-1.5 overflow-hidden rounded-2xl border"
                         style={{
                           background: 'var(--color-cotton)',
-                          borderColor: 'var(--color-rule-2)',
+                          borderColor: 'var(--color-rule)',
+                          boxShadow: '0 14px 36px rgba(15, 23, 42, 0.12)',
                         }}
                       >
-                        <div className="p-1.5">
+                        <div className="p-1.5 space-y-0.5">
                           {filteredBanks.length === 0 ? (
-                            <p className="px-3 py-2.5 text-center text-xs" style={{ color: 'var(--color-muted)' }}>
+                            <p className="px-3 py-4 text-center text-xs" style={{ color: 'var(--color-muted)' }}>
                               No matching bank
                             </p>
                           ) : (
@@ -2458,16 +2461,16 @@ function WalletAppInner() {
                                       setAcctHolder(null);
                                       lastLookupRef.current = '';
                                     }}
-                                    className="flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-left text-xs"
+                                    className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[13px] transition-colors hover:bg-[#f2f4f7] cursor-pointer"
                                     style={{
-                                      background: active ? 'var(--color-paper-2)' : 'transparent',
+                                      background: active ? 'var(--color-paper-2)' : undefined,
                                       color: 'var(--color-ink)',
-                                      fontWeight: active ? 600 : 400,
+                                      fontWeight: active ? 600 : 500,
                                     }}
                                   >
                                     <span className="truncate">{b.name}</span>
                                     {active ? (
-                                      <Check className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--color-accent)' }} />
+                                      <Check className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--color-ink)' }} />
                                     ) : null}
                                   </button>
                                 );
@@ -2607,7 +2610,7 @@ function WalletAppInner() {
               </div>
 
               <div
-                className="flex flex-col gap-3 border-t px-5 py-3.5 sm:flex-row sm:items-center sm:justify-end sm:px-6"
+                className="flex flex-col gap-3 rounded-b-2xl border-t px-5 py-3.5 sm:flex-row sm:items-center sm:justify-end sm:px-6"
                 style={{ background: 'var(--color-paper)', borderColor: 'var(--color-rule)' }}
               >
                 <button
