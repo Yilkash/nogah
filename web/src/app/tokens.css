@@ -1,5 +1,5 @@
-/* hallmark: 2.0.0 · theme: cobalt (by request) · genre: modern-minimal · posture: restrained · signature: live-settlement-converter */
-/* critique: cool near-white paper, 1px blue-grey hairlines, cut-corner panels, electric cobalt tactile keycaps, graphite code blocks; zero warm newsprint or heavy drop shadows */
+/* hallmark: 2.0.0 · theme: cobalt-obsidian (custom) · genre: modern-minimal · posture: restrained · signature: live-settlement-converter */
+/* critique: crisp cool-neutral paper, 1px hairlines, cut-corner panels, obsidian black tactile keycaps, forest emerald signals, obsidian-graphite code blocks */
 
 :root {
   color-scheme: light;
@@ -50,49 +50,57 @@
   --z-toast: 500;
   --z-tooltip: 600;
 
-  /* Hallmark Cobalt — Cool Near-White Paper, Blue-Grey Hairlines, Electric Cobalt Signal, Graphite Code */
-  --color-paper: oklch(98.2% 0.006 250);
-  --color-paper-2: oklch(96.0% 0.008 252);
-  --color-paper-3: oklch(92.8% 0.011 252);
-  --color-ink: oklch(21% 0.028 262);
-  --color-ink-2: oklch(36% 0.022 260);
-  --color-muted: oklch(49% 0.018 258);
-  --color-rule: oklch(89.5% 0.010 252);
-  --color-rule-2: oklch(82% 0.014 252);
+  /* Obsidian Black & Forest Emerald Fintech Palette (Mercury / Ramp Precision) */
+  --color-paper: oklch(98.4% 0.003 165);
+  --color-paper-2: oklch(96.0% 0.004 165);
+  --color-paper-3: oklch(92.8% 0.006 165);
+  --color-ink: oklch(18% 0.010 165);
+  --color-ink-2: oklch(34% 0.010 165);
+  --color-muted: oklch(49% 0.009 165);
+  --color-rule: oklch(89.5% 0.006 165);
+  --color-rule-2: oklch(82% 0.008 165);
 
-  --color-graphite: oklch(20.5% 0.024 262);
-  --color-graphite-2: oklch(26% 0.026 262);
-  --color-graphite-ink: oklch(93.5% 0.010 250);
-  --color-graphite-muted: oklch(69% 0.022 256);
+  --color-graphite: oklch(18% 0.012 165);
+  --color-graphite-2: oklch(23.5% 0.014 165);
+  --color-graphite-ink: oklch(94% 0.005 165);
+  --color-graphite-muted: oklch(68% 0.010 165);
 
-  --color-accent: oklch(52% 0.19 258);
-  --color-accent-2: oklch(50% 0.19 258);
-  --color-accent-light: oklch(76% 0.13 254);
-  --color-accent-wash: oklch(95% 0.028 256);
-  --color-accent-soft: oklch(95% 0.028 256);
-  --color-accent-ink: oklch(98.6% 0.005 250);
-  --color-accent-deep: oklch(43% 0.20 262);
-  --color-accent-edge: oklch(39% 0.16 260);
-  --color-focus: oklch(52% 0.19 258);
+  /* Obsidian Black Primary CTA Keycaps */
+  --color-cta: oklch(19% 0.012 165);
+  --color-cta-hover: oklch(26% 0.014 165);
+  --color-cta-edge: oklch(10% 0.010 165);
+  --color-cta-ink: oklch(98.8% 0.003 165);
 
-  --color-glyph-1: oklch(91% 0.022 254);
-  --color-glyph-2: oklch(83% 0.045 255);
-  --color-glyph-3: oklch(72% 0.085 256);
+  /* Forest Emerald Brand & Verified Signal (<5% viewport footprint) */
+  --color-accent: oklch(48% 0.135 158);
+  --color-accent-2: oklch(46% 0.135 158);
+  --color-accent-light: oklch(75% 0.135 158);
+  --color-accent-wash: oklch(95.5% 0.024 158);
+  --color-accent-soft: oklch(95.5% 0.024 158);
+  --color-accent-border: oklch(83% 0.055 158);
+  --color-accent-ink: oklch(98.8% 0.003 165);
+  --color-accent-deep: oklch(38% 0.125 158);
+  --color-accent-edge: oklch(10% 0.010 165);
+  --color-focus: oklch(48% 0.135 158);
 
-  --color-key-face: oklch(99.5% 0.003 250);
-  --color-key-edge: oklch(81% 0.016 254);
+  --color-glyph-1: oklch(91% 0.010 165);
+  --color-glyph-2: oklch(85% 0.012 165);
+  --color-glyph-3: oklch(74% 0.030 160);
 
-  --color-cotton: oklch(99.5% 0.003 250);
-  --color-desk: oklch(98.2% 0.006 250);
-  --color-print: oklch(21% 0.028 262);
-  --color-board: oklch(20.5% 0.024 262);
-  --color-board-type: oklch(93.5% 0.010 250);
-  --color-board-muted: oklch(69% 0.022 256);
-  --color-board-rule: oklch(30% 0.024 262);
+  --color-key-face: oklch(99.6% 0.001 165);
+  --color-key-edge: oklch(81% 0.008 165);
+
+  --color-cotton: oklch(99.6% 0.001 165);
+  --color-desk: oklch(98.4% 0.003 165);
+  --color-print: oklch(18% 0.010 165);
+  --color-board: oklch(18% 0.012 165);
+  --color-board-type: oklch(94% 0.005 165);
+  --color-board-muted: oklch(68% 0.010 165);
+  --color-board-rule: oklch(29% 0.012 165);
 
   --color-error: oklch(53% 0.20 25);
   --color-paid: oklch(53% 0.20 25);
-  --color-success: oklch(51% 0.15 155);
+  --color-success: oklch(48% 0.135 158);
 
   --font-display: var(--font-familjen), "Familjen Grotesk", system-ui, sans-serif;
   --font-body: var(--font-ibm-plex), "IBM Plex Sans", system-ui, sans-serif;
@@ -109,11 +117,11 @@
   --cut-l: 14px;
   --rule-hair: 1px;
 
-  --shadow-card: 0 1px 2px oklch(21% 0.028 262 / 0.06);
-  --shadow-key: 0 2.5px 0 0 var(--color-key-edge), 0 5px 8px -4px oklch(21% 0.028 262 / 0.20), inset 0 1px 0 oklch(100% 0 0 / 0.92);
-  --shadow-key-accent: 0 2.5px 0 0 var(--color-accent-edge), 0 5px 8px -4px oklch(30% 0.12 260 / 0.42), inset 0 1px 0 oklch(100% 0 0 / 0.22);
-  --shadow-key-press: inset 0 1px 2px oklch(21% 0.028 262 / 0.14);
-  --cast-deep: 0 12px 28px -8px oklch(12% 0.02 262 / 0.45);
+  --shadow-card: 0 1px 2px oklch(18% 0.010 165 / 0.05);
+  --shadow-key: 0 2.5px 0 0 var(--color-key-edge), 0 5px 8px -4px oklch(18% 0.010 165 / 0.18), inset 0 1px 0 oklch(100% 0 0 / 0.92);
+  --shadow-key-accent: 0 2.5px 0 0 var(--color-cta-edge), 0 5px 8px -4px oklch(15% 0.010 165 / 0.36), inset 0 1px 0 oklch(100% 0 0 / 0.14);
+  --shadow-key-press: inset 0 1px 2px oklch(18% 0.010 165 / 0.14);
+  --cast-deep: 0 12px 28px -8px oklch(12% 0.012 165 / 0.45);
 
   --tracking-display: -0.028em;
   --display-weight: 600;

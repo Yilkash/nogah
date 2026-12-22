@@ -1,5 +1,5 @@
-/* hallmark: 2.0.0 · theme: cobalt (by request) · genre: modern-minimal · posture: restrained · signature: live-settlement-converter */
-/* critique: tactile cobalt keycaps, cut-corner panels on cool near-white paper, 1px blue-grey hairlines, graphite code wells */
+/* hallmark: 2.0.0 · theme: cobalt-obsidian (custom) · genre: modern-minimal · posture: restrained · signature: live-settlement-converter */
+/* critique: obsidian black keycaps, forest emerald signals, cut-corner architectural panels on crisp cool-neutral paper, graphite code panes */
 
 @import "tailwindcss";
 @import "./tokens.css";
@@ -97,18 +97,18 @@ code, pre, .font-mono, .fig {
   }
 }
 
-/* Cobalt Field Hero — 8x16 cell cool dot-matrix field fading gently into paper */
+/* Crisp Architectural Hero Field — Neutral dot-matrix with subtle emerald radial air */
 .coral-desk {
   background-color: var(--color-paper);
   background-image:
-    radial-gradient(circle at 74% 46%, oklch(95% 0.028 256 / 0.72), transparent 56%),
+    radial-gradient(circle at 74% 46%, oklch(95.5% 0.022 158 / 0.72), transparent 56%),
     radial-gradient(var(--color-glyph-2) 1px, transparent 1px);
   background-size: 100% 100%, 16px 16px;
   background-position: 0 0, 0 0;
   color: var(--color-ink);
 }
 
-/* Cobalt Cut-Corner Architectural Panels — 1px hairline + subtle bottom edge, zero cast drop shadow */
+/* Cut-Corner Architectural Panels — 1px hairline + subtle edge, zero heavy drop shadows */
 .coral-stock {
   background-color: var(--color-key-face);
   color: var(--color-print);
@@ -133,11 +133,11 @@ code, pre, .font-mono, .fig {
   box-shadow: var(--cast-deep);
 }
 
-/* Cobalt Graphite Dark Band & Code Material */
+/* Obsidian Graphite Dark Band & Code Material */
 .coral-board {
   background-color: var(--color-graphite);
   color: var(--color-graphite-ink);
-  background-image: radial-gradient(oklch(34% 0.032 262 / 0.55) 1px, transparent 1px);
+  background-image: radial-gradient(oklch(32% 0.016 165 / 0.55) 1px, transparent 1px);
   background-size: 16px 16px;
 }
 
@@ -149,14 +149,14 @@ code, pre, .font-mono, .fig {
   font-family: var(--font-outlier);
 }
 
-/* Cobalt Status Signal — Clean cut badge on cobalt wash, zero tilted stamp */
+/* Forest Emerald Status Signal — Clean cut badge on emerald wash */
 .coral-stamp {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   padding: 3px 10px;
   border-radius: var(--radius-input);
-  border: var(--rule-hair) solid oklch(82% 0.065 256);
+  border: var(--rule-hair) solid var(--color-accent-border);
   background: var(--color-accent-wash);
   color: var(--color-accent-deep);
   font-family: var(--font-display);
@@ -166,7 +166,7 @@ code, pre, .font-mono, .fig {
   line-height: 1.3;
 }
 
-/* Cobalt Tactile Keycap Buttons — 2.5px bottom edge, lifts 1px on hover, sinks on press */
+/* Obsidian Black Tactile Keycap Buttons — 2.5px bottom edge, lifts 1px on hover, sinks on press */
 .coral-btn-ink,
 .coral-btn-primary {
   display: inline-flex;
@@ -175,10 +175,10 @@ code, pre, .font-mono, .fig {
   gap: var(--space-xs);
   min-height: 40px;
   padding: 0 18px;
-  border: var(--rule-hair) solid var(--color-accent-edge);
+  border: var(--rule-hair) solid var(--color-cta-edge);
   border-radius: var(--radius-input);
-  background: var(--color-accent);
-  color: var(--color-accent-ink);
+  background: var(--color-cta);
+  color: var(--color-cta-ink);
   font-family: var(--font-display);
   font-size: 0.875rem;
   font-weight: 500;
@@ -193,7 +193,7 @@ code, pre, .font-mono, .fig {
 
 .coral-btn-ink:hover:not(:disabled),
 .coral-btn-primary:hover:not(:disabled) {
-  background: var(--color-accent-deep);
+  background: var(--color-cta-hover);
   transform: translateY(-1px);
 }
 
@@ -252,7 +252,7 @@ code, pre, .font-mono, .fig {
   transform: none;
 }
 
-/* Cobalt Sunken Paper-3 Keycap Tray — Chosen option sits as a pressed key */
+/* Sunken Paper-3 Keycap Tray — Chosen option sits as a crisp key */
 .coral-groove {
   display: inline-flex;
   align-items: center;
@@ -261,7 +261,7 @@ code, pre, .font-mono, .fig {
   border-radius: var(--radius-groove);
   background: var(--color-paper-3);
   border: var(--rule-hair) solid var(--color-rule);
-  box-shadow: inset 0 1px 2px oklch(21% 0.028 262 / 0.08);
+  box-shadow: inset 0 1px 2px oklch(18% 0.010 165 / 0.07);
 }
 
 .coral-groove-full {
@@ -273,7 +273,7 @@ code, pre, .font-mono, .fig {
   border-radius: var(--radius-groove);
   background: var(--color-paper-3);
   border: var(--rule-hair) solid var(--color-rule);
-  box-shadow: inset 0 1px 2px oklch(21% 0.028 262 / 0.08);
+  box-shadow: inset 0 1px 2px oklch(18% 0.010 165 / 0.07);
 }
 
 .coral-groove-full > .coral-groove-item {
@@ -313,7 +313,7 @@ code, pre, .font-mono, .fig {
   box-shadow: 0 1.5px 0 0 var(--color-key-edge), inset 0 1px 0 oklch(100% 0 0 / 0.9);
 }
 
-/* Cobalt Cut Inputs */
+/* Architectural Inputs */
 .coral-input {
   width: 100%;
   min-height: 40px;
@@ -338,7 +338,7 @@ code, pre, .font-mono, .fig {
   border-color: var(--color-focus);
 }
 
-/* Cobalt Technical Status Tag — Hairline cut tag, never filled blob */
+/* Technical Status Tag */
 .coral-outline-tag {
   display: inline-flex;
   align-items: center;
