@@ -77,6 +77,7 @@ export default function ShopsStudioPage() {
 
   const [shops, setShops] = useState<ShopRecord[]>(INITIAL_SHOPS);
   const [selectedSlug, setSelectedSlug] = useState<string>('kola-provisions');
+  const [shopTab, setShopTab] = useState<'till' | 'embed'>('till');
   const [shopsPage, setShopsPage] = useState(1);
   const [catalogPage, setCatalogPage] = useState(1);
   const [copiedCode, setCopiedCode] = useState(false);
@@ -176,13 +177,13 @@ export default function ShopsStudioPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl px-5 py-8 sm:px-8 sm:py-10">
-      <div className="no-print flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+    <div className="mx-auto max-w-6xl px-5 py-4 sm:px-7 sm:py-5">
+      <div className="no-print flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl sm:text-3xl" style={{ color: 'var(--color-ink)' }}>
+          <h1 className="font-display text-xl sm:text-2xl" style={{ color: 'var(--color-ink)' }}>
             Merchant studio
           </h1>
-          <p className="mt-1 text-sm" style={{ color: 'var(--color-muted)' }}>
+          <p className="mt-0.5 text-xs sm:text-sm" style={{ color: 'var(--color-muted)' }}>
             Publish a Stellar shop, print a counter QR till, or embed checkout in one tag.
           </p>
         </div>
@@ -191,20 +192,21 @@ export default function ShopsStudioPage() {
           type="button"
           onClick={() => setShowCreate((v) => !v)}
           className="coral-btn-ink shrink-0"
+          style={{ minHeight: 36, padding: '0 14px', fontSize: '0.8125rem' }}
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-3.5 w-3.5" />
           {showCreate ? 'Close form' : 'Create shop'}
         </button>
       </div>
 
       {showCreate ? (
-        <form onSubmit={(e) => void handleCreateShop(e)} className="no-print coral-stock mt-7 p-6 sm:p-7">
-          <h2 className="font-display text-xl" style={{ color: 'var(--color-print)' }}>
+        <form onSubmit={(e) => void handleCreateShop(e)} className="no-print coral-stock mt-4 p-5">
+          <h2 className="font-display text-lg" style={{ color: 'var(--color-print)' }}>
             Register a Stellar merchant
           </h2>
           {createErr ? (
             <div
-              className="mt-3 rounded-[6px] border px-4 py-2.5 text-sm"
+              className="mt-2.5 rounded-[6px] border px-3.5 py-2 text-xs"
               style={{
                 background: 'var(--color-paper)',
                 borderColor: 'var(--color-paid)',
@@ -215,7 +217,7 @@ export default function ShopsStudioPage() {
             </div>
           ) : null}
 
-          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <div>
               <label className="block text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
                 Shop name
@@ -278,69 +280,68 @@ export default function ShopsStudioPage() {
             </div>
           </div>
 
-          <div className="mt-4">
-            <label className="block text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
-              Stellar payout address (G…)
-            </label>
-            <input
-              value={payoutAddress}
-              onChange={(e) => setPayoutAddress(e.target.value)}
-              placeholder="GBA4KE5JI3UHNZX64UWFX2NHYM7ICFI4CDRXQ7VHB3GDFW6L7IXOBJBU"
-              className="coral-input fig mt-1 text-xs"
-            />
-          </div>
-
-          <div className="mt-5 flex justify-end">
-            <button type="submit" disabled={creating} className="coral-btn-ink">
+          <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="flex-1">
+              <label className="block text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
+                Stellar payout address (G…)
+              </label>
+              <input
+                value={payoutAddress}
+                onChange={(e) => setPayoutAddress(e.target.value)}
+                placeholder="GBA4KE5JI3UHNZX64UWFX2NHYM7ICFI4CDRXQ7VHB3GDFW6L7IXOBJBU"
+                className="coral-input fig mt-1 text-xs"
+              />
+            </div>
+            <button type="submit" disabled={creating} className="coral-btn-ink shrink-0">
               {creating ? 'Creating…' : 'Publish shop'}
             </button>
           </div>
         </form>
       ) : null}
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-12">
+      <div className="mt-4 grid gap-4 lg:grid-cols-12">
         {/* Left: Paginated Merchant Directory */}
         <aside className="no-print space-y-2 lg:col-span-4">
           {shops
             .slice((shopsPage - 1) * SHOPS_PAGE_SIZE, shopsPage * SHOPS_PAGE_SIZE)
             .map((shop) => {
-            const active = activeShop?.slug === shop.slug;
-            return (
-              <button
-                key={shop.id}
-                type="button"
-                onClick={() => {
-                  setSelectedSlug(shop.slug);
-                  setCatalogPage(1);
-                }}
-                className={`block w-full rounded-[10px] px-4 py-3 text-left transition-colors ${
-                  active ? 'coral-stock' : 'border'
-                }`}
-                style={{
-                  borderColor: active ? 'var(--color-accent-2)' : 'var(--color-rule)',
-                  background: active ? 'var(--color-cotton)' : 'transparent',
-                }}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className="font-display text-sm font-semibold"
-                    style={{ color: active ? 'var(--color-print)' : 'var(--color-ink-2)' }}
-                  >
-                    {shop.name}
-                  </span>
-                  {shop.verified ? (
-                    <CheckCircle2
-                      className="h-4 w-4 shrink-0"
-                      style={{ color: active ? 'var(--color-accent-2)' : 'var(--color-muted)' }}
-                    />
-                  ) : null}
-                </div>
-                <div className="fig mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
-                  {shop.federationAddress}
-                </div>
-              </button>
-            );
-          })}
+              const active = activeShop?.slug === shop.slug;
+              return (
+                <button
+                  key={shop.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedSlug(shop.slug);
+                    setCatalogPage(1);
+                  }}
+                  className={`block w-full rounded-[10px] px-3.5 py-2.5 text-left transition-colors ${
+                    active ? 'coral-stock' : 'border'
+                  }`}
+                  style={{
+                    borderColor: active ? 'var(--color-accent-2)' : 'var(--color-rule)',
+                    background: active ? 'var(--color-cotton)' : 'transparent',
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className="font-display text-sm font-semibold"
+                      style={{ color: active ? 'var(--color-print)' : 'var(--color-ink-2)' }}
+                    >
+                      {shop.name}
+                    </span>
+                    {shop.verified ? (
+                      <CheckCircle2
+                        className="h-4 w-4 shrink-0"
+                        style={{ color: active ? 'var(--color-accent-2)' : 'var(--color-muted)' }}
+                      />
+                    ) : null}
+                  </div>
+                  <div className="fig mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
+                    {shop.federationAddress}
+                  </div>
+                </button>
+              );
+            })}
           <PaginationBar
             page={shopsPage}
             pageSize={SHOPS_PAGE_SIZE}
@@ -351,44 +352,76 @@ export default function ShopsStudioPage() {
           />
         </aside>
 
-        {/* Right: Active Merchant Cotton Sheet + Counter QR Till + Embed */}
+        {/* Right: Active Merchant Sheet with Tabbed QR Till & Embed */}
         {activeShop ? (
-          <div className="space-y-6 lg:col-span-8">
-            <section className="coral-stock p-6 sm:p-7">
-              <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-                <div className="min-w-0 flex-1">
-                  <h2 className="font-display text-2xl" style={{ color: 'var(--color-print)' }}>
-                    {activeShop.name}
-                  </h2>
-                  <p className="fig mt-1 text-xs" style={{ color: 'var(--color-muted)' }}>
-                    {activeShop.federationAddress} → {shortKey(activeShop.payoutAddress, 8, 6)}
-                  </p>
-                </div>
-
-                <div className="no-print flex shrink-0 items-center gap-2">
-                  <Link
-                    href={`/pay/${activeShop.slug}`}
-                    className="coral-btn-ink whitespace-nowrap"
-                    style={{ minHeight: 38, padding: '0 14px', fontSize: '0.8125rem' }}
-                  >
-                    Guest checkout
-                    <ExternalLink className="h-3.5 w-3.5" />
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => window.print()}
-                    className="coral-btn-card whitespace-nowrap"
-                    style={{ minHeight: 38, padding: '0 14px', fontSize: '0.8125rem' }}
-                  >
-                    <Printer className="h-3.5 w-3.5" />
-                    Print QR till
-                  </button>
-                </div>
+          <section className="coral-stock p-5 lg:col-span-8">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <h2 className="font-display text-xl" style={{ color: 'var(--color-print)' }}>
+                  {activeShop.name}
+                </h2>
+                <p className="fig mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
+                  {activeShop.federationAddress} → {shortKey(activeShop.payoutAddress, 8, 6)}
+                </p>
               </div>
 
-              <div className="mt-6 grid gap-6 md:grid-cols-2 md:items-center">
+              <div className="no-print flex shrink-0 items-center gap-2">
+                <Link
+                  href={`/pay/${activeShop.slug}`}
+                  className="coral-btn-ink whitespace-nowrap"
+                  style={{ minHeight: 34, padding: '0 12px', fontSize: '0.8125rem' }}
+                >
+                  Guest checkout
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="coral-btn-card whitespace-nowrap"
+                  style={{ minHeight: 34, padding: '0 12px', fontSize: '0.8125rem' }}
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  Print QR till
+                </button>
+              </div>
+            </div>
+
+            <div
+              className="no-print mt-3.5 flex flex-wrap items-center justify-between gap-2 border-b pb-3"
+              style={{ borderColor: 'var(--color-rule)' }}
+            >
+              <div className="coral-groove" role="tablist" aria-label="Merchant view">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={shopTab === 'till'}
+                  data-active={shopTab === 'till'}
+                  onClick={() => setShopTab('till')}
+                  className="coral-groove-item"
+                >
+                  QR till & catalog ({activeShop.products.length})
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={shopTab === 'embed'}
+                  data-active={shopTab === 'embed'}
+                  onClick={() => setShopTab('embed')}
+                  className="coral-groove-item inline-flex items-center gap-1.5"
+                >
+                  <Code2 className="h-3.5 w-3.5" />
+                  One-tag embed HTML
+                </button>
+              </div>
+              <span className="text-xs" style={{ color: 'var(--color-muted)' }}>
+                {activeShop.city} · {activeShop.escrowMinutes}m escrow ready
+              </span>
+            </div>
+
+            {shopTab === 'till' ? (
+              <div className="mt-4 grid gap-5 md:grid-cols-2 md:items-center">
                 <div
-                  className="flex flex-col items-center rounded-[8px] border p-5 text-center"
+                  className="flex flex-col items-center rounded-[8px] border p-4 text-center"
                   style={{
                     background: 'var(--color-paper)',
                     borderColor: 'var(--color-rule)',
@@ -397,44 +430,44 @@ export default function ShopsStudioPage() {
                   <div className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
                     Counter SEP-7 QR till
                   </div>
-                  <div className="mt-3">
-                    <QrCodeBox value={sep7TillUri} size={172} label={activeShop.name} />
+                  <div className="mt-2.5">
+                    <QrCodeBox value={sep7TillUri} size={148} label={activeShop.name} />
                   </div>
-                  <p className="fig mt-3 text-xs" style={{ color: 'var(--color-muted)' }}>
+                  <p className="fig mt-2 text-xs" style={{ color: 'var(--color-muted)' }}>
                     {activeShop.federationAddress}
                   </p>
                 </div>
 
                 <div>
-                  <h3 className="text-sm font-medium" style={{ color: 'var(--color-muted)' }}>
+                  <h3 className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
                     Catalog items
                   </h3>
-                  <div className="mt-3 divide-y border-y" style={{ borderColor: 'var(--color-rule)' }}>
+                  <div className="mt-2 divide-y border-y" style={{ borderColor: 'var(--color-rule)' }}>
                     {activeShop.products
                       .slice((catalogPage - 1) * CATALOG_PAGE_SIZE, catalogPage * CATALOG_PAGE_SIZE)
                       .map((prod) => (
-                      <div
-                        key={prod.id}
-                        className="flex items-start justify-between gap-3 py-3"
-                        style={{ borderColor: 'var(--color-rule)' }}
-                      >
-                        <div>
-                          <div className="text-sm font-medium" style={{ color: 'var(--color-print)' }}>
-                            {prod.name}
-                          </div>
-                          <div className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
-                            {prod.description}
-                          </div>
-                        </div>
-                        <Link
-                          href={`/pay/${activeShop.slug}?amount=${prod.priceUsdc}&item=${encodeURIComponent(prod.name)}`}
-                          className="coral-btn-card fig shrink-0"
-                          style={{ minHeight: 32, padding: '0 12px', fontSize: '0.75rem' }}
+                        <div
+                          key={prod.id}
+                          className="flex items-start justify-between gap-3 py-2.5"
+                          style={{ borderColor: 'var(--color-rule)' }}
                         >
-                          ${prod.priceUsdc.toFixed(2)}
-                        </Link>
-                      </div>
-                    ))}
+                          <div>
+                            <div className="text-sm font-medium" style={{ color: 'var(--color-print)' }}>
+                              {prod.name}
+                            </div>
+                            <div className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
+                              {prod.description}
+                            </div>
+                          </div>
+                          <Link
+                            href={`/pay/${activeShop.slug}?amount=${prod.priceUsdc}&item=${encodeURIComponent(prod.name)}`}
+                            className="coral-btn-card fig shrink-0"
+                            style={{ minHeight: 30, padding: '0 10px', fontSize: '0.75rem' }}
+                          >
+                            ${prod.priceUsdc.toFixed(2)}
+                          </Link>
+                        </div>
+                      ))}
                   </div>
                   <PaginationBar
                     page={catalogPage}
@@ -446,45 +479,44 @@ export default function ShopsStudioPage() {
                   />
                 </div>
               </div>
-            </section>
-
-            {/* One-Tag Embed Sheet */}
-            <section className="no-print coral-stock p-6 sm:p-7">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2 text-sm font-medium" style={{ color: 'var(--color-print)' }}>
-                  <Code2 className="h-4 w-4" style={{ color: 'var(--color-accent-2)' }} />
-                  One-tag checkout embed
+            ) : (
+              <div className="mt-4 space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-xs" style={{ color: 'var(--color-muted)' }}>
+                    Drop this single script tag into any site to render a Stellar USDC / XLM
+                    checkout button for <strong>{activeShop.name}</strong>.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard.writeText(embedSnippet).catch(() => {});
+                      setCopiedCode(true);
+                      setTimeout(() => setCopiedCode(false), 1600);
+                    }}
+                    className="coral-btn-card shrink-0"
+                    style={{ minHeight: 34, padding: '0 12px', fontSize: '0.75rem' }}
+                  >
+                    {copiedCode ? (
+                      <Check className="h-3.5 w-3.5" style={{ color: 'var(--color-accent-2)' }} />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                    {copiedCode ? 'Copied' : 'Copy HTML'}
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigator.clipboard.writeText(embedSnippet).catch(() => {});
-                    setCopiedCode(true);
-                    setTimeout(() => setCopiedCode(false), 1600);
+                <pre
+                  className="fig overflow-x-auto rounded-[6px] border p-4 text-xs leading-relaxed"
+                  style={{
+                    background: 'var(--color-paper)',
+                    borderColor: 'var(--color-rule)',
+                    color: 'var(--color-print)',
                   }}
-                  className="coral-btn-card"
-                  style={{ minHeight: 34, padding: '0 12px', fontSize: '0.75rem' }}
                 >
-                  {copiedCode ? (
-                    <Check className="h-3.5 w-3.5" style={{ color: 'var(--color-accent-2)' }} />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5" />
-                  )}
-                  {copiedCode ? 'Copied' : 'Copy HTML'}
-                </button>
+                  {embedSnippet}
+                </pre>
               </div>
-              <pre
-                className="fig mt-4 overflow-x-auto rounded-[6px] border p-4 text-xs leading-relaxed"
-                style={{
-                  background: 'var(--color-paper)',
-                  borderColor: 'var(--color-rule)',
-                  color: 'var(--color-print)',
-                }}
-              >
-                {embedSnippet}
-              </pre>
-            </section>
-          </div>
+            )}
+          </section>
         ) : null}
       </div>
     </div>

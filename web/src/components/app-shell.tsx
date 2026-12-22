@@ -270,7 +270,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="flex min-h-screen" style={{ background: 'var(--color-paper)' }}>
           {/* Desktop Daylight Sidebar */}
           <aside
-            className="no-print sticky top-0 hidden h-screen w-[240px] shrink-0 flex-col justify-between border-r px-4 py-5 lg:flex"
+            className="no-print sticky top-0 hidden h-screen w-[228px] shrink-0 flex-col justify-between border-r px-3.5 py-4 lg:flex"
             style={{
               background: 'var(--color-cotton)',
               borderColor: 'var(--color-rule)',
