@@ -26,6 +26,46 @@ interface HorizonTxRecord {
   operation_count: number;
 }
 
+interface HorizonBalanceChange {
+  asset_type?: string;
+  asset_code?: string;
+  type?: string;
+  from?: string;
+  to?: string;
+  amount?: string;
+}
+
+interface HorizonPaymentRecord {
+  id: string;
+  type: string;
+  transaction_hash: string;
+  transaction_successful?: boolean;
+  created_at: string;
+  from?: string;
+  to?: string;
+  funder?: string;
+  account?: string;
+  amount?: string;
+  starting_balance?: string;
+  asset_type?: string;
+  asset_code?: string;
+  asset_balance_changes?: HorizonBalanceChange[];
+}
+
+function isSpamMemo(memo: string): boolean {
+  if (!memo) return false;
+  return /(https?:\/\/|\.(website|xyz|io|com|net|org|app|top|vip)|free\s|airdrop|miner|claim\s)/i.test(
+    memo
+  );
+}
+
+function formatPaymentAmount(raw: number): string {
+  if (!Number.isFinite(raw) || raw <= 0) return '0';
+  if (raw < 0.001) return raw.toFixed(7).replace(/0+$/, '').replace(/\.$/, '');
+  if (raw < 1) return raw.toFixed(4).replace(/0+$/, '').replace(/\.$/, '');
+  return raw.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const accountId = (searchParams.get('account') || '').trim();
@@ -42,9 +82,12 @@ export async function GET(req: NextRequest) {
   const net = STELLAR_NETWORKS[network];
 
   try {
-    const [accRes, txRes] = await Promise.all([
+    const [accRes, txRes, payRes] = await Promise.all([
       fetch(`${net.horizonUrl}/accounts/${accountId}`, { cache: 'no-store' }),
-      fetch(`${net.horizonUrl}/accounts/${accountId}/transactions?order=desc&limit=10`, {
+      fetch(`${net.horizonUrl}/accounts/${accountId}/transactions?order=desc&limit=12`, {
+        cache: 'no-store',
+      }),
+      fetch(`${net.horizonUrl}/accounts/${accountId}/payments?order=desc&limit=30`, {
         cache: 'no-store',
       }),
     ]);
@@ -74,7 +117,17 @@ export async function GET(req: NextRequest) {
     );
     const eurcRow = balances.find((b) => b.asset_code === 'EURC');
 
-    let transactions: Array<{
+    const txByHash = new Map<string, HorizonTxRecord>();
+    let rawTxRecords: HorizonTxRecord[] = [];
+    if (txRes.ok) {
+      const txJson = (await txRes.json()) as { _embedded?: { records?: HorizonTxRecord[] } };
+      rawTxRecords = txJson._embedded?.records || [];
+      for (const tx of rawTxRecords) {
+        txByHash.set(tx.hash, tx);
+      }
+    }
+
+    type EnrichedTx = {
       hash: string;
       ledger: number;
       createdAt: string;
@@ -82,19 +135,121 @@ export async function GET(req: NextRequest) {
       memo: string;
       operationCount: number;
       explorerUrl: string;
-    }> = [];
+      direction: 'in' | 'out';
+      amount: string;
+      asset: string;
+      counterparty: string;
+      title: string;
+      isDust: boolean;
+    };
 
-    if (txRes.ok) {
-      const txJson = (await txRes.json()) as { _embedded?: { records?: HorizonTxRecord[] } };
-      transactions = (txJson._embedded?.records || []).map((tx) => ({
-        hash: tx.hash,
-        ledger: tx.ledger,
-        createdAt: tx.created_at,
-        successful: tx.successful,
-        memo: tx.memo || '',
-        operationCount: tx.operation_count,
-        explorerUrl: explorerTxUrl(tx.hash, network),
-      }));
+    let transactions: EnrichedTx[] = [];
+
+    if (payRes.ok) {
+      const payJson = (await payRes.json()) as { _embedded?: { records?: HorizonPaymentRecord[] } };
+      const payRecords = payJson._embedded?.records || [];
+      const seenHashes = new Set<string>();
+      const parsed: EnrichedTx[] = [];
+
+      for (const rec of payRecords) {
+        if (!rec.transaction_hash || seenHashes.has(rec.transaction_hash)) continue;
+        seenHashes.add(rec.transaction_hash);
+
+        const linkedTx = txByHash.get(rec.transaction_hash);
+        const sorobanChange =
+          rec.type === 'invoke_host_function' && Array.isArray(rec.asset_balance_changes)
+            ? rec.asset_balance_changes.find(
+                (c) => c.to === accountId || c.from === accountId
+              ) || rec.asset_balance_changes[0]
+            : undefined;
+
+        const rawAmt = Number(
+          sorobanChange?.amount || rec.amount || rec.starting_balance || 0
+        );
+        const asset =
+          sorobanChange
+            ? sorobanChange.asset_type === 'native' || !sorobanChange.asset_code
+              ? 'XLM'
+              : sorobanChange.asset_code
+            : rec.asset_type === 'native' || !rec.asset_code
+              ? 'XLM'
+              : rec.asset_code;
+        const isIncoming = sorobanChange
+          ? sorobanChange.to === accountId
+          : rec.type === 'create_account'
+            ? rec.account === accountId
+            : rec.to === accountId;
+        const direction: 'in' | 'out' = isIncoming ? 'in' : 'out';
+        const counterparty = sorobanChange
+          ? isIncoming
+            ? sorobanChange.from || ''
+            : sorobanChange.to || ''
+          : rec.type === 'create_account'
+            ? isIncoming
+              ? rec.funder || ''
+              : rec.account || ''
+            : isIncoming
+              ? rec.from || ''
+              : rec.to || '';
+        const opCount = linkedTx?.operation_count || 1;
+        const rawMemo = (linkedTx?.memo || '').trim();
+        const isDust = (isIncoming && rawAmt > 0 && rawAmt < 0.001) || opCount >= 20 || isSpamMemo(rawMemo);
+        if (isDust) continue;
+
+        const memo = rawMemo;
+        const title = memo
+          ? memo
+          : rec.type === 'invoke_host_function'
+            ? isIncoming
+              ? `Soroban received (${asset})`
+              : `Soroban transfer (${asset})`
+            : rec.type === 'create_account'
+              ? isIncoming
+                ? 'Account funded'
+                : 'Account created'
+              : isIncoming
+                ? `Received ${asset}`
+                : `Sent ${asset}`;
+
+        parsed.push({
+          hash: rec.transaction_hash,
+          ledger: linkedTx?.ledger || 0,
+          createdAt: rec.created_at,
+          successful: rec.transaction_successful ?? linkedTx?.successful ?? true,
+          memo,
+          operationCount: opCount,
+          explorerUrl: explorerTxUrl(rec.transaction_hash, network),
+          direction,
+          amount: formatPaymentAmount(rawAmt),
+          asset,
+          counterparty,
+          title,
+          isDust: false,
+        });
+      }
+
+      transactions = parsed.slice(0, 12);
+    }
+
+    if (transactions.length === 0 && rawTxRecords.length > 0) {
+      transactions = rawTxRecords
+        .filter((tx) => tx.operation_count < 20 && !isSpamMemo(tx.memo || ''))
+        .slice(0, 10)
+        .map((tx) => ({
+          hash: tx.hash,
+          ledger: tx.ledger,
+          createdAt: tx.created_at,
+          successful: tx.successful,
+          memo: tx.memo || '',
+          operationCount: tx.operation_count,
+          explorerUrl: explorerTxUrl(tx.hash, network),
+          direction: 'in' as const,
+          amount: '',
+          asset: 'XLM',
+          counterparty: tx.source_account,
+          title: tx.memo || 'Stellar transaction',
+          isDust: false,
+        }));
     }
 
     return NextResponse.json({

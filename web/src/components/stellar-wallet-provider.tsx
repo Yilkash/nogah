@@ -41,6 +41,12 @@ export interface AccountTx {
   memo: string;
   operationCount: number;
   explorerUrl: string;
+  direction?: 'in' | 'out';
+  amount?: string;
+  asset?: string;
+  counterparty?: string;
+  title?: string;
+  isDust?: boolean;
 }
 
 export interface SendPaymentInput {

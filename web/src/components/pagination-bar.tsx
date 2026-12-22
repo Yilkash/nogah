@@ -44,7 +44,7 @@ export function PaginationBar({
           disabled={safePage <= 1}
           onClick={() => onPageChange(safePage - 1)}
           aria-label="Previous page"
-          className="inline-flex items-center gap-1 rounded-[6px] border px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-40"
+          className="inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition-colors hover:bg-[#f2f4f7] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
           style={{
             background: 'var(--color-cotton)',
             borderColor: 'var(--color-rule-2)',
@@ -64,7 +64,7 @@ export function PaginationBar({
           disabled={safePage >= totalPages}
           onClick={() => onPageChange(safePage + 1)}
           aria-label="Next page"
-          className="inline-flex items-center gap-1 rounded-[6px] border px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-40"
+          className="inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition-colors hover:bg-[#f2f4f7] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
           style={{
             background: 'var(--color-cotton)',
             borderColor: 'var(--color-rule-2)',

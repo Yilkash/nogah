@@ -4,7 +4,9 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowDownLeft,
   ArrowRight,
+  ArrowUpRight,
   Building2,
   Check,
   CheckCircle2,
@@ -1298,36 +1300,77 @@ function WalletAppInner() {
                   {transactions
                     .slice((txPage - 1) * TX_PAGE_SIZE, txPage * TX_PAGE_SIZE)
                     .map((tx) => {
-                      const isBatchAirdrop = tx.operationCount >= 20;
-                      const label = isBatchAirdrop
-                        ? `Stellar network batch (${tx.operationCount} ops)`
-                        : tx.memo
-                          ? tx.memo
-                          : `Stellar transfer (${tx.operationCount} op${tx.operationCount > 1 ? 's' : ''})`;
+                      const isIn = tx.direction !== 'out';
+                      const label = tx.title || tx.memo || (isIn ? 'Received transfer' : 'Sent transfer');
+                      const shortDate = new Date(tx.createdAt).toLocaleString('en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      });
+                      const sub = tx.counterparty
+                        ? `${isIn ? 'From' : 'To'} ${shortKey(tx.counterparty, 5, 4)} · ${shortDate}`
+                        : shortDate;
                       return (
-                        <div
+                        <a
                           key={tx.hash}
-                          className="flex items-center justify-between gap-4 py-3 first:pt-1"
+                          href={tx.explorerUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="group -mx-3 flex items-center justify-between gap-3 rounded-xl px-3 py-3 transition-colors hover:bg-[#f8f9fb]"
                           style={{ borderColor: 'var(--color-rule)' }}
                         >
-                          <div className="min-w-0">
-                            <p className="truncate text-[14px] font-medium" style={{ color: 'var(--color-ink)' }}>
-                              {label}
-                            </p>
-                            <p className="mt-0.5 truncate text-[12px]" style={{ color: 'var(--color-muted)' }}>
-                              Ledger #{tx.ledger.toLocaleString()} · {new Date(tx.createdAt).toLocaleString()}
-                            </p>
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span
+                              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+                              style={{
+                                background: 'var(--color-paper-2)',
+                                color: isIn ? '#059669' : 'var(--color-ink)',
+                              }}
+                            >
+                              {isIn ? (
+                                <ArrowDownLeft className="h-4 w-4" />
+                              ) : (
+                                <ArrowUpRight className="h-4 w-4" />
+                              )}
+                            </span>
+                            <div className="min-w-0">
+                              <p
+                                className="truncate text-[13.5px] font-medium"
+                                style={{ color: 'var(--color-ink)' }}
+                              >
+                                {label}
+                              </p>
+                              <p
+                                className="mt-0.5 truncate text-[12px]"
+                                style={{ color: 'var(--color-muted)' }}
+                              >
+                                {sub}
+                              </p>
+                            </div>
                           </div>
-                          <a
-                            href={tx.explorerUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="coral-btn-card shrink-0"
-                            style={{ minHeight: 32, padding: '0 12px', fontSize: '0.75rem' }}
-                          >
-                            View details
-                          </a>
-                        </div>
+
+                          <div className="flex shrink-0 items-center gap-2.5">
+                            <div className="text-right">
+                              {tx.amount ? (
+                                <p
+                                  className="fig text-[13.5px] font-semibold"
+                                  style={{ color: isIn ? '#059669' : 'var(--color-ink)' }}
+                                >
+                                  {isIn ? '+' : '−'}
+                                  {tx.amount} {tx.asset || 'XLM'}
+                                </p>
+                              ) : null}
+                              <p className="text-[11px]" style={{ color: 'var(--color-muted)' }}>
+                                {tx.successful ? 'Confirmed' : 'Failed'}
+                              </p>
+                            </div>
+                            <ChevronRight
+                              className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
+                              style={{ color: 'var(--color-muted)' }}
+                            />
+                          </div>
+                        </a>
                       );
                     })}
                 </div>
