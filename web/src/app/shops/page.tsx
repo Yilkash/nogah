@@ -259,16 +259,11 @@ export default function ShopsStudioPage() {
 
   return (
     <div className="mx-auto max-w-[820px] px-5 py-5 sm:px-7 sm:py-6 space-y-4">
-      {/* Top Bar: Page Title + Scalable Searchable Shop Switcher Dropdown + New Shop CTA */}
+      {/* Top Bar: Single Clean Row — Title Left, Shop Switcher + New Shop Right */}
       <div className="no-print flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-display text-xl sm:text-2xl" style={{ color: 'var(--color-ink)' }}>
-            My Shops
-          </h1>
-          <p className="mt-0.5 text-xs sm:text-sm" style={{ color: 'var(--color-muted)' }}>
-            Manage your storefronts, counter QR tills, and Stellar checkouts.
-          </p>
-        </div>
+        <h1 className="font-display text-xl sm:text-2xl" style={{ color: 'var(--color-ink)' }}>
+          My Shops
+        </h1>
 
         <div className="flex flex-wrap items-center gap-2">
           {!showCreate && activeShop ? (
@@ -314,7 +309,7 @@ export default function ShopsStudioPage() {
                 <div
                   role="listbox"
                   aria-label="Switch shop"
-                  className="coral-stock absolute left-0 z-[250] mt-2 w-[290px] overflow-hidden"
+                  className="coral-stock absolute right-0 z-[250] mt-2 w-[290px] overflow-hidden"
                   style={{ boxShadow: '0 12px 32px rgba(15, 23, 42, 0.12)' }}
                 >
                   <div
@@ -605,12 +600,8 @@ export default function ShopsStudioPage() {
                       </span>
                     ) : null}
                   </div>
-                  <p className="mt-0.5 text-xs truncate" style={{ color: 'var(--color-muted)' }}>
-                    <span className="fig">{activeShop.federationAddress}</span>
-                    {' · '}
-                    {activeShop.city}
-                    {' · '}
-                    {activeShop.escrowMinutes}m escrow
+                  <p className="fig mt-0.5 text-xs truncate" style={{ color: 'var(--color-muted)' }}>
+                    {activeShop.federationAddress}
                   </p>
                 </div>
               </div>
@@ -634,45 +625,40 @@ export default function ShopsStudioPage() {
                   className="coral-btn-ink"
                   style={{ minHeight: 36, padding: '0 16px', fontSize: '0.8125rem' }}
                 >
-                  <span>Open storefront</span>
+                  <span>Open shop</span>
                   <ArrowUpRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
             </div>
 
             <div
-              className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x border-t"
+              className="grid grid-cols-3 divide-x border-t"
               style={{ borderColor: 'var(--color-rule)' }}
             >
-              <div className="px-6 py-3.5" style={{ borderColor: 'var(--color-rule)' }}>
+              <div className="px-6 py-3" style={{ borderColor: 'var(--color-rule)' }}>
                 <p className="text-[11px] font-medium" style={{ color: 'var(--color-muted)' }}>
-                  Catalog &amp; settlement
+                  Items
                 </p>
-                <div className="mt-0.5 flex items-baseline gap-2">
-                  <span className="fig text-base font-semibold" style={{ color: 'var(--color-ink)' }}>
-                    {activeShop.products.length} item{activeShop.products.length === 1 ? '' : 's'}
-                  </span>
-                  <span className="text-xs" style={{ color: 'var(--color-muted)' }}>
-                    Settles in USDC
-                  </span>
-                </div>
-              </div>
-
-              <div className="px-6 py-3.5" style={{ borderColor: 'var(--color-rule)' }}>
-                <p className="text-[11px] font-medium" style={{ color: 'var(--color-muted)' }}>
-                  Payout wallet
-                </p>
-                <p className="fig mt-1 text-xs font-semibold" style={{ color: 'var(--color-ink)' }}>
-                  {shortKey(activeShop.payoutAddress, 7, 5)}
+                <p className="fig mt-0.5 text-sm font-semibold" style={{ color: 'var(--color-ink)' }}>
+                  {activeShop.products.length}
                 </p>
               </div>
 
-              <div className="px-6 py-3.5" style={{ borderColor: 'var(--color-rule)' }}>
+              <div className="px-6 py-3" style={{ borderColor: 'var(--color-rule)' }}>
                 <p className="text-[11px] font-medium" style={{ color: 'var(--color-muted)' }}>
-                  Customer checkout rails
+                  Payout
                 </p>
-                <p className="mt-1 text-xs font-semibold" style={{ color: 'var(--color-ink)' }}>
-                  10 Countries · SEP-7 QR · Stellar
+                <p className="fig mt-0.5 text-xs font-semibold" style={{ color: 'var(--color-ink)' }}>
+                  {shortKey(activeShop.payoutAddress, 6, 4)}
+                </p>
+              </div>
+
+              <div className="px-6 py-3" style={{ borderColor: 'var(--color-rule)' }}>
+                <p className="text-[11px] font-medium" style={{ color: 'var(--color-muted)' }}>
+                  Settlement
+                </p>
+                <p className="mt-0.5 text-xs font-semibold" style={{ color: 'var(--color-ink)' }}>
+                  USDC · {activeShop.city.split(',')[0]}
                 </p>
               </div>
             </div>
@@ -720,18 +706,6 @@ export default function ShopsStudioPage() {
           {/* Block 3: Focused Active Tab Surface (Zero Box-in-Box Crowding) */}
           {shopTab === 'products' ? (
             <section className="coral-stock overflow-hidden">
-              <div
-                className="flex items-center justify-between border-b px-6 py-3.5"
-                style={{ borderColor: 'var(--color-rule)' }}
-              >
-                <h3 className="text-sm font-semibold" style={{ color: 'var(--color-ink)' }}>
-                  Catalog items
-                </h3>
-                <span className="text-xs" style={{ color: 'var(--color-muted)' }}>
-                  Direct guest checkout links
-                </span>
-              </div>
-
               <div className="divide-y px-6" style={{ borderColor: 'var(--color-rule)' }}>
                 {activeShop.products
                   .slice((catalogPage - 1) * CATALOG_PAGE_SIZE, catalogPage * CATALOG_PAGE_SIZE)
