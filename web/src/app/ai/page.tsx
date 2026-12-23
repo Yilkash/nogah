@@ -12,7 +12,6 @@ import {
   Paperclip,
   ShieldCheck,
   SlidersHorizontal,
-  Sparkles,
   SquarePen,
   Trash2,
   X,
@@ -676,14 +675,6 @@ export default function AiGuardPage() {
       {!hasMessages ? (
         /* EMPTY STATE — Serene Centered 10kobo + Ask Nogah Conversational Composer */
         <div className="mx-auto flex w-full max-w-[640px] flex-1 flex-col items-center justify-center px-5 py-8 text-center">
-          <div
-            className="mb-3 inline-flex items-center gap-1.5 rounded-full border bg-white px-3 py-1 text-[11px] font-medium"
-            style={{ borderColor: 'var(--color-rule)', color: 'var(--color-muted)' }}
-          >
-            <Sparkles className="h-3 w-3" style={{ color: 'var(--color-ink)' }} />
-            <span>OpenServ Reasoning · Nogah Protect · Soroban Vault</span>
-          </div>
-
           <h1
             className="font-display text-[28px] sm:text-[32px] font-semibold tracking-[-0.025em]"
             style={{ color: 'var(--color-ink)' }}
