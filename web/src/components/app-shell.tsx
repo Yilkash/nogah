@@ -419,63 +419,61 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
               </div>
             </div>
 
-            {/* Sidebar Account Footer */}
-            <div className="space-y-3 border-t pt-4" style={{ borderColor: 'var(--color-rule)' }}>
-              <div className="coral-groove-full" role="group" aria-label="Stellar network switcher">
-                {(['mainnet', 'testnet'] as const).map((netKey) => (
-                  <button
-                    key={netKey}
-                    type="button"
-                    data-active={network === netKey}
-                    onClick={() => setNetwork(netKey)}
-                    className="coral-groove-item capitalize"
-                    style={{ minHeight: 30, padding: '0 8px', fontSize: '0.75rem' }}
-                  >
-                    {netKey}
-                  </button>
-                ))}
-              </div>
-
+            {/* Sidebar Account Footer — Clean TekPay Minimal Profile Row */}
+            <div className="border-t pt-4" style={{ borderColor: 'var(--color-rule)' }}>
               {address ? (
-                <div
-                  className="rounded-xl border p-3"
-                  style={{
-                    background: 'var(--color-paper)',
-                    borderColor: 'var(--color-rule)',
-                  }}
-                >
-                  <div className="flex items-center justify-between gap-2">
+                <div className="space-y-2.5 px-1">
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span style={{ color: 'var(--color-muted)' }}>Wallet</span>
                     <button
                       type="button"
                       onClick={copyAddress}
-                      className="fig flex items-center gap-1.5 text-xs font-medium"
-                      style={{ color: 'var(--color-ink)' }}
+                      className="font-mono inline-flex items-center gap-1 font-medium transition-opacity hover:opacity-75 cursor-pointer"
+                      style={{ color: 'var(--color-ink-2)' }}
                     >
-                      {shortKey(address, 5, 4)}
+                      <span>{shortKey(address, 5, 4)}</span>
                       {copiedKey ? (
-                        <Check className="h-3.5 w-3.5" style={{ color: 'var(--color-accent)' }} />
+                        <Check className="h-3 w-3 text-emerald-600" />
                       ) : (
-                        <Copy className="h-3.5 w-3.5" style={{ color: 'var(--color-muted)' }} />
+                        <Copy className="h-3 w-3" style={{ color: 'var(--color-muted)' }} />
                       )}
                     </button>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold"
+                        style={{ background: 'var(--color-cta)', color: 'var(--color-cta-ink)' }}
+                      >
+                        {walletMode === 'freighter' ? 'F' : 'T'}
+                      </span>
+                      <div className="min-w-0">
+                        <p
+                          className="truncate text-xs font-semibold leading-tight"
+                          style={{ color: 'var(--color-ink)' }}
+                        >
+                          {walletMode === 'freighter' ? 'Freighter' : 'Testnet session'}
+                        </p>
+                        <p
+                          className="fig truncate text-[11px] leading-tight"
+                          style={{ color: 'var(--color-muted)' }}
+                        >
+                          {balances.xlm} XLM
+                        </p>
+                      </div>
+                    </div>
+
                     <button
                       type="button"
                       onClick={handleDisconnect}
                       aria-label="Disconnect wallet"
                       title="Disconnect wallet"
-                      className="rounded p-1 transition-opacity hover:opacity-70"
+                      className="rounded-full p-1.5 transition-colors hover:bg-[#f2f4f7] cursor-pointer"
                       style={{ color: 'var(--color-muted)' }}
                     >
                       <LogOut className="h-3.5 w-3.5" />
                     </button>
-                  </div>
-                  <div className="mt-1.5 flex items-baseline justify-between text-xs">
-                    <span style={{ color: 'var(--color-muted)' }}>
-                      {walletMode === 'freighter' ? 'Freighter' : 'Testnet session'}
-                    </span>
-                    <span className="fig font-semibold" style={{ color: 'var(--color-ink)' }}>
-                      {balances.xlm} XLM
-                    </span>
                   </div>
                 </div>
               ) : (

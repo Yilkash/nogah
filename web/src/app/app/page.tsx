@@ -1397,28 +1397,54 @@ function WalletAppInner() {
                 <h2 className="font-display text-base font-semibold" style={{ color: 'var(--color-ink)' }}>
                   Bank &amp; Mobile Money (10 countries)
                 </h2>
-                <div className="coral-groove" role="group" aria-label="Receive asset">
-                  {(
-                    [
-                      { id: 'USDC' as const, label: 'USDC' },
-                      { id: 'XLM' as const, label: 'XLM' },
-                    ]
-                  ).map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      data-active={depAsset === opt.id}
-                      onClick={() => {
-                        setDepAsset(opt.id);
-                        setDepResult(null);
-                        setDepError(null);
-                      }}
-                      className="coral-groove-item"
-                      style={{ minHeight: 28, padding: '0 14px', fontSize: '0.75rem' }}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
+                <div className="flex items-center gap-2">
+                  <div className="coral-groove" role="group" aria-label="Receive asset">
+                    {(
+                      [
+                        { id: 'USDC' as const, label: 'USDC' },
+                        { id: 'XLM' as const, label: 'XLM' },
+                      ]
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        data-active={depAsset === opt.id}
+                        onClick={() => {
+                          setDepAsset(opt.id);
+                          setDepResult(null);
+                          setDepError(null);
+                        }}
+                        className="coral-groove-item"
+                        style={{ minHeight: 28, padding: '0 12px', fontSize: '0.75rem' }}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="coral-groove" role="group" aria-label="Network mode">
+                    {(
+                      [
+                        { id: 'mainnet' as const, label: 'Live' },
+                        { id: 'testnet' as const, label: 'Testnet' },
+                      ]
+                    ).map((net) => (
+                      <button
+                        key={net.id}
+                        type="button"
+                        data-active={network === net.id}
+                        onClick={() => {
+                          setNetwork(net.id);
+                          setDepResult(null);
+                          setDepError(null);
+                        }}
+                        className="coral-groove-item"
+                        style={{ minHeight: 28, padding: '0 12px', fontSize: '0.75rem' }}
+                      >
+                        {net.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
 
@@ -1431,17 +1457,26 @@ function WalletAppInner() {
                     color: 'var(--color-ink-2)',
                   }}
                 >
-                  <span>Real local deposits settle to Stellar Mainnet via Freighter.</span>
-                  {walletMode === 'freighter' ? (
+                  <span>Testnet mode active — claim free test XLM or switch to Live for real bank transfers.</span>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={actionBusy}
+                      onClick={() => void handleFriendbot()}
+                      className="coral-btn-ink"
+                      style={{ minHeight: 28, padding: '0 12px', fontSize: '0.75rem' }}
+                    >
+                      Claim 10,000 test XLM
+                    </button>
                     <button
                       type="button"
                       onClick={() => setNetwork('mainnet')}
-                      className="coral-btn-card shrink-0"
+                      className="coral-btn-card"
                       style={{ minHeight: 28, padding: '0 12px', fontSize: '0.75rem' }}
                     >
-                      Switch to Mainnet
+                      Switch to Live
                     </button>
-                  ) : null}
+                  </div>
                 </div>
               ) : null}
 
@@ -1884,24 +1919,46 @@ function WalletAppInner() {
                     Pay any Nogah tag with instant Confirmation of Payee, or auto-swap XLM to USDC.
                   </p>
                 </div>
-                <div className="coral-groove" role="group" aria-label="Send asset">
-                  {(
-                    [
-                      { id: 'XLM' as const, label: 'XLM' },
-                      { id: 'USDC' as const, label: 'USDC' },
-                    ]
-                  ).map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      data-active={sendAsset === opt.id}
-                      onClick={() => setSendAsset(opt.id)}
-                      className="coral-groove-item"
-                      style={{ minHeight: 28, padding: '0 12px', fontSize: '0.75rem' }}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
+                <div className="flex items-center gap-2">
+                  <div className="coral-groove" role="group" aria-label="Send asset">
+                    {(
+                      [
+                        { id: 'XLM' as const, label: 'XLM' },
+                        { id: 'USDC' as const, label: 'USDC' },
+                      ]
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        data-active={sendAsset === opt.id}
+                        onClick={() => setSendAsset(opt.id)}
+                        className="coral-groove-item"
+                        style={{ minHeight: 28, padding: '0 12px', fontSize: '0.75rem' }}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="coral-groove" role="group" aria-label="Network mode">
+                    {(
+                      [
+                        { id: 'mainnet' as const, label: 'Live' },
+                        { id: 'testnet' as const, label: 'Testnet' },
+                      ]
+                    ).map((net) => (
+                      <button
+                        key={net.id}
+                        type="button"
+                        data-active={network === net.id}
+                        onClick={() => setNetwork(net.id)}
+                        className="coral-groove-item"
+                        style={{ minHeight: 28, padding: '0 12px', fontSize: '0.75rem' }}
+                      >
+                        {net.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
 
