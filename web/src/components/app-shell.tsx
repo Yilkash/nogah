@@ -8,13 +8,13 @@ import {
   Building2,
   Check,
   Copy,
-  ExternalLink,
   Home,
   KeyRound,
   LogOut,
   Menu,
   MessageCircle,
   PlusCircle,
+  QrCode,
   Send,
   ShieldCheck,
   Store,
@@ -75,7 +75,14 @@ const MERCHANT_WORKSPACE_NAV: SidebarNavItem[] = [
     href: '/shops',
     label: 'My Shops',
     icon: Store,
-    match: (p) => p === '/shops' || p.startsWith('/shops/'),
+    match: (p, t) => (p === '/shops' || p.startsWith('/shops/')) && t !== 'till',
+  },
+  {
+    id: 'till',
+    href: '/shops?tab=till',
+    label: 'QR Till',
+    icon: QrCode,
+    match: (p, t) => p === '/shops' && t === 'till',
   },
 ];
 
@@ -405,16 +412,6 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                       </Link>
                     );
                   })}
-                  <Link
-                    href="/pay/kola-provisions"
-                    className="flex items-center justify-between rounded-full px-3.5 py-2 text-[13.5px] font-medium transition-colors hover:bg-[#f8f9fb]"
-                    style={{
-                      color: 'var(--color-muted)',
-                    }}
-                  >
-                    <span>Guest checkout</span>
-                    <ExternalLink className="h-3.5 w-3.5" />
-                  </Link>
                 </div>
               </div>
             </div>

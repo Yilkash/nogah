@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
 import {
   ArrowUpRight,
   Check,
@@ -88,12 +89,22 @@ function shopInitials(raw: string): string {
   return `${words[0][0]}${words[1][0]}`.toUpperCase();
 }
 
-export default function ShopsStudioPage() {
+function ShopsStudioInner() {
   const { address, network } = useStellarWallet();
+  const searchParams = useSearchParams();
+  const queryTab = searchParams.get('tab');
 
   const [shops, setShops] = useState<ShopRecord[]>(INITIAL_SHOPS);
   const [selectedSlug, setSelectedSlug] = useState<string>('kola-provisions');
-  const [shopTab, setShopTab] = useState<'products' | 'till' | 'embed'>('products');
+  const [shopTab, setShopTab] = useState<'products' | 'till' | 'embed'>(() =>
+    queryTab === 'till' ? 'till' : queryTab === 'embed' ? 'embed' : 'products'
+  );
+
+  useEffect(() => {
+    if (queryTab === 'till') setShopTab('till');
+    else if (queryTab === 'embed') setShopTab('embed');
+    else setShopTab('products');
+  }, [queryTab]);
   const [catalogPage, setCatalogPage] = useState(1);
   const [copiedShopLink, setCopiedShopLink] = useState(false);
   const [copiedProductId, setCopiedProductId] = useState<string | null>(null);
@@ -700,5 +711,19 @@ export default function ShopsStudioPage() {
         </>
       ) : null}
     </div>
+  );
+}
+
+export default function ShopsStudioPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-[820px] px-5 py-10 text-sm" style={{ color: 'var(--color-muted)' }}>
+          Loading shops…
+        </div>
+      }
+    >
+      <ShopsStudioInner />
+    </Suspense>
   );
 }
