@@ -83,13 +83,18 @@ export async function GET(req: NextRequest) {
 
   try {
     const [accRes, txRes, payRes] = await Promise.all([
-      fetch(`${net.horizonUrl}/accounts/${accountId}`, { cache: 'no-store' }),
+      fetch(`${net.horizonUrl}/accounts/${accountId}`, {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(8000),
+      }),
       fetch(`${net.horizonUrl}/accounts/${accountId}/transactions?order=desc&limit=12`, {
         cache: 'no-store',
-      }),
+        signal: AbortSignal.timeout(4000),
+      }).catch(() => null),
       fetch(`${net.horizonUrl}/accounts/${accountId}/payments?order=desc&limit=30`, {
         cache: 'no-store',
-      }),
+        signal: AbortSignal.timeout(4000),
+      }).catch(() => null),
     ]);
 
     if (accRes.status === 404) {
@@ -119,7 +124,7 @@ export async function GET(req: NextRequest) {
 
     const txByHash = new Map<string, HorizonTxRecord>();
     let rawTxRecords: HorizonTxRecord[] = [];
-    if (txRes.ok) {
+    if (txRes?.ok) {
       const txJson = (await txRes.json()) as { _embedded?: { records?: HorizonTxRecord[] } };
       rawTxRecords = txJson._embedded?.records || [];
       for (const tx of rawTxRecords) {
@@ -145,7 +150,7 @@ export async function GET(req: NextRequest) {
 
     let transactions: EnrichedTx[] = [];
 
-    if (payRes.ok) {
+    if (payRes?.ok) {
       const payJson = (await payRes.json()) as { _embedded?: { records?: HorizonPaymentRecord[] } };
       const payRecords = payJson._embedded?.records || [];
       const seenHashes = new Set<string>();

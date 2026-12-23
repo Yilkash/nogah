@@ -72,6 +72,7 @@ interface StellarWalletContextValue {
   address: string | null;
   walletMode: WalletMode;
   funded: boolean;
+  accountLoaded: boolean;
   balances: AccountBalances;
   transactions: AccountTx[];
   loadingAccount: boolean;
@@ -92,6 +93,7 @@ const SESSION_SECRET_KEY = 'nogah.testnet.ephemeral.secret.v1';
 const STORAGE_NET_KEY = 'nogah.network.v1';
 const STORAGE_MODE_KEY = 'nogah.mode.v1';
 const STORAGE_ADDR_KEY = 'nogah.address.v1';
+const STORAGE_ACCT_CACHE_PREFIX = 'nogah.acct.v1:';
 
 const EMPTY_BALANCES: AccountBalances = {
   xlm: '0.0000',
@@ -99,6 +101,54 @@ const EMPTY_BALANCES: AccountBalances = {
   eurc: '0.00',
   hasUsdcTrustline: false,
 };
+
+interface CachedAccountSnapshot {
+  funded: boolean;
+  balances: AccountBalances;
+  updatedAt: number;
+}
+
+function readCachedAccount(
+  addr: string,
+  net: StellarNetworkKey
+): CachedAccountSnapshot | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(`${STORAGE_ACCT_CACHE_PREFIX}${net}:${addr}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<CachedAccountSnapshot>;
+    if (typeof parsed.funded !== 'boolean' || !parsed.balances) return null;
+    return {
+      funded: parsed.funded,
+      balances: {
+        xlm: String(parsed.balances.xlm || '0.0000'),
+        usdc: String(parsed.balances.usdc || '0.00'),
+        eurc: String(parsed.balances.eurc || '0.00'),
+        hasUsdcTrustline: Boolean(parsed.balances.hasUsdcTrustline),
+      },
+      updatedAt: Number(parsed.updatedAt || 0),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedAccount(
+  addr: string,
+  net: StellarNetworkKey,
+  funded: boolean,
+  balances: AccountBalances
+) {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(
+      `${STORAGE_ACCT_CACHE_PREFIX}${net}:${addr}`,
+      JSON.stringify({ funded, balances, updatedAt: Date.now() })
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 function truncateUtf8Bytes(input: string, maxBytes: number): string {
   const encoder = new TextEncoder();
@@ -135,7 +185,10 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
   const [walletMode, setWalletMode] = useState<WalletMode>(null);
   // Keep ephemeral Testnet secret inside a private ref closure — never expose in React Context state.
   const embeddedSecretRef = useRef<string | null>(null);
+  const fetchSeqRef = useRef(0);
+  const activeFetchCtrlRef = useRef<AbortController | null>(null);
   const [funded, setFunded] = useState(false);
+  const [accountLoaded, setAccountLoaded] = useState(false);
   const [balances, setBalances] = useState<AccountBalances>(EMPTY_BALANCES);
   const [transactions, setTransactions] = useState<AccountTx[]>([]);
   const [loadingAccount, setLoadingAccount] = useState(false);
@@ -179,33 +232,62 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
   }, []);
 
   const refreshAccount = useCallback(async () => {
+    activeFetchCtrlRef.current?.abort();
+    const seq = ++fetchSeqRef.current;
+
     if (!address) {
       setFunded(false);
+      setAccountLoaded(false);
       setBalances(EMPTY_BALANCES);
       setTransactions([]);
+      setLoadingAccount(false);
       return;
     }
+
+    // Hydrate last-known cached state immediately so balances & trustline banners never flicker on reload
+    const cached = readCachedAccount(address, network);
+    if (cached) {
+      setFunded(cached.funded);
+      setBalances(cached.balances);
+      setAccountLoaded(true);
+    } else {
+      setAccountLoaded(false);
+    }
+
+    const ctrl = new AbortController();
+    activeFetchCtrlRef.current = ctrl;
     setLoadingAccount(true);
     try {
       const res = await fetch(
         `/api/stellar/account?account=${encodeURIComponent(address)}&network=${network}`,
-        { cache: 'no-store' }
+        { cache: 'no-store', signal: ctrl.signal }
       );
       const data = await res.json();
+      // Ignore stale responses if user switched network/wallet while this request was in flight
+      if (seq !== fetchSeqRef.current) return;
       if (data.ok) {
-        setFunded(Boolean(data.funded));
-        setBalances(data.balances || EMPTY_BALANCES);
+        const nextFunded = Boolean(data.funded);
+        const nextBalances: AccountBalances = data.balances || EMPTY_BALANCES;
+        setFunded(nextFunded);
+        setBalances(nextBalances);
         setTransactions(data.transactions || []);
+        setAccountLoaded(true);
+        writeCachedAccount(address, network, nextFunded, nextBalances);
       }
     } catch {
-      // Keep previous balances on transient network error
+      // Ignore aborted or transient network errors; keep cached/previous balances stable
     } finally {
-      setLoadingAccount(false);
+      if (seq === fetchSeqRef.current) {
+        setLoadingAccount(false);
+      }
     }
   }, [address, network]);
 
   useEffect(() => {
     void refreshAccount();
+    return () => {
+      activeFetchCtrlRef.current?.abort();
+    };
   }, [refreshAccount]);
 
   const connectFreighter = useCallback(async () => {
@@ -309,10 +391,13 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
   }, [walletMode]);
 
   const disconnect = useCallback(() => {
+    activeFetchCtrlRef.current?.abort();
+    fetchSeqRef.current += 1;
     embeddedSecretRef.current = null;
     setAddress(null);
     setWalletMode(null);
     setFunded(false);
+    setAccountLoaded(false);
     setBalances(EMPTY_BALANCES);
     setTransactions([]);
     try {
@@ -503,6 +588,7 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
       address,
       walletMode,
       funded,
+      accountLoaded,
       balances,
       transactions,
       loadingAccount,
@@ -524,6 +610,7 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
       address,
       walletMode,
       funded,
+      accountLoaded,
       balances,
       transactions,
       loadingAccount,

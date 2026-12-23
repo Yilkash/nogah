@@ -110,6 +110,7 @@ function WalletAppInner() {
     walletMode,
     exportEmbeddedSecret,
     funded,
+    accountLoaded,
     balances,
     transactions,
     loadingAccount,
@@ -1454,7 +1455,7 @@ function WalletAppInner() {
                 </div>
               ) : null}
 
-              {address && network === 'mainnet' && depAsset === 'USDC' && !balances.hasUsdcTrustline ? (
+              {address && accountLoaded && network === 'mainnet' && depAsset === 'USDC' && !balances.hasUsdcTrustline ? (
                 <div
                   className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs"
                   style={{
