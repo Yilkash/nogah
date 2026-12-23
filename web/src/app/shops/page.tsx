@@ -110,6 +110,9 @@ function ShopsStudioInner() {
   const [copiedProductId, setCopiedProductId] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedUri, setCopiedUri] = useState(false);
+  const [liveOrigin, setLiveOrigin] = useState<string>(
+    (process.env.NEXT_PUBLIC_APP_URL || 'https://nogah.xyz').replace(/\/+$/, '')
+  );
   const CATALOG_PAGE_SIZE = 3;
 
   // Create shop form
@@ -141,6 +144,9 @@ function ShopsStudioInner() {
 
   useEffect(() => {
     void loadShops();
+    if (typeof window !== 'undefined' && window.location.origin) {
+      setLiveOrigin(window.location.origin.replace(/\/+$/, ''));
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -150,10 +156,11 @@ function ShopsStudioInner() {
 
   const activeShop = shops.find((s) => s.slug === selectedSlug) || shops[0] || null;
   const leadProduct = activeShop?.products[0];
+  const originHost = liveOrigin.replace(/^https?:\/\//, '');
 
   const embedSnippet = activeShop
     ? `<script
-  src="https://nogah.xyz/checkout.js"
+  src="${liveOrigin}/checkout.js"
   data-merchant="${activeShop.handle}"
   data-amount="${leadProduct?.priceUsdc ?? 10}"
   data-currency="USDC"
@@ -697,7 +704,7 @@ function ShopsStudioInner() {
               <HtmlCodeBlock
                 code={embedSnippet}
                 filename={`${activeShop.slug}.html`}
-                subtitle="nogah.xyz/checkout.js"
+                subtitle={`${originHost}/checkout.js`}
                 langLabel="HTML"
                 copied={copiedCode}
                 onCopy={() => {

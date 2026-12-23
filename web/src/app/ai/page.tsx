@@ -1207,7 +1207,8 @@ export default function AiGuardPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    const cmd = `curl -sS -X POST https://nogah.xyz/api/x402/pay -H "Content-Type: application/json" -d '{"amountNgn":${Number(x402AmountNgn) || 3500},"bankCode":"${x402BankCode}","accountNumber":"${x402AccountNumber}","origin":"${x402Origin}"}'`;
+                    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://nogah.xyz';
+                    const cmd = `curl -sS -X POST ${origin}/api/x402/pay -H "Content-Type: application/json" -d '{"amountNgn":${Number(x402AmountNgn) || 3500},"bankCode":"${x402BankCode}","accountNumber":"${x402AccountNumber}","origin":"${x402Origin}"}'`;
                     navigator.clipboard.writeText(cmd).catch(() => {});
                     setCopiedCurl(true);
                     setTimeout(() => setCopiedCurl(false), 1600);

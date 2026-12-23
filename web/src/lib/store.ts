@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 export interface StoredHandle {
@@ -80,19 +81,29 @@ export interface NogahDatabase {
   x402ConsumedKeys: string[];
 }
 
+function ensureWritableDir(dir: string): string | null {
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.accessSync(dir, fs.constants.W_OK);
+    return dir;
+  } catch {
+    return null;
+  }
+}
+
 function resolveDataDir(): string {
   const configured = (process.env.NOGAH_DATA_DIR || process.env.STELPAY_DATA_DIR)?.trim();
-  if (configured) {
-    try {
-      fs.mkdirSync(configured, { recursive: true });
-      return configured;
-    } catch {
-      // Fall back to local project data directory when /data is not mounted
-    }
+  const candidates = [
+    configured || null,
+    path.join(process.cwd(), 'data'),
+    path.join(os.tmpdir(), 'nogah-data'),
+  ].filter((d): d is string => Boolean(d));
+
+  for (const dir of candidates) {
+    const ok = ensureWritableDir(dir);
+    if (ok) return ok;
   }
-  const fallback = path.join(process.cwd(), 'data');
-  fs.mkdirSync(fallback, { recursive: true });
-  return fallback;
+  throw new Error('Nogah could not find a writable data directory.');
 }
 
 // Registered demo merchant payout account (live on Stellar Testnet PayeeRegistry;
