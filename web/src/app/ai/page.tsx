@@ -1,79 +1,66 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   ArrowUp,
   Check,
-  CheckCircle2,
+  ChevronDown,
   Copy,
-  ExternalLink,
+  History,
   Loader2,
-  ShieldAlert,
+  Paperclip,
   ShieldCheck,
   SlidersHorizontal,
+  Sparkles,
   SquarePen,
+  Trash2,
   X,
 } from 'lucide-react';
 import { useStellarWallet } from '@/components/stellar-wallet-provider';
 import { CustomSelect } from '@/components/custom-select';
-import { shortKey } from '@/lib/stellar';
-
-interface ParsedResponse {
-  ok: boolean;
-  intent: {
-    action: string;
-    amount: number | null;
-    currency: 'USDC' | 'XLM' | 'NGN';
-    recipientHandle: string | null;
-    summary: string;
-  };
-  payee: {
-    handle: string;
-    federationAddress: string;
-    displayName: string;
-    accountId: string;
-    verified: boolean;
-  } | null;
-  guardrailVerdict: {
-    allowed: boolean;
-    violations: string[];
-  };
-}
-
-interface ExecResult {
-  busy: boolean;
-  txHash?: string;
-  explorerUrl?: string;
-  error?: string;
-}
-
-type AssistantCard =
-  | { type: 'capabilities' }
-  | {
-      type: 'live_rate';
-      depositRate: number;
-      withdrawRate: number | null;
-    }
-  | {
-      type: 'shortcut';
-      title: string;
-      detail: string;
-      href: string;
-      cta: string;
-    }
-  | {
-      type: 'proposal';
-      parsed: ParsedResponse;
-      exec?: ExecResult;
-    };
+import {
+  ATTACHMENT_ACCEPT,
+  BalanceCard,
+  CapabilitiesCard,
+  FormattedChatText,
+  InlineDepositCard,
+  InlinePolicyCard,
+  InlineQuickSendCard,
+  InlineShopCard,
+  InlineWithdrawCard,
+  LiveRateCard,
+  PaymentProposalCard,
+  PendingAttachmentBar,
+  prepareAttachmentFile,
+  rememberAttachmentPreview,
+  SentAttachmentView,
+  splitAttachmentBlock,
+} from '@/components/ask-nogah-cards';
+import type { NogahChatCard } from '@/app/api/ai/chat/route';
+import type { FileReadingResult } from '@/lib/openserv-ai';
 
 interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   text: string;
-  card?: AssistantCard;
+  card?: NogahChatCard | null;
+  engine?: 'openserv' | 'fallback';
+  model?: string;
+}
+
+interface StoredThread {
+  id: string;
+  title: string;
+  updatedAt: number;
+  messages: ChatMessage[];
+}
+
+interface PendingAttachment {
+  name: string;
+  reading: FileReadingResult | null;
+  error: string | null;
+  preview?: string | null;
 }
 
 interface X402ChallengeState {
@@ -104,6 +91,8 @@ interface X402ChallengeState {
   };
 }
 
+const THREADS_STORAGE_KEY = 'nogah.ask.threads.v2';
+
 const SUGGESTION_ROW_1 = [
   'What can you do?',
   "What's today's live rate?",
@@ -112,7 +101,7 @@ const SUGGESTION_ROW_1 = [
 
 const SUGGESTION_ROW_2 = [
   'Pay 8 XLM to @kola_shop',
-  'Hold 15 USDC in 60 min escrow for @mama_put',
+  'Withdraw to a Nigerian bank',
 ];
 
 const X402_ORIGIN_OPTIONS = [
@@ -132,19 +121,79 @@ const X402_SAMPLE_BANKS = [
   { code: '000015', name: 'Zenith Bank' },
 ];
 
-const INITIAL_SPENT_TODAY_XLM = 10;
+const INITIAL_SPENT_TODAY = 10;
+
+function loadThreads(): StoredThread[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(THREADS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as StoredThread[]).slice(0, 12) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveThreads(threads: StoredThread[]) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(THREADS_STORAGE_KEY, JSON.stringify(threads.slice(0, 12)));
+  } catch {
+    // Ignore quota errors
+  }
+}
+
+function makeThreadTitle(text: string): string {
+  const clean = splitAttachmentBlock(text).text || 'Invoice check';
+  return clean.replace(/\s+/g, ' ').trim().slice(0, 44) || 'New chat';
+}
+
+function CopyMsgButton({ text, mine }: { text: string; mine: boolean }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        navigator.clipboard?.writeText(text).catch(() => {});
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1500);
+      }}
+      aria-label={copied ? 'Copied' : 'Copy message'}
+      title={copied ? 'Copied' : 'Copy'}
+      className={`mt-1 inline-flex h-6 w-6 items-center justify-center rounded-full opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 cursor-pointer ${
+        mine ? 'self-end' : 'self-start'
+      }`}
+      style={{ color: 'var(--color-muted)' }}
+    >
+      {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+    </button>
+  );
+}
 
 export default function AiGuardPage() {
-  const { address, network, setConnectModalOpen, sendPayment } = useStellarWallet();
+  const { address, network, balances } = useStellarWallet();
 
-  const [input, setInput] = useState('');
+  // Threads & active conversation
+  const [threads, setThreads] = useState<StoredThread[]>([]);
+  const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [busy, setBusy] = useState(false);
+  const [historyMenuOpen, setHistoryMenuOpen] = useState(false);
 
-  // Soroban spend policy state (editable via Sliders modal)
+  // Composer & attachment state
+  const [input, setInput] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [attachment, setAttachment] = useState<PendingAttachment | null>(null);
+  const attachmentRunRef = useRef(0);
+  const filePickerRef = useRef<HTMLInputElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const scrollAnchorRef = useRef<HTMLDivElement>(null);
+  const historyMenuRef = useRef<HTMLDivElement>(null);
+
+  // Soroban SpendPolicyVault state
   const [maxPerTx, setMaxPerTx] = useState(25);
   const [dailyCap, setDailyCap] = useState(50);
-  const [spentToday, setSpentToday] = useState(INITIAL_SPENT_TODAY_XLM);
+  const [spentToday, setSpentToday] = useState(INITIAL_SPENT_TODAY);
   const [requireVerified, setRequireVerified] = useState(true);
   const [limitsModalOpen, setLimitsModalOpen] = useState(false);
 
@@ -160,8 +209,17 @@ export default function AiGuardPage() {
   const [x402State, setX402State] = useState<X402ChallengeState>({ busy: false, step: 'idle' });
   const [copiedCurl, setCopiedCurl] = useState(false);
 
-  const scrollAnchorRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    setThreads(loadThreads());
+  }, []);
+
+  // Auto-grow composer textarea up to ~6 lines (10kobo pattern)
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+  }, [input]);
 
   useEffect(() => {
     if (messages.length > 0) {
@@ -170,211 +228,202 @@ export default function AiGuardPage() {
   }, [messages.length, busy]);
 
   useEffect(() => {
-    if (!limitsModalOpen && !x402Open) return;
+    if (!limitsModalOpen && !x402Open && !historyMenuOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setLimitsModalOpen(false);
         setX402Open(false);
+        setHistoryMenuOpen(false);
+      }
+    };
+    const onDown = (e: MouseEvent) => {
+      if (historyMenuOpen && historyMenuRef.current && !historyMenuRef.current.contains(e.target as Node)) {
+        setHistoryMenuOpen(false);
       }
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [limitsModalOpen, x402Open]);
+    document.addEventListener('mousedown', onDown);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onDown);
+    };
+  }, [limitsModalOpen, x402Open, historyMenuOpen]);
+
+  function persistThread(threadId: string, nextMessages: ChatMessage[]) {
+    setThreads((prev) => {
+      const existing = prev.find((t) => t.id === threadId);
+      const firstUser = nextMessages.find((m) => m.role === 'user');
+      const title = existing?.title || makeThreadTitle(firstUser?.text || 'Chat');
+      const updated: StoredThread = {
+        id: threadId,
+        title,
+        updatedAt: Date.now(),
+        messages: nextMessages.slice(-40),
+      };
+      const merged = [updated, ...prev.filter((t) => t.id !== threadId)].slice(0, 12);
+      saveThreads(merged);
+      return merged;
+    });
+  }
+
+  function startNewChat() {
+    setActiveThreadId(null);
+    setMessages([]);
+    setInput('');
+    setAttachment(null);
+    setHistoryMenuOpen(false);
+    setTimeout(() => textareaRef.current?.focus(), 40);
+  }
+
+  function openSavedThread(thread: StoredThread) {
+    setActiveThreadId(thread.id);
+    setMessages(thread.messages);
+    setHistoryMenuOpen(false);
+  }
+
+  function deleteSavedThread(id: string) {
+    setThreads((prev) => {
+      const next = prev.filter((t) => t.id !== id);
+      saveThreads(next);
+      return next;
+    });
+    if (activeThreadId === id) {
+      startNewChat();
+    }
+  }
+
+  async function handleAttachFile(file: File | undefined) {
+    if (!file) return;
+    const run = ++attachmentRunRef.current;
+    setAttachment({ name: file.name, reading: null, error: null });
+    try {
+      const prepared = await prepareAttachmentFile(file);
+      if (attachmentRunRef.current === run) {
+        setAttachment({
+          name: prepared.name,
+          reading: null,
+          error: null,
+          preview: prepared.preview,
+        });
+      }
+      const res = await fetch('/api/ai/read-file', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fileName: prepared.name,
+          mimeType: prepared.mimeType,
+          base64: prepared.base64,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok || !data.reading) {
+        throw new Error(data.error || 'Could not read that file right now.');
+      }
+      const reading = data.reading as FileReadingResult;
+      if (prepared.preview) {
+        rememberAttachmentPreview(reading.fileName, prepared.preview);
+      }
+      if (attachmentRunRef.current === run) {
+        setAttachment({
+          name: reading.fileName,
+          reading,
+          error: null,
+          preview: prepared.preview,
+        });
+      }
+    } catch (err) {
+      if (attachmentRunRef.current === run) {
+        setAttachment({
+          name: file.name,
+          reading: null,
+          error: err instanceof Error ? err.message : 'File reading failed.',
+        });
+      }
+    }
+  }
 
   async function handleSend(overridePrompt?: string) {
-    const text = (overridePrompt ?? input).trim();
-    if (!text || busy) return;
+    const typed = (overridePrompt ?? input).trim();
+    const attachBlock = overridePrompt ? undefined : attachment?.reading?.messageBlock;
+    if (!overridePrompt && attachment && !attachBlock) return;
+    const combinedText = attachBlock
+      ? `${typed || 'Please check and pay this invoice.'}\n\n${attachBlock}`
+      : typed;
+    if (!combinedText || busy) return;
+
+    const threadId = activeThreadId || `t_${Date.now().toString(36)}`;
+    if (!activeThreadId) setActiveThreadId(threadId);
 
     const userMsg: ChatMessage = {
       id: `u_${Date.now().toString(36)}`,
       role: 'user',
-      text,
+      text: combinedText,
     };
-    setMessages((prev) => [...prev, userMsg]);
-    setInput('');
+
+    const nextWithUser = [...messages, userMsg];
+    setMessages(nextWithUser);
+    persistThread(threadId, nextWithUser);
+    if (!overridePrompt) {
+      setInput('');
+      setAttachment(null);
+    }
     setBusy(true);
 
-    const lower = text.toLowerCase();
-
     try {
-      // 1. Capabilities overview
-      if (lower.includes('what can you do') || lower === 'help') {
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: `a_${Date.now().toString(36)}`,
-            role: 'assistant',
-            text: 'I help you send Stellar USDC or XLM to verified tags, check live African FX rates, deposit via bank or Mobile Money, withdraw to Nigerian banks, and enforce your on-chain Soroban spend limits.',
-            card: { type: 'capabilities' },
-          },
-        ]);
-        return;
-      }
+      const historyPayload = messages.slice(-12).map((m) => ({
+        role: m.role,
+        text: m.text,
+      }));
 
-      // 2. Live exchange rate lookup
-      if (lower.includes('live rate') || lower.includes('exchange rate') || lower.includes('today')) {
-        const [onRes, offRes] = await Promise.all([
-          fetch('/api/switch/quote?direction=onramp&country=NG&asset=USDC&amount=16000')
-            .then((r) => r.json())
-            .catch(() => null),
-          fetch('/api/switch/quote?direction=offramp&country=NG&asset=USDC&amount=10')
-            .then((r) => r.json())
-            .catch(() => null),
-        ]);
-        const depositRate = Number(onRes?.quote?.rate) || 1482.96;
-        const withdrawRate = Number(offRes?.quote?.rate) || null;
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: `a_${Date.now().toString(36)}`,
-            role: 'assistant',
-            text: `Here is today's live Stellar USDC settlement rate via Switch:`,
-            card: { type: 'live_rate', depositRate, withdrawRate },
-          },
-        ]);
-        return;
-      }
-
-      // 3. Deposit shortcut
-      if (lower.startsWith('deposit') || lower.includes('fund my')) {
-        const amtMatch = text.replace(/,/g, '').match(/(\d+(?:\.\d+)?)/);
-        const amt = amtMatch ? amtMatch[1] : '16000';
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: `a_${Date.now().toString(36)}`,
-            role: 'assistant',
-            text: `Ready to fund your Stellar account with ₦${Number(amt).toLocaleString()} via Nigerian bank transfer or African Mobile Money.`,
-            card: {
-              type: 'shortcut',
-              title: `Deposit ₦${Number(amt).toLocaleString()} to Stellar`,
-              detail: 'Instant virtual bank account or Mobile Money STK push into native USDC or XLM.',
-              href: `/app?tab=deposit&country=NG&amount=${encodeURIComponent(amt)}`,
-              cta: 'Open Deposit',
-            },
-          },
-        ]);
-        return;
-      }
-
-      // 4. Withdraw / Cash out shortcut
-      if (lower.includes('cash out') || lower.includes('withdraw')) {
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: `a_${Date.now().toString(36)}`,
-            role: 'assistant',
-            text: 'You can send USDC or XLM directly from Freighter straight to any of 367 Nigerian banks with instant NUBAN name verification.',
-            card: {
-              type: 'shortcut',
-              title: 'Withdraw to Nigerian bank',
-              detail: '1-click Freighter signature to OPay, GTBank, Kuda, Access, Zenith, and 360+ more.',
-              href: '/app?tab=withdraw',
-              cta: 'Open Withdraw',
-            },
-          },
-        ]);
-        return;
-      }
-
-      // 5. Cross-chain x402 trigger
-      if (lower.includes('x402') || lower.includes('402')) {
-        setX402Open(true);
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: `a_${Date.now().toString(36)}`,
-            role: 'assistant',
-            text: 'Opened the Cross-Chain x402 v2 payout drawer — test live HTTP 402 bank payouts from Stellar, Arbitrum, Base, Solana, or NEAR.',
-          },
-        ]);
-        return;
-      }
-
-      // 6. Natural-language Stellar payment & Soroban spend-policy parser
-      const res = await fetch('/api/ai/parse', {
+      const res = await fetch('/api/ai/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          prompt: text,
+          prompt: combinedText,
+          history: historyPayload,
+          walletAddress: address,
+          network,
+          balances,
           policy: { maxPerTx, dailyCap, spentToday, requireVerified },
         }),
       });
-      const data = (await res.json()) as ParsedResponse;
-      if (data.ok) {
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: `a_${Date.now().toString(36)}`,
-            role: 'assistant',
-            text: data.guardrailVerdict.allowed
-              ? data.intent.summary
-              : `Blocked by your Soroban spend guardrails before signing.`,
-            card: { type: 'proposal', parsed: data },
-          },
-        ]);
-      } else {
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: `a_${Date.now().toString(36)}`,
-            role: 'assistant',
-            text: 'I could not parse that instruction yet. Try something like "Pay 8 XLM to @kola_shop" or "Deposit ₦16,000".',
-          },
-        ]);
+      const data = await res.json();
+
+      if (data.openX402) {
+        setX402Open(true);
       }
+
+      const assistantMsg: ChatMessage = data.ok
+        ? {
+            id: `a_${Date.now().toString(36)}`,
+            role: 'assistant',
+            text: data.reply || 'Done — check the details below.',
+            card: (data.card as NogahChatCard | null) || null,
+            engine: data.engine,
+            model: data.model,
+          }
+        : {
+            id: `a_${Date.now().toString(36)}`,
+            role: 'assistant',
+            text:
+              data.error ||
+              'Sorry, I could not process that just now. Nothing has been sent. Please try again.',
+          };
+
+      const finalMsgs = [...nextWithUser, assistantMsg];
+      setMessages(finalMsgs);
+      persistThread(threadId, finalMsgs);
     } catch {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `a_${Date.now().toString(36)}`,
-          role: 'assistant',
-          text: 'Connection issue while checking your request. Please try again.',
-        },
-      ]);
+      const errMsg: ChatMessage = {
+        id: `a_${Date.now().toString(36)}`,
+        role: 'assistant',
+        text: 'Connection issue while reaching OpenServ Reasoning. Nothing left your wallet — please try again.',
+      };
+      const finalMsgs = [...nextWithUser, errMsg];
+      setMessages(finalMsgs);
+      persistThread(threadId, finalMsgs);
     } finally {
       setBusy(false);
-    }
-  }
-
-  async function handleApproveProposal(msgId: string, parsed: ParsedResponse) {
-    if (!parsed.guardrailVerdict.allowed || !parsed.payee || !parsed.intent.amount) return;
-    if (!address) {
-      setConnectModalOpen(true);
-      return;
-    }
-
-    const patchExec = (exec: ExecResult) => {
-      setMessages((prev) =>
-        prev.map((m) =>
-          m.id === msgId && m.card?.type === 'proposal'
-            ? { ...m, card: { ...m.card, exec } }
-            : m
-        )
-      );
-    };
-
-    patchExec({ busy: true });
-    try {
-      const asset = parsed.intent.currency === 'USDC' ? 'USDC' : 'XLM';
-      const result = await sendPayment({
-        destination: parsed.payee.accountId,
-        amount: String(parsed.intent.amount),
-        asset,
-        memo: `AI:${parsed.payee.handle}`.slice(0, 28),
-        tryFeeBumpSponsor: true,
-      });
-      patchExec({
-        busy: false,
-        txHash: result.txHash,
-        explorerUrl: result.explorerUrl,
-      });
-      setSpentToday((prev) => Number((prev + Number(parsed.intent.amount || 0)).toFixed(2)));
-    } catch (err) {
-      patchExec({
-        busy: false,
-        error: err instanceof Error ? err.message : 'Payment execution failed.',
-      });
     }
   }
 
@@ -444,7 +493,11 @@ export default function AiGuardPage() {
           ...prev,
           busy: false,
           httpStatus: res.status,
-          error: data.message || data.error || data.errorReason || 'Failed to mint live deposit quote.',
+          error:
+            data.message ||
+            data.error ||
+            data.errorReason ||
+            'Failed to mint live deposit quote.',
         }));
         return;
       }
@@ -468,12 +521,169 @@ export default function AiGuardPage() {
   const usedPct = Math.min(100, Math.round((spentToday / safeDailyCap) * 100));
   const remainingToday = Math.max(0, safeDailyCap - spentToday);
   const hasMessages = messages.length > 0;
+  const canSubmit = !busy && (attachment ? Boolean(attachment.reading) : Boolean(input.trim()));
+
+  const composerElement = (
+    <div className="w-full">
+      {attachment ? (
+        <PendingAttachmentBar
+          state={attachment}
+          onRemove={() => {
+            attachmentRunRef.current += 1;
+            setAttachment(null);
+          }}
+        />
+      ) : null}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void handleSend();
+        }}
+        autoComplete="off"
+      >
+        <input
+          ref={filePickerRef}
+          type="file"
+          accept={ATTACHMENT_ACCEPT}
+          hidden
+          onChange={(e) => {
+            void handleAttachFile(e.target.files?.[0]);
+            e.target.value = '';
+          }}
+        />
+        <div
+          className="flex items-end gap-1.5 rounded-[28px] border bg-white pl-2.5 pr-2 py-2 transition-[border-color,box-shadow] duration-150 focus-within:ring-[4px] focus-within:ring-[#242b38]/[0.06]"
+          style={{
+            borderColor: 'var(--color-rule-2)',
+            boxShadow: '0 8px 30px rgba(15, 23, 42, 0.05)',
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => filePickerRef.current?.click()}
+            disabled={busy}
+            title="Attach an invoice photo or PDF — OpenServ Reasoning reads it and checks for hidden scam text"
+            aria-label="Attach an invoice photo or PDF"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-[#f2f4f7] cursor-pointer disabled:opacity-40"
+            style={{ color: 'var(--color-muted)' }}
+          >
+            <Paperclip className="h-4 w-4" />
+          </button>
+
+          <textarea
+            ref={textareaRef}
+            rows={1}
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
+              e.preventDefault();
+              if (canSubmit) void handleSend();
+            }}
+            placeholder="Tell me what to pay, deposit, or attach an invoice…"
+            aria-label="Ask Nogah what to pay"
+            maxLength={2500}
+            className="min-w-0 flex-1 resize-none border-0 bg-transparent py-1.5 text-[14.5px] leading-6 outline-none focus:outline-none focus-visible:outline-none"
+            style={{ color: 'var(--color-ink)' }}
+          />
+
+          <button
+            type="button"
+            onClick={() => setLimitsModalOpen(true)}
+            title="On-chain Soroban spend limits"
+            aria-label="Open on-chain spend limits"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-[#f2f4f7] cursor-pointer"
+            style={{ color: 'var(--color-muted)' }}
+          >
+            <SlidersHorizontal className="h-4 w-4" />
+          </button>
+
+          <button
+            type="submit"
+            disabled={!canSubmit}
+            aria-label="Send message"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors cursor-pointer disabled:opacity-40"
+            style={{ background: 'var(--color-cta)', color: 'var(--color-cta-ink)' }}
+          >
+            {busy ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <ArrowUp className="h-4 w-4" />
+            )}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+
+  const historyDropdown = threads.length > 0 ? (
+    <div ref={historyMenuRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setHistoryMenuOpen((o) => !o)}
+        className="coral-btn-card"
+        style={{ minHeight: 32, padding: '0 12px', fontSize: '0.75rem' }}
+      >
+        <History className="h-3.5 w-3.5" />
+        <span>Chats ({threads.length})</span>
+        <ChevronDown className="h-3 w-3 opacity-70" />
+      </button>
+      {historyMenuOpen ? (
+        <div
+          className="absolute left-0 top-full z-50 mt-1.5 w-72 overflow-hidden rounded-2xl border bg-white p-1.5"
+          style={{
+            borderColor: 'var(--color-rule-2)',
+            boxShadow: '0 14px 36px rgba(15, 23, 42, 0.12)',
+          }}
+        >
+          <p className="px-2.5 py-1.5 text-[11px] font-semibold" style={{ color: 'var(--color-muted)' }}>
+            Recent chats
+          </p>
+          <div className="max-h-64 overflow-y-auto space-y-0.5">
+            {threads.map((t) => (
+              <div
+                key={t.id}
+                className="group flex items-center justify-between gap-1 rounded-xl px-2.5 py-2 transition-colors hover:bg-[#f2f4f7]"
+                style={t.id === activeThreadId ? { background: '#f2f4f7' } : undefined}
+              >
+                <button
+                  type="button"
+                  onClick={() => openSavedThread(t)}
+                  className="min-w-0 flex-1 truncate text-left text-xs font-medium cursor-pointer"
+                  style={{ color: 'var(--color-ink)' }}
+                >
+                  {t.title}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => deleteSavedThread(t.id)}
+                  aria-label="Delete chat"
+                  className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full opacity-0 transition-opacity hover:bg-white group-hover:opacity-100 cursor-pointer"
+                  style={{ color: 'var(--color-muted)' }}
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  ) : null;
 
   return (
     <div className="flex min-h-[calc(100svh-1rem)] flex-col">
       {!hasMessages ? (
-        /* EMPTY STATE — Serene Centered Ask TekPay Conversational Composer */
-        <div className="mx-auto flex w-full max-w-[640px] flex-1 flex-col items-center justify-center px-5 py-10 text-center">
+        /* EMPTY STATE — Serene Centered 10kobo + Ask Nogah Conversational Composer */
+        <div className="mx-auto flex w-full max-w-[640px] flex-1 flex-col items-center justify-center px-5 py-8 text-center">
+          <div
+            className="mb-3 inline-flex items-center gap-1.5 rounded-full border bg-white px-3 py-1 text-[11px] font-medium"
+            style={{ borderColor: 'var(--color-rule)', color: 'var(--color-muted)' }}
+          >
+            <Sparkles className="h-3 w-3" style={{ color: 'var(--color-ink)' }} />
+            <span>OpenServ Reasoning · Nogah Protect · Soroban Vault</span>
+          </div>
+
           <h1
             className="font-display text-[28px] sm:text-[32px] font-semibold tracking-[-0.025em]"
             style={{ color: 'var(--color-ink)' }}
@@ -481,59 +691,11 @@ export default function AiGuardPage() {
             What would you like to do?
           </h1>
           <p className="mt-2 text-sm" style={{ color: 'var(--color-muted)' }}>
-            Type it the way you would say it.
+            Type it the way you would say it — or attach an invoice photo or PDF.
           </p>
 
           {/* Floating Pill Composer */}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void handleSend();
-            }}
-            className="mt-7 w-full max-w-[560px]"
-          >
-            <div
-              className="flex items-center gap-2 rounded-full border bg-white pl-3.5 pr-2 py-2 transition-[border-color,box-shadow] duration-150 focus-within:ring-[4px] focus-within:ring-[#242b38]/[0.06]"
-              style={{
-                borderColor: 'var(--color-rule-2)',
-                boxShadow: '0 8px 30px rgba(15, 23, 42, 0.05)',
-              }}
-            >
-              <button
-                type="button"
-                onClick={() => setLimitsModalOpen(true)}
-                title="On-chain Soroban spend limits"
-                aria-label="Open on-chain spend limits"
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-[#f2f4f7] cursor-pointer"
-                style={{ color: 'var(--color-muted)' }}
-              >
-                <SlidersHorizontal className="h-4 w-4" />
-              </button>
-              <input
-                ref={inputRef}
-                type="text"
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                placeholder="Tell me what to pay"
-                aria-label="Ask Nogah what to pay"
-                className="flex-1 min-w-0 border-0 bg-transparent py-1 text-[14.5px] outline-none focus:outline-none focus-visible:outline-none"
-                style={{ color: 'var(--color-ink)' }}
-              />
-              <button
-                type="submit"
-                disabled={busy}
-                aria-label="Send message"
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors cursor-pointer disabled:opacity-50"
-                style={{ background: 'var(--color-cta)', color: 'var(--color-cta-ink)' }}
-              >
-                {busy ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <ArrowUp className="h-4 w-4" />
-                )}
-              </button>
-            </div>
-          </form>
+          <div className="mt-7 w-full max-w-[580px]">{composerElement}</div>
 
           {/* Clean Two-Row Floating Suggestion Pills */}
           <div className="mt-5 flex flex-col items-center gap-2.5">
@@ -573,8 +735,8 @@ export default function AiGuardPage() {
             </div>
           </div>
 
-          {/* Subtle On-Chain Limits Footer Caption */}
-          <div className="mt-7 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-xs">
+          {/* Subtle On-Chain Limits + Recent Chats + x402 Footer Caption */}
+          <div className="mt-7 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs">
             <button
               type="button"
               onClick={() => setLimitsModalOpen(true)}
@@ -583,9 +745,10 @@ export default function AiGuardPage() {
             >
               <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
               <span>
-                On-chain spend limits: {maxPerTx} XLM/tx · {dailyCap} XLM/day
+                On-chain limits: {maxPerTx}/tx · {dailyCap}/day
               </span>
             </button>
+            {threads.length > 0 ? historyDropdown : null}
             <button
               type="button"
               onClick={() => setX402Open(true)}
@@ -601,19 +764,19 @@ export default function AiGuardPage() {
         /* ACTIVE CONVERSATION THREAD */
         <div className="mx-auto flex w-full max-w-[700px] flex-1 flex-col px-5 pt-4 pb-5">
           {/* Minimal Thread Header */}
-          <div className="flex items-center justify-between gap-3 pb-3">
-            <button
-              type="button"
-              onClick={() => {
-                setMessages([]);
-                setInput('');
-              }}
-              className="coral-btn-card"
-              style={{ minHeight: 32, padding: '0 12px', fontSize: '0.75rem' }}
-            >
-              <SquarePen className="h-3.5 w-3.5" />
-              <span>New chat</span>
-            </button>
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={startNewChat}
+                className="coral-btn-card"
+                style={{ minHeight: 32, padding: '0 12px', fontSize: '0.75rem' }}
+              >
+                <SquarePen className="h-3.5 w-3.5" />
+                <span>New chat</span>
+              </button>
+              {historyDropdown}
+            </div>
 
             <div className="flex items-center gap-2">
               <button
@@ -624,7 +787,7 @@ export default function AiGuardPage() {
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" />
                 <span>
-                  {maxPerTx} / {dailyCap} XLM
+                  {maxPerTx} / {dailyCap}
                 </span>
               </button>
               <button
@@ -640,242 +803,143 @@ export default function AiGuardPage() {
 
           {/* Messages List */}
           <div className="flex-1 space-y-4 py-2">
-            {messages.map((msg) => (
-              <div
-                key={msg.id}
-                className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}
-              >
+            {messages.map((msg) => {
+              const userSplit =
+                msg.role === 'user' ? splitAttachmentBlock(msg.text) : null;
+              return (
                 <div
-                  className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
-                    msg.role === 'user' ? 'rounded-br-sm' : 'rounded-bl-sm border'
+                  key={msg.id}
+                  className={`group flex flex-col ${
+                    msg.role === 'user' ? 'items-end' : 'items-start'
                   }`}
-                  style={
-                    msg.role === 'user'
-                      ? { background: 'var(--color-cta)', color: 'var(--color-cta-ink)' }
-                      : {
-                          background: 'var(--color-cotton)',
-                          borderColor: 'var(--color-rule)',
-                          color: 'var(--color-ink)',
-                        }
-                  }
                 >
-                  {msg.text}
+                  <div
+                    className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
+                      msg.role === 'user'
+                        ? 'rounded-br-sm'
+                        : 'rounded-bl-sm border'
+                    }`}
+                    style={
+                      msg.role === 'user'
+                        ? {
+                            background: 'var(--color-cta)',
+                            color: 'var(--color-cta-ink)',
+                          }
+                        : {
+                            background: 'var(--color-cotton)',
+                            borderColor: 'var(--color-rule)',
+                            color: 'var(--color-ink)',
+                          }
+                    }
+                  >
+                    {msg.role === 'user' && userSplit?.file ? (
+                      <>
+                        {userSplit.text ? (
+                          <FormattedChatText text={userSplit.text} inverse />
+                        ) : null}
+                        <SentAttachmentView file={userSplit.file} />
+                      </>
+                    ) : (
+                      <FormattedChatText
+                        text={msg.text}
+                        inverse={msg.role === 'user'}
+                      />
+                    )}
+                  </div>
+
+                  {/* Subtle OpenServ badge + hover copy button */}
+                  <div className="flex items-center gap-1.5 pl-1">
+                    {msg.role === 'assistant' && msg.engine === 'openserv' ? (
+                      <span
+                        className="mt-1 text-[10px]"
+                        style={{ color: 'var(--color-muted)' }}
+                      >
+                        OpenServ Reasoning{msg.model ? ` · ${msg.model}` : ''}
+                      </span>
+                    ) : null}
+                    <CopyMsgButton
+                      text={userSplit?.text || msg.text}
+                      mine={msg.role === 'user'}
+                    />
+                  </div>
+
+                  {/* Inline Generative UI Cards */}
+                  {msg.card?.type === 'capabilities' ? (
+                    <CapabilitiesCard
+                      ngnPerUsd={msg.card.ngnPerUsd}
+                      onTriggerPrompt={(p) => void handleSend(p)}
+                    />
+                  ) : null}
+
+                  {msg.card?.type === 'live_rate' ? (
+                    <LiveRateCard
+                      depositRate={msg.card.depositRate}
+                      withdrawRate={msg.card.withdrawRate}
+                      xlmUsdPrice={msg.card.xlmUsdPrice}
+                      onTriggerPrompt={(p) => void handleSend(p)}
+                    />
+                  ) : null}
+
+                  {msg.card?.type === 'balance' ? (
+                    <BalanceCard
+                      card={msg.card}
+                      onTriggerPrompt={(p) => void handleSend(p)}
+                    />
+                  ) : null}
+
+                  {msg.card?.type === 'deposit_ui' ? (
+                    <InlineDepositCard card={msg.card} />
+                  ) : null}
+
+                  {msg.card?.type === 'withdraw_ui' ? (
+                    <InlineWithdrawCard card={msg.card} />
+                  ) : null}
+
+                  {msg.card?.type === 'quick_send' ? (
+                    <InlineQuickSendCard
+                      card={msg.card}
+                      onTriggerPrompt={(p) => void handleSend(p)}
+                    />
+                  ) : null}
+
+                  {msg.card?.type === 'payment_proposal' ? (
+                    <PaymentProposalCard
+                      card={msg.card}
+                      onExecuted={(amt) =>
+                        setSpentToday((prev) => Number((prev + amt).toFixed(2)))
+                      }
+                    />
+                  ) : null}
+
+                  {msg.card?.type === 'policy' ? (
+                    <InlinePolicyCard
+                      card={msg.card}
+                      onSave={(next) => {
+                        setMaxPerTx(next.maxPerTx);
+                        setDailyCap(next.dailyCap);
+                        setRequireVerified(next.requireVerified);
+                      }}
+                    />
+                  ) : null}
+
+                  {msg.card?.type === 'shop_shortcut' ? (
+                    <InlineShopCard shops={msg.card.shops} />
+                  ) : null}
                 </div>
-
-                {/* Rich Assistant Cards */}
-                {msg.card?.type === 'capabilities' ? (
-                  <div className="coral-stock mt-2.5 w-full max-w-[540px] p-4 space-y-3">
-                    <p className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
-                      Try any of these right here:
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      {[
-                        'Pay 8 XLM to @kola_shop',
-                        'Hold 15 USDC in 60 min escrow for @mama_put',
-                        "What's today's live rate?",
-                        'Deposit ₦16,000',
-                        'Withdraw to Nigerian bank',
-                      ].map((q) => (
-                        <button
-                          key={q}
-                          type="button"
-                          onClick={() => void handleSend(q)}
-                          className="coral-btn-card"
-                          style={{ minHeight: 32, padding: '0 12px', fontSize: '0.75rem' }}
-                        >
-                          {q}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ) : null}
-
-                {msg.card?.type === 'live_rate' ? (
-                  <div className="coral-stock mt-2.5 w-full max-w-[500px] overflow-hidden">
-                    <div className="grid grid-cols-2 divide-x p-4" style={{ borderColor: 'var(--color-rule)' }}>
-                      <div className="pr-4">
-                        <p className="text-[11px] font-medium" style={{ color: 'var(--color-muted)' }}>
-                          Deposit rate (NGN → USDC)
-                        </p>
-                        <p className="fig mt-1 text-lg font-semibold" style={{ color: 'var(--color-ink)' }}>
-                          ₦{msg.card.depositRate.toLocaleString()}
-                        </p>
-                      </div>
-                      <div className="pl-4">
-                        <p className="text-[11px] font-medium" style={{ color: 'var(--color-muted)' }}>
-                          Withdraw rate (USDC → NGN)
-                        </p>
-                        <p className="fig mt-1 text-lg font-semibold" style={{ color: 'var(--color-ink)' }}>
-                          {msg.card.withdrawRate ? `₦${msg.card.withdrawRate.toLocaleString()}` : 'Live in app'}
-                        </p>
-                      </div>
-                    </div>
-                    <div
-                      className="flex items-center justify-end gap-2 border-t px-4 py-3"
-                      style={{ background: 'var(--color-paper)', borderColor: 'var(--color-rule)' }}
-                    >
-                      <Link
-                        href="/app?tab=withdraw"
-                        className="coral-btn-card"
-                        style={{ minHeight: 32, padding: '0 14px', fontSize: '0.75rem' }}
-                      >
-                        Withdraw
-                      </Link>
-                      <Link
-                        href="/app?tab=deposit"
-                        className="coral-btn-ink"
-                        style={{ minHeight: 32, padding: '0 14px', fontSize: '0.75rem' }}
-                      >
-                        <span>Deposit</span>
-                        <ArrowRight className="h-3.5 w-3.5" />
-                      </Link>
-                    </div>
-                  </div>
-                ) : null}
-
-                {msg.card?.type === 'shortcut' ? (
-                  <div className="coral-stock mt-2.5 flex w-full max-w-[520px] flex-wrap items-center justify-between gap-3 p-4">
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold" style={{ color: 'var(--color-ink)' }}>
-                        {msg.card.title}
-                      </p>
-                      <p className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
-                        {msg.card.detail}
-                      </p>
-                    </div>
-                    <Link
-                      href={msg.card.href}
-                      className="coral-btn-ink shrink-0"
-                      style={{ minHeight: 34, padding: '0 14px', fontSize: '0.75rem' }}
-                    >
-                      <span>{msg.card.cta}</span>
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </Link>
-                  </div>
-                ) : null}
-
-                {msg.card?.type === 'proposal' ? (() => {
-                  const { parsed, exec } = msg.card;
-                  const allowed = parsed.guardrailVerdict.allowed;
-                  return (
-                    <div
-                      className="coral-stock mt-2.5 w-full max-w-[540px] overflow-hidden"
-                      style={{ borderColor: allowed ? 'var(--color-rule)' : 'var(--color-paid)' }}
-                    >
-                      <div className="p-4 space-y-3">
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="flex items-start gap-2.5">
-                            {allowed ? (
-                              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                            ) : (
-                              <ShieldAlert
-                                className="mt-0.5 h-4 w-4 shrink-0"
-                                style={{ color: 'var(--color-paid)' }}
-                              />
-                            )}
-                            <div>
-                              <p className="text-sm font-semibold" style={{ color: 'var(--color-ink)' }}>
-                                {parsed.payee ? parsed.payee.displayName : 'Payment proposal'}
-                              </p>
-                              <p className="fig mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
-                                {parsed.payee
-                                  ? `${parsed.payee.federationAddress} · ${shortKey(parsed.payee.accountId, 6, 4)}`
-                                  : parsed.intent.summary}
-                              </p>
-                            </div>
-                          </div>
-
-                          {parsed.intent.amount ? (
-                            <span
-                              className="fig text-base font-semibold shrink-0"
-                              style={{ color: 'var(--color-ink)' }}
-                            >
-                              {parsed.intent.amount} {parsed.intent.currency}
-                            </span>
-                          ) : null}
-                        </div>
-
-                        {!allowed && parsed.guardrailVerdict.violations.length > 0 ? (
-                          <div
-                            className="rounded-xl border px-3 py-2 text-xs space-y-1"
-                            style={{
-                              background: 'var(--color-paper)',
-                              borderColor: 'var(--color-paid)',
-                              color: 'var(--color-paid)',
-                            }}
-                          >
-                            {parsed.guardrailVerdict.violations.map((v) => (
-                              <div key={v}>• {v}</div>
-                            ))}
-                          </div>
-                        ) : null}
-
-                        {exec?.txHash && exec.explorerUrl ? (
-                          <div className="flex items-center justify-between text-xs pt-1">
-                            <span className="coral-stamp">
-                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                              <span>Settled on Stellar</span>
-                            </span>
-                            <a
-                              href={exec.explorerUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="fig inline-flex items-center gap-1 underline"
-                              style={{ color: 'var(--color-ink)' }}
-                            >
-                              {shortKey(exec.txHash, 8, 6)}
-                              <ExternalLink className="h-3.5 w-3.5" />
-                            </a>
-                          </div>
-                        ) : null}
-
-                        {exec?.error ? (
-                          <p className="text-xs" style={{ color: 'var(--color-paid)' }}>
-                            {exec.error}
-                          </p>
-                        ) : null}
-                      </div>
-
-                      {allowed && parsed.payee && parsed.intent.amount && parsed.intent.currency !== 'NGN' && !exec?.txHash ? (
-                        <div
-                          className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3"
-                          style={{ background: 'var(--color-paper)', borderColor: 'var(--color-rule)' }}
-                        >
-                          <span className="text-xs" style={{ color: 'var(--color-muted)' }}>
-                            {parsed.payee.verified ? 'Verified on-chain · Nothing moves until you confirm' : 'Nothing moves until you confirm'}
-                          </span>
-                          <button
-                            type="button"
-                            disabled={Boolean(exec?.busy)}
-                            onClick={() => void handleApproveProposal(msg.id, parsed)}
-                            className="coral-btn-ink"
-                            style={{ minHeight: 34, padding: '0 16px', fontSize: '0.75rem' }}
-                          >
-                            <span>
-                              {exec?.busy
-                                ? 'Signing…'
-                                : address
-                                  ? `Approve ${parsed.intent.amount} ${parsed.intent.currency} (${network})`
-                                  : 'Connect wallet to pay'}
-                            </span>
-                            <ArrowRight className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      ) : null}
-                    </div>
-                  );
-                })() : null}
-              </div>
-            ))}
+              );
+            })}
 
             {busy ? (
               <div className="flex items-center">
                 <div
                   className="inline-flex items-center gap-2 rounded-2xl rounded-bl-sm border bg-white px-4 py-2.5 text-xs"
-                  style={{ borderColor: 'var(--color-rule)', color: 'var(--color-muted)' }}
+                  style={{
+                    borderColor: 'var(--color-rule)',
+                    color: 'var(--color-muted)',
+                  }}
                 >
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  <span>Checking Soroban spend policy…</span>
+                  <span>OpenServ Reasoning is thinking…</span>
                 </div>
               </div>
             ) : null}
@@ -883,55 +947,14 @@ export default function AiGuardPage() {
           </div>
 
           {/* Sticky Bottom Pill Composer */}
-          <div className="sticky bottom-2 pt-3" style={{ background: 'linear-gradient(to top, var(--color-paper) 70%, transparent)' }}>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void handleSend();
-              }}
-            >
-              <div
-                className="flex items-center gap-2 rounded-full border bg-white pl-3.5 pr-2 py-2 transition-[border-color,box-shadow] duration-150 focus-within:ring-[4px] focus-within:ring-[#242b38]/[0.06]"
-                style={{
-                  borderColor: 'var(--color-rule-2)',
-                  boxShadow: '0 8px 30px rgba(15, 23, 42, 0.05)',
-                }}
-              >
-                <button
-                  type="button"
-                  onClick={() => setLimitsModalOpen(true)}
-                  title="On-chain Soroban spend limits"
-                  aria-label="Open on-chain spend limits"
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-[#f2f4f7] cursor-pointer"
-                  style={{ color: 'var(--color-muted)' }}
-                >
-                  <SlidersHorizontal className="h-4 w-4" />
-                </button>
-                <input
-                  ref={inputRef}
-                  type="text"
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  placeholder="Tell me what to pay"
-                  aria-label="Ask Nogah what to pay"
-                  className="flex-1 min-w-0 border-0 bg-transparent py-1 text-[14.5px] outline-none focus:outline-none focus-visible:outline-none"
-                  style={{ color: 'var(--color-ink)' }}
-                />
-                <button
-                  type="submit"
-                  disabled={busy}
-                  aria-label="Send message"
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors cursor-pointer disabled:opacity-50"
-                  style={{ background: 'var(--color-cta)', color: 'var(--color-cta-ink)' }}
-                >
-                  {busy ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <ArrowUp className="h-4 w-4" />
-                  )}
-                </button>
-              </div>
-            </form>
+          <div
+            className="sticky bottom-2 pt-3"
+            style={{
+              background:
+                'linear-gradient(to top, var(--color-paper) 75%, transparent)',
+            }}
+          >
+            {composerElement}
           </div>
         </div>
       )}
@@ -954,7 +977,10 @@ export default function AiGuardPage() {
               style={{ borderColor: 'var(--color-rule)' }}
             >
               <div>
-                <h2 className="font-display text-base font-semibold" style={{ color: 'var(--color-ink)' }}>
+                <h2
+                  className="font-display text-base font-semibold"
+                  style={{ color: 'var(--color-ink)' }}
+                >
                   On-chain spend limits
                 </h2>
                 <p className="text-xs" style={{ color: 'var(--color-muted)' }}>
@@ -975,9 +1001,11 @@ export default function AiGuardPage() {
             <div className="p-5 space-y-4">
               <div>
                 <div className="flex items-baseline justify-between text-xs font-medium">
-                  <span style={{ color: 'var(--color-muted)' }}>24-hour spending budget</span>
+                  <span style={{ color: 'var(--color-muted)' }}>
+                    24-hour spending budget
+                  </span>
                   <span className="fig" style={{ color: 'var(--color-ink)' }}>
-                    {spentToday.toFixed(2)} / {safeDailyCap.toFixed(2)} XLM
+                    {spentToday.toFixed(2)} / {safeDailyCap.toFixed(2)}
                   </span>
                 </div>
                 <div
@@ -988,45 +1016,64 @@ export default function AiGuardPage() {
                     className="h-full rounded-full transition-all"
                     style={{
                       width: `${usedPct}%`,
-                      background: usedPct >= 90 ? 'var(--color-paid)' : 'var(--color-cta)',
+                      background:
+                        usedPct >= 90 ? 'var(--color-paid)' : 'var(--color-cta)',
                     }}
                   />
                 </div>
-                <p className="fig mt-1 text-[11px]" style={{ color: 'var(--color-muted)' }}>
-                  {remainingToday.toFixed(2)} XLM remaining today
+                <p
+                  className="fig mt-1 text-[11px]"
+                  style={{ color: 'var(--color-muted)' }}
+                >
+                  {remainingToday.toFixed(2)} remaining today
                 </p>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="lim-tx" className="block text-xs font-medium" style={{ color: 'var(--color-ink-2)' }}>
-                    Max per payment (XLM)
+                  <label
+                    htmlFor="lim-tx"
+                    className="block text-xs font-medium"
+                    style={{ color: 'var(--color-ink-2)' }}
+                  >
+                    Max per payment
                   </label>
                   <input
                     id="lim-tx"
                     type="number"
                     min={1}
                     value={maxPerTx}
-                    onChange={(e) => setMaxPerTx(Math.max(1, Number(e.target.value) || 1))}
+                    onChange={(e) =>
+                      setMaxPerTx(Math.max(1, Number(e.target.value) || 1))
+                    }
                     className="coral-input fig mt-1.5 text-sm"
                   />
                 </div>
                 <div>
-                  <label htmlFor="lim-24h" className="block text-xs font-medium" style={{ color: 'var(--color-ink-2)' }}>
-                    24h daily cap (XLM)
+                  <label
+                    htmlFor="lim-24h"
+                    className="block text-xs font-medium"
+                    style={{ color: 'var(--color-ink-2)' }}
+                  >
+                    24h daily cap
                   </label>
                   <input
                     id="lim-24h"
                     type="number"
                     min={1}
                     value={dailyCap}
-                    onChange={(e) => setDailyCap(Math.max(1, Number(e.target.value) || 1))}
+                    onChange={(e) =>
+                      setDailyCap(Math.max(1, Number(e.target.value) || 1))
+                    }
                     className="coral-input fig mt-1.5 text-sm"
                   />
                 </div>
               </div>
 
-              <label className="flex cursor-pointer items-center gap-2.5 text-xs font-medium" style={{ color: 'var(--color-ink)' }}>
+              <label
+                className="flex cursor-pointer items-center gap-2.5 text-xs font-medium"
+                style={{ color: 'var(--color-ink)' }}
+              >
                 <input
                   type="checkbox"
                   checked={requireVerified}
@@ -1039,7 +1086,10 @@ export default function AiGuardPage() {
 
             <div
               className="flex items-center justify-end border-t px-5 py-3.5"
-              style={{ background: 'var(--color-paper)', borderColor: 'var(--color-rule)' }}
+              style={{
+                background: 'var(--color-paper)',
+                borderColor: 'var(--color-rule)',
+              }}
             >
               <button
                 type="button"
@@ -1072,11 +1122,15 @@ export default function AiGuardPage() {
               style={{ borderColor: 'var(--color-rule)' }}
             >
               <div>
-                <h2 className="font-display text-base font-semibold" style={{ color: 'var(--color-ink)' }}>
+                <h2
+                  className="font-display text-base font-semibold"
+                  style={{ color: 'var(--color-ink)' }}
+                >
                   Cross-chain x402 v2 payouts
                 </h2>
                 <p className="text-xs" style={{ color: 'var(--color-muted)' }}>
-                  Pay any verified Nigerian bank from Stellar, Arbitrum, Base, Solana, or NEAR via HTTP 402.
+                  Pay any verified Nigerian bank from Stellar, Arbitrum, Base,
+                  Solana, or NEAR via HTTP 402.
                 </p>
               </div>
               <button
@@ -1090,10 +1144,16 @@ export default function AiGuardPage() {
               </button>
             </div>
 
-            <form onSubmit={(e) => void handleX402Challenge(e)} className="p-5 space-y-3.5">
+            <form
+              onSubmit={(e) => void handleX402Challenge(e)}
+              className="p-5 space-y-3.5"
+            >
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-medium" style={{ color: 'var(--color-ink-2)' }}>
+                  <label
+                    className="block text-xs font-medium"
+                    style={{ color: 'var(--color-ink-2)' }}
+                  >
                     Origin chain
                   </label>
                   <div className="mt-1">
@@ -1101,9 +1161,12 @@ export default function AiGuardPage() {
                       ariaLabel="Origin chain"
                       value={x402Origin}
                       onChange={(val) => {
-                        const nextId = val as (typeof X402_ORIGIN_OPTIONS)[number]['id'];
+                        const nextId =
+                          val as (typeof X402_ORIGIN_OPTIONS)[number]['id'];
                         setX402Origin(nextId);
-                        const found = X402_ORIGIN_OPTIONS.find((o) => o.id === nextId);
+                        const found = X402_ORIGIN_OPTIONS.find(
+                          (o) => o.id === nextId
+                        );
                         if (found) setX402RefundTo(found.sampleRefund);
                         setX402State({ busy: false, step: 'idle' });
                       }}
@@ -1116,7 +1179,10 @@ export default function AiGuardPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium" style={{ color: 'var(--color-ink-2)' }}>
+                  <label
+                    className="block text-xs font-medium"
+                    style={{ color: 'var(--color-ink-2)' }}
+                  >
                     Amount (NGN)
                   </label>
                   <input
@@ -1129,7 +1195,10 @@ export default function AiGuardPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium" style={{ color: 'var(--color-ink-2)' }}>
+                  <label
+                    className="block text-xs font-medium"
+                    style={{ color: 'var(--color-ink-2)' }}
+                  >
                     Nigerian bank
                   </label>
                   <div className="mt-1">
@@ -1146,12 +1215,19 @@ export default function AiGuardPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium" style={{ color: 'var(--color-ink-2)' }}>
+                  <label
+                    className="block text-xs font-medium"
+                    style={{ color: 'var(--color-ink-2)' }}
+                  >
                     10-digit NUBAN
                   </label>
                   <input
                     value={x402AccountNumber}
-                    onChange={(e) => setX402AccountNumber(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                    onChange={(e) =>
+                      setX402AccountNumber(
+                        e.target.value.replace(/\D/g, '').slice(0, 10)
+                      )
+                    }
                     className="coral-input fig mt-1 text-xs"
                   />
                 </div>
@@ -1166,11 +1242,18 @@ export default function AiGuardPage() {
               {x402State.step !== 'idle' && x402State.payment ? (
                 <div
                   className="rounded-xl border p-3.5 text-xs space-y-2"
-                  style={{ background: 'var(--color-paper)', borderColor: 'var(--color-rule)' }}
+                  style={{
+                    background: 'var(--color-paper)',
+                    borderColor: 'var(--color-rule)',
+                  }}
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold" style={{ color: 'var(--color-ink)' }}>
-                      HTTP 402 · ₦{x402State.payment.amountNgn.toLocaleString()} → {x402State.payment.bankName}
+                    <span
+                      className="font-semibold"
+                      style={{ color: 'var(--color-ink)' }}
+                    >
+                      HTTP 402 · ₦{x402State.payment.amountNgn.toLocaleString()} →{' '}
+                      {x402State.payment.bankName}
                     </span>
                     <span className="fig" style={{ color: 'var(--color-muted)' }}>
                       {x402State.payment.destinationBaseUsdc} USDC
@@ -1184,13 +1267,22 @@ export default function AiGuardPage() {
                       className="coral-btn-ink w-full"
                       style={{ minHeight: 34, fontSize: '0.75rem' }}
                     >
-                      {x402State.busy ? 'Minting live deposit quote…' : 'Mint live 1Click deposit address'}
+                      {x402State.busy
+                        ? 'Minting live deposit quote…'
+                        : 'Mint live 1Click deposit address'}
                     </button>
                   ) : null}
                   {x402State.step === 'quoted' && x402State.quotedHint ? (
-                    <div className="fig space-y-1 pt-1 border-t" style={{ borderColor: 'var(--color-rule)' }}>
+                    <div
+                      className="fig space-y-1 pt-1 border-t"
+                      style={{ borderColor: 'var(--color-rule)' }}
+                    >
                       <div>
-                        Send: <strong>{x402State.quotedHint.amountInFormatted} {x402State.quotedHint.symbol}</strong>
+                        Send:{' '}
+                        <strong>
+                          {x402State.quotedHint.amountInFormatted}{' '}
+                          {x402State.quotedHint.symbol}
+                        </strong>
                       </div>
                       <div className="break-all">
                         Address: {x402State.quotedHint.depositAddress}
@@ -1207,7 +1299,10 @@ export default function AiGuardPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://nogah.xyz';
+                    const origin =
+                      typeof window !== 'undefined'
+                        ? window.location.origin
+                        : 'https://nogah.xyz';
                     const cmd = `curl -sS -X POST ${origin}/api/x402/pay -H "Content-Type: application/json" -d '{"amountNgn":${Number(x402AmountNgn) || 3500},"bankCode":"${x402BankCode}","accountNumber":"${x402AccountNumber}","origin":"${x402Origin}"}'`;
                     navigator.clipboard.writeText(cmd).catch(() => {});
                     setCopiedCurl(true);
@@ -1216,7 +1311,11 @@ export default function AiGuardPage() {
                   className="coral-btn-card"
                   style={{ minHeight: 34, padding: '0 12px', fontSize: '0.75rem' }}
                 >
-                  {copiedCurl ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copiedCurl ? (
+                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
                   <span>{copiedCurl ? 'Copied cURL' : 'Copy cURL'}</span>
                 </button>
                 <button
