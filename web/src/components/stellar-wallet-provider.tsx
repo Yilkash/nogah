@@ -224,10 +224,24 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
     setAddress(access.address);
     setWalletMode('freighter');
     setConnectModalOpen(false);
+    // Sync Nogah's network to match the Freighter/Varial extension's active network
+    let detectedNet: StellarNetworkKey | null = null;
+    try {
+      const details = await freighter.getNetworkDetails();
+      if (details?.network === 'PUBLIC' || details?.networkPassphrase?.includes('Public')) {
+        detectedNet = 'mainnet';
+      } else if (details?.network === 'TESTNET' || details?.networkPassphrase?.includes('Test')) {
+        detectedNet = 'testnet';
+      }
+      if (detectedNet) setNetworkState(detectedNet);
+    } catch {
+      // Ignore network detection failure
+    }
     try {
       sessionStorage.removeItem(SESSION_SECRET_KEY);
       localStorage.setItem(STORAGE_MODE_KEY, 'freighter');
       localStorage.setItem(STORAGE_ADDR_KEY, access.address);
+      if (detectedNet) localStorage.setItem(STORAGE_NET_KEY, detectedNet);
     } catch {
       // Ignore
     }
@@ -347,6 +361,20 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
         signedXdr = tx.toXDR();
       } else if (walletMode === 'freighter') {
         const freighter = await import('@stellar/freighter-api');
+        try {
+          const details = await freighter.getNetworkDetails();
+          if (details?.networkPassphrase && details.networkPassphrase !== net.networkPassphrase) {
+            const walletNetLabel = details.network === 'PUBLIC' ? 'Main Net' : 'Test Net';
+            const neededLabel = network === 'mainnet' ? 'Main Net' : 'Test Net';
+            throw new Error(
+              `Your wallet extension is set to ${walletNetLabel}, but this action is on ${neededLabel}. Open your Freighter/Varial extension, switch it to ${neededLabel}, and try again.`
+            );
+          }
+        } catch (netErr) {
+          if (netErr instanceof Error && netErr.message.includes('wallet extension is set to')) {
+            throw netErr;
+          }
+        }
         const signed = await freighter.signTransaction(tx.toXDR(), {
           networkPassphrase: net.networkPassphrase,
         });

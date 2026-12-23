@@ -1514,6 +1514,19 @@ function WalletAppInner() {
                 </div>
               ) : null}
 
+              {trustMsg || friendbotMsg ? (
+                <div
+                  className="rounded-xl border px-3.5 py-2.5 text-xs font-medium"
+                  style={{
+                    background: 'var(--color-paper)',
+                    borderColor: 'var(--color-rule-2)',
+                    color: 'var(--color-ink)',
+                  }}
+                >
+                  {trustMsg || friendbotMsg}
+                </div>
+              ) : null}
+
               {/* Full-Width Stacked Country & Payment Rail (Custom TekPay-Grade Dropdown) */}
               <div>
                 <div className="flex items-center justify-between">
