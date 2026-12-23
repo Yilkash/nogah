@@ -150,6 +150,31 @@ function writeCachedAccount(
   }
 }
 
+function extractWalletError(raw: unknown, fallback: string): string {
+  let msg = '';
+  if (typeof raw === 'string') {
+    msg = raw.trim();
+  } else if (raw && typeof raw === 'object') {
+    const obj = raw as { message?: unknown; error?: unknown; code?: unknown };
+    if (typeof obj.message === 'string' && obj.message.trim()) {
+      msg = obj.message.trim();
+    } else if (typeof obj.error === 'string' && obj.error.trim()) {
+      msg = obj.error.trim();
+    } else if (obj.code !== undefined) {
+      msg = `Wallet returned error code ${String(obj.code)}.`;
+    }
+  }
+  if (!msg || msg === '[object Object]') {
+    msg = fallback;
+  }
+  const isHttpLocal =
+    typeof window !== 'undefined' && window.location.protocol === 'http:';
+  if (isHttpLocal && /ssl|secure|certificate|declin|reject|cancel|not allowed|code -?\d/i.test(msg)) {
+    return `${msg} (Note: Varial blocks signing on non-HTTPS localhost by default — deploy to HTTPS or allow HTTP in Varial → Settings → Security → Advanced settings.)`;
+  }
+  return msg;
+}
+
 function truncateUtf8Bytes(input: string, maxBytes: number): string {
   const encoder = new TextEncoder();
   let out = '';
@@ -300,7 +325,7 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
     }
     const access = await freighter.requestAccess();
     if (access.error || !access.address) {
-      throw new Error(access.error || 'Freighter connection was cancelled.');
+      throw new Error(extractWalletError(access.error, 'Freighter connection was cancelled.'));
     }
     embeddedSecretRef.current = null;
     setAddress(access.address);
@@ -464,7 +489,9 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
           networkPassphrase: net.networkPassphrase,
         });
         if (signed.error || !signed.signedTxXdr) {
-          throw new Error(signed.error || 'Transaction signing was rejected in Freighter.');
+          throw new Error(
+            extractWalletError(signed.error, 'Transaction signing was cancelled or blocked by your wallet.')
+          );
         }
         signedXdr = signed.signedTxXdr;
       } else {
