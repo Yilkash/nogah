@@ -1,8 +1,10 @@
 # Nogah (`nogah.xyz`)
 
+**Live Production App:** [https://nogah.up.railway.app](https://nogah.up.railway.app)
+
 **African Bank & Mobile Money Rails + Guardrailed AI Payments on Stellar.**
 
-Nogah connects everyday African fiat payments (bank transfers and mobile money across 10 countries) to **Circle USDC and XLM on Stellar Mainnet** via **Switch + 1Click Intent settlement** (one transfer in, one Freighter signature out to 367 Nigerian banks), while enforcing **Confirmation of Payee**, **60-minute buyer-protected escrow**, **Horizon DEX XLM → USDC auto-FX**, and **Soroban smart-contract AI spending limits** written in Rust.
+Nogah connects everyday African fiat payments (bank transfers and mobile money across 10 countries) to **Circle USDC and XLM on Stellar Mainnet** via **Switch + 1Click Intent settlement** (one transfer in, one Privy or Freighter signature out to 367 Nigerian banks), while enforcing **Confirmation of Payee**, **60-minute buyer-protected escrow**, **Horizon DEX XLM → USDC auto-FX**, and **Soroban smart-contract AI spending limits** written in Rust.
 
 > **Core Security Rule:** *The AI understands and proposes; Soroban smart contracts and deterministic code verify payees and move the money.*
 
@@ -23,6 +25,7 @@ Stellar already has ~5-second finality, native Circle USDC, a built-in decentral
 
 | Pillar | Native Stellar Implementation |
 | --- | --- |
+| **Privy Embedded Stellar Wallets + Freighter** | 1-click Email & Google sign-in via `@privy-io/react-auth/extended-chains` (`chainType: 'stellar'`) provisions a non-custodial Ed25519 Stellar wallet and signs transactions via `useSignRawHash` + `tx.addSignature` on Mainnet & Testnet, alongside Freighter/Varial browser extension support. |
 | **African Fiat ↔ Stellar USDC & XLM** | Integrates Switch (`onswitch.xyz`, `base:usdc`) + NEAR Intents 1Click (`Base USDC ↔ Stellar Mainnet USDC/XLM`) across **10 African countries** (NG, KE, GH, UG, TZ, RW, ZM, CI, SN, BJ) plus 1-click payouts to **367 Nigerian banks** with live NUBAN verification and dual-stage status tracking. |
 | **Ask Nogah AI (OpenServ Reasoning + Nogah Protect)** | Conversational Generative UI assistant at `/ai` powered by **OpenServ Reasoning** (`gpt-5.4-mini`) with inline 10-country deposits, 367-bank withdrawals, live FX calculator, photo/PDF invoice scanner (`/api/ai/read-file`) with hidden-text scam detection, and **Nogah Protect** (`serv_prompt_guard` + `serv_shadow_agent`) backed by deterministic Soroban guardrails. |
 | **Soroban AI Spending Cards** | `SpendPolicyVault` (Rust / Soroban SDK 27) holds non-custodial vault deposits and enforces per-tx caps (`Error #11`), rolling 24h caps (`Error #12`), expiry, and live cross-contract `PayeeRegistry` verification (`Error #15`). |

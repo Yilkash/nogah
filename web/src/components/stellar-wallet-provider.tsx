@@ -10,6 +10,12 @@ import React, {
   useState,
 } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
+import { PrivyProvider, useLogin, usePrivy } from '@privy-io/react-auth';
+import {
+  useCreateWallet,
+  useExportWallet,
+  useSignRawHash,
+} from '@privy-io/react-auth/extended-chains';
 import {
   Asset,
   Horizon,
@@ -24,7 +30,7 @@ import {
   explorerTxUrl,
 } from '@/lib/stellar';
 
-export type WalletMode = 'freighter' | 'embedded' | null;
+export type WalletMode = 'privy' | 'freighter' | 'embedded' | null;
 
 export interface AccountBalances {
   xlm: string;
@@ -70,7 +76,12 @@ interface StellarWalletContextValue {
   network: StellarNetworkKey;
   setNetwork: (net: StellarNetworkKey) => void;
   address: string | null;
+  email: string | null;
   walletMode: WalletMode;
+  privyConfigured: boolean;
+  privyReady: boolean;
+  privyProvisioning: boolean;
+  privyError: string | null;
   funded: boolean;
   accountLoaded: boolean;
   balances: AccountBalances;
@@ -78,10 +89,12 @@ interface StellarWalletContextValue {
   loadingAccount: boolean;
   connectModalOpen: boolean;
   setConnectModalOpen: (open: boolean) => void;
+  connectPrivy: () => void;
   connectFreighter: () => Promise<void>;
   createEmbeddedWallet: (autoFundTestnet?: boolean) => Promise<void>;
   importEmbeddedWallet: (secret: string) => Promise<void>;
   exportEmbeddedSecret: () => string | null;
+  exportPrivyWallet: () => Promise<void>;
   disconnect: () => void;
   refreshAccount: () => Promise<void>;
   fundTestnetFriendbot: () => Promise<{ ok: boolean; txHash?: string | null; error?: string }>;
@@ -150,6 +163,23 @@ function writeCachedAccount(
   }
 }
 
+function bytesToHex(bytes: Uint8Array): `0x${string}` {
+  let out = '0x';
+  for (let i = 0; i < bytes.length; i++) {
+    out += bytes[i].toString(16).padStart(2, '0');
+  }
+  return out as `0x${string}`;
+}
+
+function hexToBase64(hex: string): string {
+  const clean = hex.replace(/^0x/i, '').trim();
+  let binary = '';
+  for (let i = 0; i < clean.length; i += 2) {
+    binary += String.fromCharCode(parseInt(clean.slice(i, i + 2), 16));
+  }
+  return btoa(binary);
+}
+
 function extractWalletError(raw: unknown, fallback: string): string {
   let msg = '';
   if (typeof raw === 'string') {
@@ -170,7 +200,7 @@ function extractWalletError(raw: unknown, fallback: string): string {
   const isHttpLocal =
     typeof window !== 'undefined' && window.location.protocol === 'http:';
   if (isHttpLocal && /ssl|secure|certificate|declin|reject|cancel|not allowed|code -?\d/i.test(msg)) {
-    return `${msg} (Note: Varial blocks signing on non-HTTPS localhost by default — deploy to HTTPS or allow HTTP in Varial → Settings → Security → Advanced settings.)`;
+    return `${msg} (Note: Varial blocks signing on non-HTTPS localhost by default — use Privy email/Google login or open the live HTTPS URL.)`;
   }
   return msg;
 }
@@ -202,16 +232,49 @@ function parsePositiveAmount(raw: string): string {
 
 const StellarWalletContext = createContext<StellarWalletContextValue | null>(null);
 
-export function StellarWalletProvider({ children }: { children: React.ReactNode }) {
+interface CoreWalletBridgeProps {
+  children: React.ReactNode;
+  privyConfigured: boolean;
+  privyReady: boolean;
+  privyAuthenticated: boolean;
+  privyAddress: string | null;
+  privyEmail: string | null;
+  privyProvisioning: boolean;
+  privyError: string | null;
+  privyLogin: (() => void) | null;
+  privyLogout: (() => Promise<void>) | null;
+  privySignRawHash: ((walletAddress: string, hashHex: `0x${string}`) => Promise<string>) | null;
+  privyExportWallet: ((walletAddress: string) => Promise<void>) | null;
+}
+
+function CoreStellarWalletProvider({
+  children,
+  privyConfigured,
+  privyReady,
+  privyAuthenticated,
+  privyAddress,
+  privyEmail,
+  privyProvisioning,
+  privyError,
+  privyLogin,
+  privyLogout,
+  privySignRawHash,
+  privyExportWallet,
+}: CoreWalletBridgeProps) {
   const router = useRouter();
   const pathname = usePathname();
-  const [network, setNetworkState] = useState<StellarNetworkKey>('testnet');
-  const [address, setAddress] = useState<string | null>(null);
-  const [walletMode, setWalletMode] = useState<WalletMode>(null);
+  const defaultNet: StellarNetworkKey =
+    process.env.NEXT_PUBLIC_STELLAR_DEFAULT_NETWORK === 'testnet' ? 'testnet' : 'mainnet';
+
+  const [network, setNetworkState] = useState<StellarNetworkKey>(defaultNet);
+  const [localAddress, setLocalAddress] = useState<string | null>(null);
+  const [localMode, setLocalMode] = useState<'freighter' | 'embedded' | null>(null);
   // Keep ephemeral Testnet secret inside a private ref closure — never expose in React Context state.
   const embeddedSecretRef = useRef<string | null>(null);
   const fetchSeqRef = useRef(0);
   const activeFetchCtrlRef = useRef<AbortController | null>(null);
+  const pendingPrivyRedirectRef = useRef(false);
+
   const [funded, setFunded] = useState(false);
   const [accountLoaded, setAccountLoaded] = useState(false);
   const [balances, setBalances] = useState<AccountBalances>(EMPTY_BALANCES);
@@ -222,30 +285,57 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
   // Restore saved session on mount (ephemeral browser wallet uses sessionStorage only)
   useEffect(() => {
     try {
-      // Remove any legacy localStorage plaintext secret key if present
       localStorage.removeItem('stelpay.embedded.secret.v1');
 
       const savedNet = localStorage.getItem(STORAGE_NET_KEY);
       if (savedNet === 'mainnet' || savedNet === 'testnet') {
         setNetworkState(savedNet);
       }
-      const savedMode = sessionStorage.getItem(STORAGE_MODE_KEY) || localStorage.getItem(STORAGE_MODE_KEY);
+      const savedMode =
+        sessionStorage.getItem(STORAGE_MODE_KEY) || localStorage.getItem(STORAGE_MODE_KEY);
       const savedSecret = sessionStorage.getItem(SESSION_SECRET_KEY);
       const savedAddr = localStorage.getItem(STORAGE_ADDR_KEY);
 
       if (savedMode === 'embedded' && savedSecret) {
         const kp = Keypair.fromSecret(savedSecret);
         embeddedSecretRef.current = savedSecret;
-        setAddress(kp.publicKey());
-        setWalletMode('embedded');
+        setLocalAddress(kp.publicKey());
+        setLocalMode('embedded');
       } else if (savedMode === 'freighter' && savedAddr) {
-        setAddress(savedAddr);
-        setWalletMode('freighter');
+        setLocalAddress(savedAddr);
+        setLocalMode('freighter');
       }
     } catch {
       // Ignore storage errors
     }
   }, []);
+
+  // Derive active wallet (explicit Freighter/embedded takes priority when selected; otherwise Privy)
+  const usePrivySession = !localMode && privyAuthenticated && Boolean(privyAddress);
+  const walletMode: WalletMode = localMode
+    ? localMode
+    : usePrivySession
+      ? 'privy'
+      : null;
+  const address: string | null = localMode
+    ? localAddress
+    : usePrivySession
+      ? privyAddress
+      : null;
+  const email: string | null = walletMode === 'privy' ? privyEmail : null;
+
+  // Close connect modal & enter /app automatically right after Privy sign-in completes
+  useEffect(() => {
+    if (privyAuthenticated && privyAddress && !localMode) {
+      setConnectModalOpen(false);
+      if (pendingPrivyRedirectRef.current) {
+        pendingPrivyRedirectRef.current = false;
+        if (pathname === '/') {
+          router.push('/app');
+        }
+      }
+    }
+  }, [privyAuthenticated, privyAddress, localMode, pathname, router]);
 
   const setNetwork = useCallback((net: StellarNetworkKey) => {
     setNetworkState(net);
@@ -269,7 +359,6 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
       return;
     }
 
-    // Hydrate last-known cached state immediately so balances & trustline banners never flicker on reload
     const cached = readCachedAccount(address, network);
     if (cached) {
       setFunded(cached.funded);
@@ -288,7 +377,6 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
         { cache: 'no-store', signal: ctrl.signal }
       );
       const data = await res.json();
-      // Ignore stale responses if user switched network/wallet while this request was in flight
       if (seq !== fetchSeqRef.current) return;
       if (data.ok) {
         const nextFunded = Boolean(data.funded);
@@ -315,12 +403,31 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
     };
   }, [refreshAccount]);
 
+  const connectPrivy = useCallback(() => {
+    if (!privyLogin) return;
+    // Clear any local Freighter/embedded override so Privy takes over seamlessly
+    embeddedSecretRef.current = null;
+    setLocalAddress(null);
+    setLocalMode(null);
+    pendingPrivyRedirectRef.current = true;
+    try {
+      sessionStorage.removeItem(SESSION_SECRET_KEY);
+      sessionStorage.removeItem(STORAGE_MODE_KEY);
+      localStorage.removeItem(STORAGE_MODE_KEY);
+      localStorage.removeItem(STORAGE_ADDR_KEY);
+    } catch {
+      // Ignore
+    }
+    setConnectModalOpen(false);
+    privyLogin();
+  }, [privyLogin]);
+
   const connectFreighter = useCallback(async () => {
     const freighter = await import('@stellar/freighter-api');
     const conn = await freighter.isConnected();
     if (!conn.isConnected) {
       throw new Error(
-        'Freighter wallet extension was not detected. Install Freighter or create a Testnet Demo Wallet below.'
+        'Freighter / Varial wallet extension was not detected. Sign in with Privy (Email or Google) or create a Testnet Demo Wallet below.'
       );
     }
     const access = await freighter.requestAccess();
@@ -328,10 +435,10 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
       throw new Error(extractWalletError(access.error, 'Freighter connection was cancelled.'));
     }
     embeddedSecretRef.current = null;
-    setAddress(access.address);
-    setWalletMode('freighter');
+    setLocalAddress(access.address);
+    setLocalMode('freighter');
     setConnectModalOpen(false);
-    // Sync Nogah's network to match the Freighter/Varial extension's active network
+
     let detectedNet: StellarNetworkKey | null = null;
     try {
       const details = await freighter.getNetworkDetails();
@@ -357,70 +464,83 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
     }
   }, [pathname, router]);
 
-  const createEmbeddedWallet = useCallback(async (autoFundTestnet = true) => {
-    const kp = Keypair.random();
-    const secret = kp.secret();
-    const pub = kp.publicKey();
-    embeddedSecretRef.current = secret;
-    setAddress(pub);
-    setWalletMode('embedded');
-    setNetworkState('testnet');
-    setConnectModalOpen(false);
-    try {
-      sessionStorage.setItem(SESSION_SECRET_KEY, secret);
-      sessionStorage.setItem(STORAGE_MODE_KEY, 'embedded');
-      localStorage.setItem(STORAGE_NET_KEY, 'testnet');
-      localStorage.removeItem(STORAGE_ADDR_KEY);
-    } catch {
-      // Ignore
-    }
-
-    if (autoFundTestnet) {
+  const createEmbeddedWallet = useCallback(
+    async (autoFundTestnet = true) => {
+      const kp = Keypair.random();
+      const secret = kp.secret();
+      const pub = kp.publicKey();
+      embeddedSecretRef.current = secret;
+      setLocalAddress(pub);
+      setLocalMode('embedded');
+      setNetworkState('testnet');
+      setConnectModalOpen(false);
       try {
-        await fetch('/api/stellar/account', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ account: pub }),
-        });
+        sessionStorage.setItem(SESSION_SECRET_KEY, secret);
+        sessionStorage.setItem(STORAGE_MODE_KEY, 'embedded');
+        localStorage.setItem(STORAGE_NET_KEY, 'testnet');
+        localStorage.removeItem(STORAGE_ADDR_KEY);
       } catch {
-        // User can retry funding manually
+        // Ignore
       }
-    }
-    if (pathname === '/') {
-      router.push('/app');
-    }
-  }, [pathname, router]);
 
-  const importEmbeddedWallet = useCallback(async (secret: string) => {
-    const trimmed = secret.trim();
-    const kp = Keypair.fromSecret(trimmed);
-    embeddedSecretRef.current = trimmed;
-    setAddress(kp.publicKey());
-    setWalletMode('embedded');
-    setNetworkState('testnet');
-    setConnectModalOpen(false);
-    try {
-      sessionStorage.setItem(SESSION_SECRET_KEY, trimmed);
-      sessionStorage.setItem(STORAGE_MODE_KEY, 'embedded');
-      localStorage.setItem(STORAGE_NET_KEY, 'testnet');
-    } catch {
-      // Ignore
-    }
-    if (pathname === '/') {
-      router.push('/app');
-    }
-  }, [pathname, router]);
+      if (autoFundTestnet) {
+        try {
+          await fetch('/api/stellar/account', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ account: pub }),
+          });
+        } catch {
+          // User can retry funding manually
+        }
+      }
+      if (pathname === '/') {
+        router.push('/app');
+      }
+    },
+    [pathname, router]
+  );
+
+  const importEmbeddedWallet = useCallback(
+    async (secret: string) => {
+      const trimmed = secret.trim();
+      const kp = Keypair.fromSecret(trimmed);
+      embeddedSecretRef.current = trimmed;
+      setLocalAddress(kp.publicKey());
+      setLocalMode('embedded');
+      setNetworkState('testnet');
+      setConnectModalOpen(false);
+      try {
+        sessionStorage.setItem(SESSION_SECRET_KEY, trimmed);
+        sessionStorage.setItem(STORAGE_MODE_KEY, 'embedded');
+        localStorage.setItem(STORAGE_NET_KEY, 'testnet');
+      } catch {
+        // Ignore
+      }
+      if (pathname === '/') {
+        router.push('/app');
+      }
+    },
+    [pathname, router]
+  );
 
   const exportEmbeddedSecret = useCallback(() => {
     return walletMode === 'embedded' ? embeddedSecretRef.current : null;
   }, [walletMode]);
 
+  const exportPrivyWallet = useCallback(async () => {
+    if (walletMode !== 'privy' || !address || !privyExportWallet) {
+      throw new Error('Privy wallet export is only available when signed in with Privy.');
+    }
+    await privyExportWallet(address);
+  }, [walletMode, address, privyExportWallet]);
+
   const disconnect = useCallback(() => {
     activeFetchCtrlRef.current?.abort();
     fetchSeqRef.current += 1;
     embeddedSecretRef.current = null;
-    setAddress(null);
-    setWalletMode(null);
+    setLocalAddress(null);
+    setLocalMode(null);
     setFunded(false);
     setAccountLoaded(false);
     setBalances(EMPTY_BALANCES);
@@ -434,7 +554,10 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
     } catch {
       // Ignore
     }
-  }, []);
+    if (privyAuthenticated && privyLogout) {
+      void privyLogout();
+    }
+  }, [privyAuthenticated, privyLogout]);
 
   const fundTestnetFriendbot = useCallback(async () => {
     if (!address) return { ok: false, error: 'Connect or create a wallet first.' };
@@ -458,7 +581,7 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
     ): Promise<SendPaymentResult> => {
       if (walletMode === 'embedded' && network === 'mainnet') {
         throw new Error(
-          'Connect Freighter for Stellar Mainnet transactions. The ephemeral browser wallet is restricted to Stellar Testnet to protect your Mainnet keys.'
+          'Sign in with Privy or connect Freighter for Stellar Mainnet transactions. The ephemeral browser wallet is restricted to Testnet.'
         );
       }
 
@@ -468,6 +591,14 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
       if (walletMode === 'embedded' && embeddedSecretRef.current) {
         const kp = Keypair.fromSecret(embeddedSecretRef.current);
         tx.sign(kp);
+        signedXdr = tx.toXDR();
+      } else if (walletMode === 'privy') {
+        if (!privySignRawHash || !address) {
+          throw new Error('Privy Stellar signer is still initializing. Try again in a moment.');
+        }
+        const txHashHex = bytesToHex(tx.hash());
+        const rawSigHex = await privySignRawHash(address, txHashHex);
+        tx.addSignature(address, hexToBase64(rawSigHex));
         signedXdr = tx.toXDR();
       } else if (walletMode === 'freighter') {
         const freighter = await import('@stellar/freighter-api');
@@ -490,12 +621,15 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
         });
         if (signed.error || !signed.signedTxXdr) {
           throw new Error(
-            extractWalletError(signed.error, 'Transaction signing was cancelled or blocked by your wallet.')
+            extractWalletError(
+              signed.error,
+              'Transaction signing was cancelled or blocked by your wallet.'
+            )
           );
         }
         signedXdr = signed.signedTxXdr;
       } else {
-        throw new Error('Connect Freighter or create a Testnet Demo Wallet before signing.');
+        throw new Error('Sign in with Privy or connect Freighter before signing.');
       }
 
       if (trySponsor) {
@@ -531,7 +665,7 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
         network,
       };
     },
-    [network, refreshAccount, walletMode]
+    [address, network, privySignRawHash, refreshAccount, walletMode]
   );
 
   const ensureUsdcTrustline = useCallback(async (): Promise<SendPaymentResult> => {
@@ -613,7 +747,12 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
       network,
       setNetwork,
       address,
+      email,
       walletMode,
+      privyConfigured,
+      privyReady,
+      privyProvisioning,
+      privyError,
       funded,
       accountLoaded,
       balances,
@@ -621,10 +760,12 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
       loadingAccount,
       connectModalOpen,
       setConnectModalOpen,
+      connectPrivy,
       connectFreighter,
       createEmbeddedWallet,
       importEmbeddedWallet,
       exportEmbeddedSecret,
+      exportPrivyWallet,
       disconnect,
       refreshAccount,
       fundTestnetFriendbot,
@@ -635,17 +776,24 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
       network,
       setNetwork,
       address,
+      email,
       walletMode,
+      privyConfigured,
+      privyReady,
+      privyProvisioning,
+      privyError,
       funded,
       accountLoaded,
       balances,
       transactions,
       loadingAccount,
       connectModalOpen,
+      connectPrivy,
       connectFreighter,
       createEmbeddedWallet,
       importEmbeddedWallet,
       exportEmbeddedSecret,
+      exportPrivyWallet,
       disconnect,
       refreshAccount,
       fundTestnetFriendbot,
@@ -655,6 +803,214 @@ export function StellarWalletProvider({ children }: { children: React.ReactNode 
   );
 
   return <StellarWalletContext.Provider value={value}>{children}</StellarWalletContext.Provider>;
+}
+
+function PrivyStellarBridge({ children }: { children: React.ReactNode }) {
+  const { ready, authenticated, user, logout } = usePrivy();
+  const { createWallet } = useCreateWallet();
+  const { signRawHash } = useSignRawHash();
+  const { exportWallet } = useExportWallet();
+
+  const [loggedOutLocally, setLoggedOutLocally] = useState(false);
+  const [createdStellarAddr, setCreatedStellarAddr] = useState<string | null>(null);
+  const [provisioning, setProvisioning] = useState(false);
+  const [provisionError, setProvisionError] = useState<string | null>(null);
+  const provisioningRef = useRef(false);
+
+  const { login } = useLogin({
+    onComplete: () => {
+      setLoggedOutLocally(false);
+    },
+  });
+
+  // Reset local logout guard whenever Privy reports signed out
+  useEffect(() => {
+    if (ready && !authenticated) {
+      setLoggedOutLocally(false);
+      setCreatedStellarAddr(null);
+      setProvisionError(null);
+    }
+  }, [ready, authenticated]);
+
+  const linkedStellarAddress = useMemo(() => {
+    const accounts = user?.linkedAccounts ?? [];
+    for (const acc of accounts) {
+      if (
+        acc.type === 'wallet' &&
+        'chainType' in acc &&
+        (acc as { chainType?: string }).chainType === 'stellar' &&
+        'address' in acc &&
+        typeof (acc as { address?: unknown }).address === 'string' &&
+        (acc as { address: string }).address.startsWith('G')
+      ) {
+        return (acc as { address: string }).address;
+      }
+    }
+    return null;
+  }, [user]);
+
+  // Automatically create a non-custodial Stellar Ed25519 wallet on first Privy login
+  useEffect(() => {
+    if (!ready || !authenticated || !user || loggedOutLocally) return;
+    if (linkedStellarAddress || createdStellarAddr) return;
+    if (provisioningRef.current) return;
+
+    provisioningRef.current = true;
+    setProvisioning(true);
+    setProvisionError(null);
+
+    createWallet({ chainType: 'stellar' })
+      .then(({ wallet }) => {
+        if (wallet?.address && wallet.address.startsWith('G')) {
+          setCreatedStellarAddr(wallet.address);
+        }
+      })
+      .catch((err) => {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (!/already\s+(has|exists)/i.test(msg)) {
+          setProvisionError(msg || 'Could not initialize your Stellar wallet.');
+        }
+      })
+      .finally(() => {
+        provisioningRef.current = false;
+        setProvisioning(false);
+      });
+  }, [
+    ready,
+    authenticated,
+    user,
+    loggedOutLocally,
+    linkedStellarAddress,
+    createdStellarAddr,
+    createWallet,
+  ]);
+
+  const isPrivyAuthed = authenticated && !loggedOutLocally;
+  const privyAddress = isPrivyAuthed ? linkedStellarAddress || createdStellarAddr : null;
+  const privyEmail = isPrivyAuthed
+    ? user?.email?.address || user?.google?.email || null
+    : null;
+
+  const handlePrivyLogin = useCallback(() => {
+    setLoggedOutLocally(false);
+    setProvisionError(null);
+    login();
+  }, [login]);
+
+  const handlePrivyLogout = useCallback(async () => {
+    setLoggedOutLocally(true);
+    setCreatedStellarAddr(null);
+    if (authenticated) {
+      await logout();
+    }
+  }, [authenticated, logout]);
+
+  const handleSignRawHash = useCallback(
+    async (walletAddress: string, hashHex: `0x${string}`): Promise<string> => {
+      const { signature } = await signRawHash({
+        address: walletAddress,
+        chainType: 'stellar',
+        hash: hashHex,
+      });
+      return signature;
+    },
+    [signRawHash]
+  );
+
+  const handleExportWallet = useCallback(
+    async (walletAddress: string) => {
+      await exportWallet({ address: walletAddress });
+    },
+    [exportWallet]
+  );
+
+  return (
+    <CoreStellarWalletProvider
+      privyConfigured={true}
+      privyReady={ready}
+      privyAuthenticated={isPrivyAuthed}
+      privyAddress={privyAddress}
+      privyEmail={privyEmail}
+      privyProvisioning={provisioning}
+      privyError={provisionError}
+      privyLogin={handlePrivyLogin}
+      privyLogout={handlePrivyLogout}
+      privySignRawHash={handleSignRawHash}
+      privyExportWallet={handleExportWallet}
+    >
+      {children}
+    </CoreStellarWalletProvider>
+  );
+}
+
+export function StellarWalletProvider({
+  children,
+  initialPrivyAppId,
+}: {
+  children: React.ReactNode;
+  initialPrivyAppId?: string | null;
+}) {
+  const buildTimeAppId = (
+    initialPrivyAppId ||
+    process.env.NEXT_PUBLIC_PRIVY_APP_ID ||
+    ''
+  ).trim();
+  const [resolvedAppId, setResolvedAppId] = useState<string>(buildTimeAppId);
+
+  // Runtime fallback for Docker/Railway deployments where NEXT_PUBLIC_PRIVY_APP_ID is injected at runtime
+  useEffect(() => {
+    if (resolvedAppId) return;
+    let active = true;
+    fetch('/api/config', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((d: { privyAppId?: string | null }) => {
+        if (active && d?.privyAppId) {
+          setResolvedAppId(d.privyAppId.trim());
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [resolvedAppId]);
+
+  if (resolvedAppId) {
+    return (
+      <PrivyProvider
+        appId={resolvedAppId}
+        config={{
+          loginMethods: ['email', 'google'],
+          appearance: {
+            theme: 'light',
+            accentColor: '#242b38',
+            logo: '/icon.svg',
+            landingHeader: 'Sign in to Nogah',
+            loginMessage: 'Creates your non-custodial Stellar wallet automatically',
+          },
+        }}
+      >
+        <PrivyStellarBridge>{children}</PrivyStellarBridge>
+      </PrivyProvider>
+    );
+  }
+
+  return (
+    <CoreStellarWalletProvider
+      privyConfigured={false}
+      privyReady={true}
+      privyAuthenticated={false}
+      privyAddress={null}
+      privyEmail={null}
+      privyProvisioning={false}
+      privyError={null}
+      privyLogin={null}
+      privyLogout={null}
+      privySignRawHash={null}
+      privyExportWallet={null}
+    >
+      {children}
+    </CoreStellarWalletProvider>
+  );
 }
 
 export function useStellarWallet(): StellarWalletContextValue {

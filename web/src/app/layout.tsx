@@ -21,6 +21,7 @@ export const metadata: Metadata = {
   description:
     'Direct African bank and mobile money transfers into native Stellar Mainnet Circle USDC, guarded by Soroban smart contracts and SEP-2 Confirmation of Payee.',
   metadataBase: new URL('https://nogah.xyz'),
+  icons: { icon: '/icon.svg' },
 };
 
 export default function RootLayout({
@@ -28,13 +29,19 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const initialPrivyAppId = (
+    process.env.NEXT_PUBLIC_PRIVY_APP_ID ||
+    process.env.PRIVY_APP_ID ||
+    ''
+  ).trim();
+
   return (
     <html
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable}`}
     >
       <body>
-        <StellarWalletProvider>
+        <StellarWalletProvider initialPrivyAppId={initialPrivyAppId || null}>
           <AppShell>{children}</AppShell>
         </StellarWalletProvider>
       </body>

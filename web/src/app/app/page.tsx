@@ -109,6 +109,7 @@ function WalletAppInner() {
     address,
     walletMode,
     exportEmbeddedSecret,
+    exportPrivyWallet,
     funded,
     accountLoaded,
     balances,
@@ -748,6 +749,7 @@ function WalletAppInner() {
   );
 
   // Derived balances for Send & Withdraw validation
+  const canSignMainnet = walletMode === 'privy' || walletMode === 'freighter';
   const usdcBalanceNum = Number(balances.usdc) || 0;
   const xlmBalanceNum = Number(balances.xlm) || 0;
   // Reserve 1.5 XLM on Stellar so user doesn't hit minimum account reserve error
@@ -766,9 +768,9 @@ function WalletAppInner() {
       setConnectModalOpen(true);
       return;
     }
-    if (network !== 'mainnet' || walletMode !== 'freighter') {
+    if (network !== 'mainnet' || !canSignMainnet) {
       setWdError(
-        'Real Nigerian bank payouts require Stellar Mainnet with Freighter wallet. Switch to Mainnet in the sidebar or connect Freighter.'
+        'Real Nigerian bank payouts require Stellar Mainnet with a Privy or Freighter wallet. Switch to Mainnet or sign in with Email / Google.'
       );
       return;
     }
@@ -1256,7 +1258,16 @@ function WalletAppInner() {
                 Recent activity
               </h2>
               <div className="flex items-center gap-3">
-                {walletMode === 'embedded' ? (
+                {walletMode === 'privy' ? (
+                  <button
+                    type="button"
+                    onClick={() => void exportPrivyWallet().catch(() => {})}
+                    className="text-xs font-medium hover:underline cursor-pointer"
+                    style={{ color: 'var(--color-muted)' }}
+                  >
+                    Export wallet key
+                  </button>
+                ) : walletMode === 'embedded' ? (
                   <button
                     type="button"
                     onClick={() => setShowSecret((v) => !v)}
@@ -1464,7 +1475,11 @@ function WalletAppInner() {
                     color: 'var(--color-ink-2)',
                   }}
                 >
-                  <span>Enable Circle USDC on your Stellar account first, or deposit directly as XLM.</span>
+                  <span>
+                    {funded
+                      ? 'Enable Circle USDC on your Stellar account first, or deposit directly as XLM.'
+                      : 'New Stellar wallet: deposit as XLM first to activate your account (1 XLM reserve), then enable USDC anytime.'}
+                  </span>
                   <div className="flex shrink-0 items-center gap-1.5">
                     {funded ? (
                       <button
@@ -2335,7 +2350,7 @@ function WalletAppInner() {
                   </div>
                 </div>
 
-                {network !== 'mainnet' || walletMode !== 'freighter' ? (
+                {network !== 'mainnet' || !canSignMainnet ? (
                   <div
                     className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs"
                     style={{
@@ -2345,9 +2360,9 @@ function WalletAppInner() {
                     }}
                   >
                     <span>
-                      Real NGN bank payouts require <strong>Stellar Mainnet</strong> via Freighter.
+                      Real NGN bank payouts require <strong>Stellar Mainnet</strong> with a Privy or Freighter wallet.
                     </span>
-                    {walletMode === 'freighter' ? (
+                    {canSignMainnet ? (
                       <button
                         type="button"
                         onClick={() => setNetwork('mainnet')}
@@ -2363,7 +2378,7 @@ function WalletAppInner() {
                         className="coral-btn-card shrink-0"
                         style={{ minHeight: 28, padding: '0 10px', fontSize: '0.75rem' }}
                       >
-                        Connect Freighter
+                        Sign in
                       </button>
                     )}
                   </div>
@@ -2684,7 +2699,7 @@ function WalletAppInner() {
                     wdExceedsBalance ||
                     wdBelowMinUsd ||
                     network !== 'mainnet' ||
-                    walletMode !== 'freighter'
+                    !canSignMainnet
                   }
                   className="coral-btn-ink shrink-0"
                 >

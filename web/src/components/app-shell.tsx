@@ -10,7 +10,9 @@ import {
   Copy,
   Home,
   KeyRound,
+  Loader2,
   LogOut,
+  Mail,
   Menu,
   MessageCircle,
   PlusCircle,
@@ -114,10 +116,16 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
     network,
     setNetwork,
     address,
+    email,
     walletMode,
+    privyConfigured,
+    privyReady,
+    privyProvisioning,
+    privyError,
     balances,
     connectModalOpen,
     setConnectModalOpen,
+    connectPrivy,
     connectFreighter,
     createEmbeddedWallet,
     importEmbeddedWallet,
@@ -440,17 +448,26 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <span
-                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold"
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold uppercase"
                         style={{ background: 'var(--color-cta)', color: 'var(--color-cta-ink)' }}
                       >
-                        {walletMode === 'freighter' ? 'F' : 'T'}
+                        {walletMode === 'privy'
+                          ? (email?.[0] || 'P')
+                          : walletMode === 'freighter'
+                            ? 'F'
+                            : 'T'}
                       </span>
                       <div className="min-w-0">
                         <p
                           className="truncate text-xs font-semibold leading-tight"
                           style={{ color: 'var(--color-ink)' }}
+                          title={email || undefined}
                         >
-                          {walletMode === 'freighter' ? 'Freighter' : 'Testnet session'}
+                          {walletMode === 'privy'
+                            ? email || 'Privy wallet'
+                            : walletMode === 'freighter'
+                              ? 'Freighter'
+                              : 'Testnet session'}
                         </p>
                         <p
                           className="fig truncate text-[11px] leading-tight"
@@ -464,14 +481,26 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                     <button
                       type="button"
                       onClick={handleDisconnect}
-                      aria-label="Disconnect wallet"
-                      title="Disconnect wallet"
+                      aria-label="Sign out"
+                      title="Sign out"
                       className="rounded-full p-1.5 transition-colors hover:bg-[#f2f4f7] cursor-pointer"
                       style={{ color: 'var(--color-muted)' }}
                     >
                       <LogOut className="h-3.5 w-3.5" />
                     </button>
                   </div>
+                </div>
+              ) : privyProvisioning ? (
+                <div
+                  className="flex items-center justify-center gap-2 rounded-full border px-3 py-2.5 text-xs font-medium"
+                  style={{
+                    background: 'var(--color-paper)',
+                    borderColor: 'var(--color-rule)',
+                    color: 'var(--color-ink-2)',
+                  }}
+                >
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span>Creating Stellar wallet…</span>
                 </div>
               ) : (
                 <button
@@ -483,7 +512,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                   className="coral-btn-ink w-full"
                   style={{ minHeight: 40, fontSize: '0.875rem' }}
                 >
-                  Connect wallet
+                  Sign in
                 </button>
               )}
             </div>
@@ -611,7 +640,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
               </button>
             </div>
 
-            {error ? (
+            {error || privyError ? (
               <div
                 className="mt-4 rounded-xl border px-3.5 py-2.5 text-sm"
                 style={{
@@ -620,26 +649,67 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                   background: 'var(--color-paper)',
                 }}
               >
-                {error}
+                {error || privyError}
               </div>
             ) : null}
 
             <div className="mt-5 space-y-3">
+              {privyConfigured ? (
+                <button
+                  type="button"
+                  disabled={busy || !privyReady}
+                  onClick={() => connectPrivy()}
+                  className="coral-btn-ink flex w-full items-center justify-between px-4 py-3.5 text-left"
+                  style={{ minHeight: 62 }}
+                >
+                  <span className="flex items-center gap-3">
+                    <Mail className="h-5 w-5 shrink-0" />
+                    <span>
+                      <span className="block text-sm font-medium">Continue with Email or Google</span>
+                      <span className="block text-xs opacity-75">
+                        Instant Stellar wallet · No extension needed
+                      </span>
+                    </span>
+                  </span>
+                  <span className="text-xs font-medium">
+                    {!privyReady ? 'Loading…' : 'Sign in'}
+                  </span>
+                </button>
+              ) : null}
+
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => void handleFreighter()}
-                className="coral-btn-ink flex w-full items-center justify-between px-4 py-3.5 text-left"
+                className={`${privyConfigured ? 'coral-btn-card' : 'coral-btn-ink'} flex w-full items-center justify-between px-4 py-3.5 text-left`}
                 style={{ minHeight: 62 }}
               >
                 <span className="flex items-center gap-3">
-                  <ShieldCheck className="h-5 w-5 shrink-0" />
+                  <ShieldCheck
+                    className="h-5 w-5 shrink-0"
+                    style={privyConfigured ? { color: 'var(--color-ink)' } : undefined}
+                  />
                   <span>
-                    <span className="block text-sm font-medium">Freighter browser wallet</span>
-                    <span className="block text-xs opacity-75">Stellar Mainnet USDC and XLM</span>
+                    <span
+                      className="block text-sm font-medium"
+                      style={privyConfigured ? { color: 'var(--color-ink)' } : undefined}
+                    >
+                      Freighter / Varial browser wallet
+                    </span>
+                    <span
+                      className={`block text-xs ${privyConfigured ? '' : 'opacity-75'}`}
+                      style={privyConfigured ? { color: 'var(--color-muted)' } : undefined}
+                    >
+                      Connect existing Stellar Mainnet & Testnet extension
+                    </span>
                   </span>
                 </span>
-                <span className="text-xs font-medium">Connect</span>
+                <span
+                  className="text-xs font-medium"
+                  style={privyConfigured ? { color: 'var(--color-ink)' } : undefined}
+                >
+                  Connect
+                </span>
               </button>
 
               <button

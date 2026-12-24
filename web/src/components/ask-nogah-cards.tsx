@@ -948,7 +948,7 @@ export function InlineDepositCard({
                 <span>Generating live deposit details…</span>
               </>
             ) : !address ? (
-              <span>Connect Freighter / Varial to deposit</span>
+              <span>Sign in to deposit</span>
             ) : (
               <span>
                 Generate {rail.channel === 'BANK' ? 'bank account' : 'Mobile Money prompt'}
@@ -1415,7 +1415,7 @@ export function InlineWithdrawCard({
             ) : blockedByProtect ? (
               <span>Blocked by Nogah Protect</span>
             ) : !address ? (
-              <span>Connect Freighter / Varial to cash out</span>
+              <span>Sign in to cash out</span>
             ) : (
               <span>Approve & Cash out ≈ ₦{estNgn.toLocaleString('en-US')}</span>
             )}
@@ -1736,7 +1736,7 @@ export function PaymentProposalCard({
               {busy ? (
                 <>
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  <span>Waiting for Freighter…</span>
+                  <span>Signing on Stellar…</span>
                 </>
               ) : hardBlocked ? (
                 <span>Blocked</span>
