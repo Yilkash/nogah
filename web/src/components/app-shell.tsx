@@ -659,19 +659,19 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                   type="button"
                   disabled={busy || !privyReady}
                   onClick={() => connectPrivy()}
-                  className="coral-btn-ink flex w-full items-center justify-between px-4 py-3.5 text-left"
-                  style={{ minHeight: 62 }}
+                  className="coral-btn-ink flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left"
+                  style={{ minHeight: 62, borderRadius: 16 }}
                 >
-                  <span className="flex items-center gap-3">
+                  <span className="flex min-w-0 items-center gap-3">
                     <Mail className="h-5 w-5 shrink-0" />
-                    <span>
+                    <span className="min-w-0">
                       <span className="block text-sm font-medium">Continue with Email or Google</span>
                       <span className="block text-xs opacity-75">
-                        Instant Stellar wallet · No extension needed
+                        Instant Stellar wallet · no extension needed
                       </span>
                     </span>
                   </span>
-                  <span className="text-xs font-medium">
+                  <span className="shrink-0 whitespace-nowrap text-xs font-medium">
                     {!privyReady ? 'Loading…' : 'Sign in'}
                   </span>
                 </button>
@@ -681,31 +681,31 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                 type="button"
                 disabled={busy}
                 onClick={() => void handleFreighter()}
-                className={`${privyConfigured ? 'coral-btn-card' : 'coral-btn-ink'} flex w-full items-center justify-between px-4 py-3.5 text-left`}
-                style={{ minHeight: 62 }}
+                className={`${privyConfigured ? 'coral-btn-card' : 'coral-btn-ink'} flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left`}
+                style={{ minHeight: 62, borderRadius: 16 }}
               >
-                <span className="flex items-center gap-3">
+                <span className="flex min-w-0 items-center gap-3">
                   <ShieldCheck
                     className="h-5 w-5 shrink-0"
                     style={privyConfigured ? { color: 'var(--color-ink)' } : undefined}
                   />
-                  <span>
+                  <span className="min-w-0">
                     <span
                       className="block text-sm font-medium"
                       style={privyConfigured ? { color: 'var(--color-ink)' } : undefined}
                     >
-                      Freighter / Varial browser wallet
+                      Freighter / Varial wallet
                     </span>
                     <span
                       className={`block text-xs ${privyConfigured ? '' : 'opacity-75'}`}
                       style={privyConfigured ? { color: 'var(--color-muted)' } : undefined}
                     >
-                      Connect existing Stellar Mainnet & Testnet extension
+                      Stellar Mainnet & Testnet extension
                     </span>
                   </span>
                 </span>
                 <span
-                  className="text-xs font-medium"
+                  className="shrink-0 whitespace-nowrap text-xs font-medium"
                   style={privyConfigured ? { color: 'var(--color-ink)' } : undefined}
                 >
                   Connect
@@ -716,12 +716,12 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                 type="button"
                 disabled={busy}
                 onClick={() => void handleCreateEmbedded()}
-                className="coral-btn-card flex w-full items-center justify-between px-4 py-3.5 text-left"
-                style={{ minHeight: 62 }}
+                className="coral-btn-card flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left"
+                style={{ minHeight: 62, borderRadius: 16 }}
               >
-                <span className="flex items-center gap-3">
+                <span className="flex min-w-0 items-center gap-3">
                   <KeyRound className="h-5 w-5 shrink-0" style={{ color: 'var(--color-accent)' }} />
-                  <span>
+                  <span className="min-w-0">
                     <span className="block text-sm font-medium" style={{ color: 'var(--color-ink)' }}>
                       Testnet demo wallet (+10,000 XLM)
                     </span>
@@ -730,7 +730,10 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                     </span>
                   </span>
                 </span>
-                <span className="text-xs font-medium" style={{ color: 'var(--color-accent)' }}>
+                <span
+                  className="shrink-0 whitespace-nowrap text-xs font-medium"
+                  style={{ color: 'var(--color-accent)' }}
+                >
                   {busy ? 'Creating…' : 'Start'}
                 </span>
               </button>

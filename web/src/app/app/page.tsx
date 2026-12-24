@@ -1305,7 +1305,7 @@ function WalletAppInner() {
               <p className="py-7 text-center text-[13px]" style={{ color: 'var(--color-muted)' }}>
                 {address
                   ? 'No payments on this network yet. Make a deposit or send your first transfer.'
-                  : 'Connect Freighter or create a Testnet account to see your live activity.'}
+                  : 'Sign in with Email, Google, or Freighter to see your live activity.'}
               </p>
             ) : (
               <>
