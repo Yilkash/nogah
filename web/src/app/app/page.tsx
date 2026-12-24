@@ -1056,7 +1056,7 @@ function WalletAppInner() {
                     className="coral-btn-ink"
                     style={{ minHeight: 36, padding: '0 14px', fontSize: '0.8125rem' }}
                   >
-                    Connect wallet
+                    Sign in
                   </button>
                 ) : null}
               </div>
@@ -1801,7 +1801,7 @@ function WalletAppInner() {
                     <ArrowRight className="h-4 w-4" />
                   </>
                 ) : (
-                  'Connect wallet to deposit'
+                  'Sign in to deposit'
                 )}
               </button>
             </div>
@@ -2199,7 +2199,7 @@ function WalletAppInner() {
                     <ArrowRight className="h-4 w-4" />
                   </>
                 ) : (
-                  'Connect wallet to send'
+                  'Sign in to send'
                 )}
               </button>
             </div>

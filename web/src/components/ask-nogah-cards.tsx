@@ -605,7 +605,7 @@ export function BalanceCard({
               className="coral-btn-ink"
               style={{ minHeight: 34, padding: '0 14px', fontSize: '0.75rem' }}
             >
-              Connect wallet
+              Sign in
             </button>
           ) : (
             <span className="font-mono text-[11px]" style={{ color: 'var(--color-muted)' }}>
@@ -1741,7 +1741,7 @@ export function PaymentProposalCard({
               ) : hardBlocked ? (
                 <span>Blocked</span>
               ) : !address ? (
-                <span>Connect wallet to approve</span>
+                <span>Sign in to approve</span>
               ) : (
                 <span>Approve & Sign</span>
               )}

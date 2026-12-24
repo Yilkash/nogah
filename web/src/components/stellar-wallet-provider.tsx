@@ -1015,8 +1015,6 @@ export function StellarWalletProvider({
             theme: 'light',
             accentColor: '#242b38',
             logo: '/icon.svg',
-            landingHeader: 'Sign in to Nogah',
-            loginMessage: 'Creates your non-custodial Stellar wallet automatically',
           },
         }}
       >

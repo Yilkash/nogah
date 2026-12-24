@@ -679,7 +679,7 @@ function CheckoutInner() {
                       ? 'Confirming on Stellar…'
                       : address
                         ? `Pay ${amount} ${payRail === 'xlm-direct' ? 'XLM' : 'USDC'} on ${network}`
-                        : 'Connect wallet to pay'}
+                        : 'Sign in to pay'}
                   </span>
                 </button>
               )}

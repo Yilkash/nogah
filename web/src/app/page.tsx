@@ -1002,7 +1002,7 @@ export default function HomePage() {
                 onClick={() => setConnectModalOpen(true)}
                 className="coral-btn-ink"
               >
-                <span>Connect wallet</span>
+                <span>Sign in</span>
                 <ArrowRight className="h-4 w-4" />
               </button>
             )}
