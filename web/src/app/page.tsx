@@ -242,14 +242,14 @@ export default function HomePage() {
                           style={{ color: 'var(--color-print)' }}
                         />
                       </div>
-                      <div className="shrink-0 min-w-[180px]">
+                      <div className="shrink-0">
                         <CustomSelect
                           id="desk-corridor"
                           ariaLabel="Origin corridor"
                           value={corridor}
                           pill
                           align="right"
-                          menuWidthClass="w-[240px]"
+                          menuWidthClass="w-[260px]"
                           onChange={(nextCode) => {
                             const next = CORRIDORS.find((c) => c.code === nextCode);
                             setCorridor(nextCode);
@@ -258,6 +258,7 @@ export default function HomePage() {
                           options={CORRIDORS.map((c) => ({
                             value: c.code,
                             badge: c.code,
+                            triggerLabel: c.currency,
                             label: c.label,
                             sublabel: c.bank,
                           }))}

@@ -6,6 +6,7 @@ import { Check, ChevronDown, Search, X } from 'lucide-react';
 export interface CustomSelectOption {
   value: string;
   label: string;
+  triggerLabel?: string;
   sublabel?: string;
   badge?: string;
   rightTag?: string;
@@ -137,19 +138,21 @@ export function CustomSelect({
           setOpen((v) => !v);
           setQuery('');
         }}
-        className={`flex w-full items-center justify-between gap-3 border bg-white text-left transition-[border-color,box-shadow,background-color] duration-150 hover:border-[#cbd5e1] cursor-pointer ${
-          pill ? 'rounded-full px-3.5 py-2' : 'rounded-xl px-3.5 py-2.5'
+        className={`flex w-full items-center justify-between border bg-white text-left transition-[border-color,box-shadow,background-color] duration-150 hover:border-[#cbd5e1] cursor-pointer ${
+          pill ? 'gap-2.5 rounded-full pl-2 pr-3 py-1.5' : 'gap-3 rounded-xl px-3.5 py-2.5'
         }`}
         style={{
-          minHeight: minHeight ?? (pill ? 38 : 44),
+          minHeight: minHeight ?? (pill ? 40 : 44),
           borderColor: open ? 'var(--color-ink)' : 'var(--color-rule-2)',
           boxShadow: open ? '0 0 0 3px rgba(36, 43, 56, 0.08)' : undefined,
         }}
       >
-        <div className="flex min-w-0 flex-1 items-center gap-3">
+        <div className={`flex min-w-0 flex-1 items-center ${pill ? 'gap-2' : 'gap-3'}`}>
           {selected?.badge ? (
             <span
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border text-[11px] font-semibold"
+              className={`flex shrink-0 items-center justify-center border font-semibold ${
+                pill ? 'h-7 w-7 rounded-full text-[10px]' : 'h-8 w-8 rounded-lg text-[11px]'
+              }`}
               style={{
                 background: 'var(--color-paper)',
                 borderColor: 'var(--color-rule)',
@@ -162,12 +165,12 @@ export function CustomSelect({
 
           <div className="min-w-0 flex-1">
             <div
-              className={`truncate font-medium ${pill ? 'text-[13px]' : 'text-sm'}`}
+              className={`truncate ${pill ? 'text-[13px] font-semibold' : 'text-sm font-medium'}`}
               style={{ color: selected ? 'var(--color-ink)' : 'var(--color-muted)' }}
             >
-              {selected ? selected.label : placeholder}
+              {selected ? (selected.triggerLabel ?? selected.label) : placeholder}
             </div>
-            {selected?.sublabel ? (
+            {selected?.sublabel && !(pill && selected.triggerLabel) ? (
               <div className="truncate text-xs" style={{ color: 'var(--color-muted)' }}>
                 {selected.sublabel}
               </div>

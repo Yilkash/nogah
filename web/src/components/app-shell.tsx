@@ -273,7 +273,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                     className="coral-btn-ink"
                     style={{ minHeight: 38, padding: '0 16px', fontSize: '0.875rem' }}
                   >
-                    Sign in / Connect
+                    Sign in
                   </button>
                 )}
               </div>
