@@ -108,6 +108,9 @@ function WalletAppInner() {
     setNetwork,
     address,
     walletMode,
+    privyAuthenticated,
+    privyProvisioning,
+    retryPrivyWallet,
     exportEmbeddedSecret,
     exportPrivyWallet,
     funded,
@@ -1050,14 +1053,37 @@ function WalletAppInner() {
                 </p>
 
                 {!address ? (
-                  <button
-                    type="button"
-                    onClick={() => setConnectModalOpen(true)}
-                    className="coral-btn-ink"
-                    style={{ minHeight: 36, padding: '0 14px', fontSize: '0.8125rem' }}
-                  >
-                    Sign in
-                  </button>
+                  privyProvisioning ? (
+                    <span
+                      className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium"
+                      style={{
+                        background: 'var(--color-paper)',
+                        borderColor: 'var(--color-rule)',
+                        color: 'var(--color-ink-2)',
+                      }}
+                    >
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      Setting up wallet…
+                    </span>
+                  ) : privyAuthenticated ? (
+                    <button
+                      type="button"
+                      onClick={retryPrivyWallet}
+                      className="coral-btn-card"
+                      style={{ minHeight: 36, padding: '0 14px', fontSize: '0.8125rem' }}
+                    >
+                      Setup Stellar wallet
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConnectModalOpen(true)}
+                      className="coral-btn-ink"
+                      style={{ minHeight: 36, padding: '0 14px', fontSize: '0.8125rem' }}
+                    >
+                      Sign in
+                    </button>
+                  )
                 ) : null}
               </div>
 
@@ -1072,7 +1098,11 @@ function WalletAppInner() {
                       <span className="font-normal" style={{ color: 'var(--color-muted)' }}>
                         Stellar {network === 'mainnet' ? 'Mainnet' : 'Testnet'} ·{' '}
                       </span>
-                      {address ? `${balances.usdc} USDC · ${balances.xlm} XLM` : 'Connect to view live balance'}
+                      {address
+                        ? `${balances.usdc} USDC · ${balances.xlm} XLM`
+                        : privyProvisioning
+                          ? 'Creating your Stellar wallet…'
+                          : 'Sign in to view live balance'}
                     </span>
 
                     {address && network === 'testnet' && !funded ? (

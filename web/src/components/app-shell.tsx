@@ -120,8 +120,10 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
     walletMode,
     privyConfigured,
     privyReady,
+    privyAuthenticated,
     privyProvisioning,
     privyError,
+    retryPrivyWallet,
     balances,
     connectModalOpen,
     setConnectModalOpen,
@@ -254,7 +256,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
               </nav>
 
               <div className="flex items-center gap-3">
-                {address ? (
+                {address || privyAuthenticated ? (
                   <Link
                     href="/app"
                     className="coral-btn-ink"
@@ -268,7 +270,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                     type="button"
                     onClick={() => {
                       setError(null);
-                      setConnectModalOpen(true);
+                      setConnectModalOpen(true, '/app');
                     }}
                     className="coral-btn-ink"
                     style={{ minHeight: 38, padding: '0 16px', fontSize: '0.875rem' }}
@@ -502,6 +504,39 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   <span>Creating Stellar wallet…</span>
                 </div>
+              ) : privyAuthenticated ? (
+                <div className="space-y-2 px-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <p
+                      className="truncate text-xs font-semibold"
+                      style={{ color: 'var(--color-ink)' }}
+                      title={email || undefined}
+                    >
+                      {email || 'Signed in'}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleDisconnect}
+                      aria-label="Sign out"
+                      title="Sign out"
+                      className="rounded-full p-1.5 transition-colors hover:bg-[#f2f4f7] cursor-pointer"
+                      style={{ color: 'var(--color-muted)' }}
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  {privyError ? (
+                    <p className="text-[11px] leading-snug text-rose-700">{privyError}</p>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={retryPrivyWallet}
+                    className="coral-btn-card w-full"
+                    style={{ minHeight: 36, fontSize: '0.8125rem' }}
+                  >
+                    Setup Stellar wallet
+                  </button>
+                </div>
               ) : (
                 <button
                   type="button"
@@ -545,6 +580,27 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                     style={{ minHeight: 34, padding: '0 12px', fontSize: '0.75rem' }}
                   >
                     {shortKey(address, 4, 4)}
+                  </button>
+                ) : privyProvisioning ? (
+                  <span
+                    className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium"
+                    style={{
+                      background: 'var(--color-paper)',
+                      borderColor: 'var(--color-rule)',
+                      color: 'var(--color-ink-2)',
+                    }}
+                  >
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                    Setting up…
+                  </span>
+                ) : privyAuthenticated ? (
+                  <button
+                    type="button"
+                    onClick={retryPrivyWallet}
+                    className="coral-btn-card"
+                    style={{ minHeight: 34, padding: '0 12px', fontSize: '0.75rem' }}
+                  >
+                    Setup wallet
                   </button>
                 ) : (
                   <button

@@ -80,16 +80,18 @@ interface StellarWalletContextValue {
   walletMode: WalletMode;
   privyConfigured: boolean;
   privyReady: boolean;
+  privyAuthenticated: boolean;
   privyProvisioning: boolean;
   privyError: string | null;
+  retryPrivyWallet: () => void;
   funded: boolean;
   accountLoaded: boolean;
   balances: AccountBalances;
   transactions: AccountTx[];
   loadingAccount: boolean;
   connectModalOpen: boolean;
-  setConnectModalOpen: (open: boolean) => void;
-  connectPrivy: () => void;
+  setConnectModalOpen: (open: boolean, redirectTo?: string) => void;
+  connectPrivy: (redirectTo?: string) => void;
   connectFreighter: () => Promise<void>;
   createEmbeddedWallet: (autoFundTestnet?: boolean) => Promise<void>;
   importEmbeddedWallet: (secret: string) => Promise<void>;
@@ -107,6 +109,47 @@ const STORAGE_NET_KEY = 'nogah.network.v1';
 const STORAGE_MODE_KEY = 'nogah.mode.v1';
 const STORAGE_ADDR_KEY = 'nogah.address.v1';
 const STORAGE_ACCT_CACHE_PREFIX = 'nogah.acct.v1:';
+const STORAGE_POST_LOGIN_REDIRECT_KEY = 'nogah.post_login_redirect.v1';
+
+let inMemoryPendingRedirect: string | null = null;
+
+function isPublicRoute(pathname: string | null): boolean {
+  return pathname === '/' || pathname === '/proof' || Boolean(pathname?.startsWith('/proof/'));
+}
+
+function savePendingRedirect(target: string | null): void {
+  inMemoryPendingRedirect = target;
+  if (typeof window === 'undefined') return;
+  try {
+    if (target) {
+      sessionStorage.setItem(STORAGE_POST_LOGIN_REDIRECT_KEY, target);
+    } else {
+      sessionStorage.removeItem(STORAGE_POST_LOGIN_REDIRECT_KEY);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function consumePendingRedirect(): string | null {
+  const mem = inMemoryPendingRedirect;
+  inMemoryPendingRedirect = null;
+  if (typeof window === 'undefined') return mem;
+  try {
+    const val = sessionStorage.getItem(STORAGE_POST_LOGIN_REDIRECT_KEY);
+    if (val) {
+      sessionStorage.removeItem(STORAGE_POST_LOGIN_REDIRECT_KEY);
+      return val;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return mem;
+}
+
+function clearPendingRedirect(): void {
+  savePendingRedirect(null);
+}
 
 const EMPTY_BALANCES: AccountBalances = {
   xlm: '0.0000',
@@ -245,6 +288,7 @@ interface CoreWalletBridgeProps {
   privyLogout: (() => Promise<void>) | null;
   privySignRawHash: ((walletAddress: string, hashHex: `0x${string}`) => Promise<string>) | null;
   privyExportWallet: ((walletAddress: string) => Promise<void>) | null;
+  privyRetryWallet: (() => void) | null;
 }
 
 function CoreStellarWalletProvider({
@@ -260,6 +304,7 @@ function CoreStellarWalletProvider({
   privyLogout,
   privySignRawHash,
   privyExportWallet,
+  privyRetryWallet,
 }: CoreWalletBridgeProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -273,7 +318,6 @@ function CoreStellarWalletProvider({
   const embeddedSecretRef = useRef<string | null>(null);
   const fetchSeqRef = useRef(0);
   const activeFetchCtrlRef = useRef<AbortController | null>(null);
-  const pendingPrivyRedirectRef = useRef(false);
 
   const [funded, setFunded] = useState(false);
   const [accountLoaded, setAccountLoaded] = useState(false);
@@ -282,6 +326,10 @@ function CoreStellarWalletProvider({
   const [loadingAccount, setLoadingAccount] = useState(false);
   const [connectModalOpen, setConnectModalOpenState] = useState(false);
   const pendingPrivyOpenRef = useRef(false);
+  const pendingPrivyOpenTargetRef = useRef<string | undefined>(undefined);
+  const cameFromPrivyOAuthRef = useRef(
+    typeof window !== 'undefined' && window.location.search.includes('privy_oauth_')
+  );
 
   // Restore saved session on mount (ephemeral browser wallet uses sessionStorage only)
   useEffect(() => {
@@ -325,18 +373,21 @@ function CoreStellarWalletProvider({
       : null;
   const email: string | null = walletMode === 'privy' ? privyEmail : null;
 
-  // Close connect modal & enter /app automatically right after Privy sign-in completes
+  // Close connect modal & enter /app immediately after Privy sign-in completes
+  // (including full-page Google OAuth redirects where sessionStorage or privy_oauth_ persists the flow).
   useEffect(() => {
-    if (privyAuthenticated && privyAddress && !localMode) {
+    if (privyAuthenticated && !localMode) {
       setConnectModalOpenState(false);
-      if (pendingPrivyRedirectRef.current) {
-        pendingPrivyRedirectRef.current = false;
-        if (pathname === '/') {
-          router.push('/app');
-        }
+      const pendingTarget = consumePendingRedirect();
+      if (pendingTarget) {
+        cameFromPrivyOAuthRef.current = false;
+        router.replace(pendingTarget);
+      } else if (cameFromPrivyOAuthRef.current && isPublicRoute(pathname)) {
+        cameFromPrivyOAuthRef.current = false;
+        router.replace('/app');
       }
     }
-  }, [privyAuthenticated, privyAddress, localMode, pathname, router]);
+  }, [privyAuthenticated, localMode, pathname, router]);
 
   const setNetwork = useCallback((net: StellarNetworkKey) => {
     setNetworkState(net);
@@ -404,51 +455,90 @@ function CoreStellarWalletProvider({
     };
   }, [refreshAccount]);
 
-  const connectPrivy = useCallback(() => {
-    if (!privyLogin) return;
-    // Clear any local Freighter/embedded override so Privy takes over seamlessly
-    embeddedSecretRef.current = null;
-    setLocalAddress(null);
-    setLocalMode(null);
-    pendingPrivyRedirectRef.current = true;
-    try {
-      sessionStorage.removeItem(SESSION_SECRET_KEY);
-      sessionStorage.removeItem(STORAGE_MODE_KEY);
-      localStorage.removeItem(STORAGE_MODE_KEY);
-      localStorage.removeItem(STORAGE_ADDR_KEY);
-    } catch {
-      // Ignore
-    }
-    setConnectModalOpenState(false);
-    privyLogin();
-  }, [privyLogin]);
+  const connectPrivy = useCallback(
+    (redirectTo?: string) => {
+      const target = redirectTo || (isPublicRoute(pathname) ? '/app' : null);
+
+      // If already signed in via Privy, jump straight to the dashboard instead of re-opening Privy login
+      if (privyAuthenticated && !localMode) {
+        setConnectModalOpenState(false);
+        clearPendingRedirect();
+        if (target) {
+          router.push(target);
+        }
+        return;
+      }
+
+      if (!privyLogin) return;
+      // Clear any local Freighter/embedded override so Privy takes over seamlessly
+      embeddedSecretRef.current = null;
+      setLocalAddress(null);
+      setLocalMode(null);
+      savePendingRedirect(target);
+      try {
+        sessionStorage.removeItem(SESSION_SECRET_KEY);
+        sessionStorage.removeItem(STORAGE_MODE_KEY);
+        localStorage.removeItem(STORAGE_MODE_KEY);
+        localStorage.removeItem(STORAGE_ADDR_KEY);
+      } catch {
+        // Ignore
+      }
+      setConnectModalOpenState(false);
+      privyLogin();
+    },
+    [privyAuthenticated, localMode, privyLogin, pathname, router]
+  );
 
   // Open Privy's default native sign-in modal directly whenever Privy is configured (no intermediate modal!)
   const setConnectModalOpen = useCallback(
-    (open: boolean) => {
+    (open: boolean, redirectTo?: string) => {
       if (!open) {
         pendingPrivyOpenRef.current = false;
+        pendingPrivyOpenTargetRef.current = undefined;
+        clearPendingRedirect();
         setConnectModalOpenState(false);
+        return;
+      }
+      const target = redirectTo || (isPublicRoute(pathname) ? '/app' : null);
+      if (address || (privyAuthenticated && !localMode)) {
+        if (target) {
+          router.push(target);
+        }
         return;
       }
       if (privyConfigured) {
         if (privyReady && privyLogin) {
-          connectPrivy();
+          connectPrivy(redirectTo);
         } else {
           pendingPrivyOpenRef.current = true;
+          pendingPrivyOpenTargetRef.current = redirectTo;
+          savePendingRedirect(target);
         }
         return;
       }
+      savePendingRedirect(target);
       setConnectModalOpenState(true);
     },
-    [privyConfigured, privyReady, privyLogin, connectPrivy]
+    [
+      address,
+      privyAuthenticated,
+      localMode,
+      privyConfigured,
+      privyReady,
+      privyLogin,
+      connectPrivy,
+      pathname,
+      router,
+    ]
   );
 
   // If the user clicked Sign in while Privy SDK was still hydrating, open Privy the instant it's ready
   useEffect(() => {
     if (pendingPrivyOpenRef.current && privyConfigured && privyReady && privyLogin) {
       pendingPrivyOpenRef.current = false;
-      connectPrivy();
+      const target = pendingPrivyOpenTargetRef.current;
+      pendingPrivyOpenTargetRef.current = undefined;
+      connectPrivy(target);
     }
   }, [privyConfigured, privyReady, privyLogin, connectPrivy]);
 
@@ -489,7 +579,10 @@ function CoreStellarWalletProvider({
     } catch {
       // Ignore
     }
-    if (pathname === '/') {
+    const pending = consumePendingRedirect();
+    if (pending) {
+      router.push(pending);
+    } else if (isPublicRoute(pathname)) {
       router.push('/app');
     }
   }, [pathname, router]);
@@ -524,7 +617,10 @@ function CoreStellarWalletProvider({
           // User can retry funding manually
         }
       }
-      if (pathname === '/') {
+      const pending = consumePendingRedirect();
+      if (pending) {
+        router.push(pending);
+      } else if (isPublicRoute(pathname)) {
         router.push('/app');
       }
     },
@@ -547,7 +643,10 @@ function CoreStellarWalletProvider({
       } catch {
         // Ignore
       }
-      if (pathname === '/') {
+      const pending = consumePendingRedirect();
+      if (pending) {
+        router.push(pending);
+      } else if (isPublicRoute(pathname)) {
         router.push('/app');
       }
     },
@@ -565,9 +664,14 @@ function CoreStellarWalletProvider({
     await privyExportWallet(address);
   }, [walletMode, address, privyExportWallet]);
 
+  const retryPrivyWallet = useCallback(() => {
+    privyRetryWallet?.();
+  }, [privyRetryWallet]);
+
   const disconnect = useCallback(() => {
     activeFetchCtrlRef.current?.abort();
     fetchSeqRef.current += 1;
+    clearPendingRedirect();
     embeddedSecretRef.current = null;
     setLocalAddress(null);
     setLocalMode(null);
@@ -781,8 +885,10 @@ function CoreStellarWalletProvider({
       walletMode,
       privyConfigured,
       privyReady,
+      privyAuthenticated,
       privyProvisioning,
       privyError,
+      retryPrivyWallet,
       funded,
       accountLoaded,
       balances,
@@ -810,8 +916,10 @@ function CoreStellarWalletProvider({
       walletMode,
       privyConfigured,
       privyReady,
+      privyAuthenticated,
       privyProvisioning,
       privyError,
+      retryPrivyWallet,
       funded,
       accountLoaded,
       balances,
@@ -837,6 +945,8 @@ function CoreStellarWalletProvider({
 }
 
 function PrivyStellarBridge({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
+  const pathname = usePathname();
   const { ready, authenticated, user, logout } = usePrivy();
   const { createWallet } = useCreateWallet();
   const { signRawHash } = useSignRawHash();
@@ -851,6 +961,15 @@ function PrivyStellarBridge({ children }: { children: React.ReactNode }) {
   const { login } = useLogin({
     onComplete: () => {
       setLoggedOutLocally(false);
+      const pending = consumePendingRedirect();
+      if (pending) {
+        router.replace(pending);
+      } else if (isPublicRoute(pathname)) {
+        router.replace('/app');
+      }
+    },
+    onError: () => {
+      clearPendingRedirect();
     },
   });
 
@@ -880,8 +999,7 @@ function PrivyStellarBridge({ children }: { children: React.ReactNode }) {
     return null;
   }, [user]);
 
-  // Automatically create a non-custodial Stellar Ed25519 wallet on first Privy login
-  useEffect(() => {
+  const provisionStellarWallet = useCallback(() => {
     if (!ready || !authenticated || !user || loggedOutLocally) return;
     if (linkedStellarAddress || createdStellarAddr) return;
     if (provisioningRef.current) return;
@@ -915,6 +1033,11 @@ function PrivyStellarBridge({ children }: { children: React.ReactNode }) {
     createdStellarAddr,
     createWallet,
   ]);
+
+  // Automatically create a non-custodial Stellar Ed25519 wallet on first Privy login
+  useEffect(() => {
+    provisionStellarWallet();
+  }, [provisionStellarWallet]);
 
   const isPrivyAuthed = authenticated && !loggedOutLocally;
   const privyAddress = isPrivyAuthed ? linkedStellarAddress || createdStellarAddr : null;
@@ -968,6 +1091,7 @@ function PrivyStellarBridge({ children }: { children: React.ReactNode }) {
       privyLogout={handlePrivyLogout}
       privySignRawHash={handleSignRawHash}
       privyExportWallet={handleExportWallet}
+      privyRetryWallet={provisionStellarWallet}
     >
       {children}
     </CoreStellarWalletProvider>
@@ -1036,6 +1160,7 @@ export function StellarWalletProvider({
       privyLogout={null}
       privySignRawHash={null}
       privyExportWallet={null}
+      privyRetryWallet={null}
     >
       {children}
     </CoreStellarWalletProvider>

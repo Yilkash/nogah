@@ -55,7 +55,8 @@ const EMBED_CODE = `<script
 ></script>`;
 
 export default function HomePage() {
-  const { address, setConnectModalOpen } = useStellarWallet();
+  const { address, privyAuthenticated, setConnectModalOpen } = useStellarWallet();
+  const isSignedIn = Boolean(address || privyAuthenticated);
 
   // Live Wise-style Hero corridor quote
   const [corridor, setCorridor] = useState('NG');
@@ -168,7 +169,7 @@ export default function HomePage() {
               </p>
 
               <div className="mt-7 flex flex-wrap items-center gap-3">
-                {address ? (
+                {isSignedIn ? (
                   <Link href="/app" className="coral-btn-ink">
                     <span>Open dashboard</span>
                     <ArrowRight className="h-4 w-4" />
@@ -176,7 +177,7 @@ export default function HomePage() {
                 ) : (
                   <button
                     type="button"
-                    onClick={() => setConnectModalOpen(true)}
+                    onClick={() => setConnectModalOpen(true, '/app')}
                     className="coral-btn-ink"
                   >
                     <span>Get started</span>
@@ -310,7 +311,7 @@ export default function HomePage() {
                   </div>
 
                   <div className="mt-4">
-                    {address ? (
+                    {isSignedIn ? (
                       <Link
                         href={`/app?tab=deposit&country=${encodeURIComponent(corridor)}&amount=${encodeURIComponent(fiatAmt)}`}
                         className="coral-btn-ink w-full"
@@ -321,7 +322,12 @@ export default function HomePage() {
                     ) : (
                       <button
                         type="button"
-                        onClick={() => setConnectModalOpen(true)}
+                        onClick={() =>
+                          setConnectModalOpen(
+                            true,
+                            `/app?tab=deposit&country=${encodeURIComponent(corridor)}&amount=${encodeURIComponent(fiatAmt)}`
+                          )
+                        }
                         className="coral-btn-ink w-full"
                       >
                         <span>Start transfer</span>
@@ -992,7 +998,7 @@ export default function HomePage() {
                 Non-custodial Stellar payments built for African commerce.
               </p>
             </div>
-            {address ? (
+            {isSignedIn ? (
               <Link href="/app" className="coral-btn-ink">
                 <span>Open dashboard</span>
                 <ArrowRight className="h-4 w-4" />
@@ -1000,7 +1006,7 @@ export default function HomePage() {
             ) : (
               <button
                 type="button"
-                onClick={() => setConnectModalOpen(true)}
+                onClick={() => setConnectModalOpen(true, '/app')}
                 className="coral-btn-ink"
               >
                 <span>Sign in</span>
