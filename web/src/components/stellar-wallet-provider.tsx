@@ -1010,7 +1010,7 @@ export function StellarWalletProvider({
       <PrivyProvider
         appId={resolvedAppId}
         config={{
-          loginMethods: ['email', 'google'],
+          loginMethods: ['email', 'google', 'wallet'],
           appearance: {
             theme: 'light',
             accentColor: '#242b38',

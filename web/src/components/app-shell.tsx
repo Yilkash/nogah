@@ -503,17 +503,33 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                   <span>Creating Stellar wallet…</span>
                 </div>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setError(null);
-                    setConnectModalOpen(true);
-                  }}
-                  className="coral-btn-ink w-full"
-                  style={{ minHeight: 40, fontSize: '0.875rem' }}
-                >
-                  Sign in
-                </button>
+                <div className="space-y-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setError(null);
+                      setConnectModalOpen(true);
+                    }}
+                    className="coral-btn-ink w-full"
+                    style={{ minHeight: 40, fontSize: '0.875rem' }}
+                  >
+                    Sign in
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleFreighter()}
+                    className="w-full py-1 text-center text-[11px] font-medium transition-colors hover:underline cursor-pointer disabled:opacity-50"
+                    style={{ color: 'var(--color-muted)' }}
+                  >
+                    {busy ? 'Connecting Freighter…' : 'Or connect Freighter / Varial'}
+                  </button>
+                  {error ? (
+                    <p className="px-1 text-center text-[11px]" style={{ color: 'var(--color-paid)' }}>
+                      {error}
+                    </p>
+                  ) : null}
+                </div>
               )}
             </div>
           </aside>
