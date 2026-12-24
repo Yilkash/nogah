@@ -397,44 +397,44 @@ export function CapabilitiesCard({
   const items = [
     {
       icon: PlusCircle,
-      title: 'Deposit from 10 African countries',
-      detail: 'Nigerian bank transfer & Mobile Money directly into Stellar USDC or XLM',
+      title: 'Deposit funds',
+      detail: '10 African banks & MoMo',
       prompt: 'I want to deposit',
     },
     {
       icon: Send,
-      title: 'Send to a @tag or Stellar wallet',
-      detail: 'SEP-2 Confirmation of Payee & Soroban SpendPolicyVault protected',
+      title: 'Send USDC or XLM',
+      detail: 'Verified @tags & Stellar wallets',
       prompt: 'I want to send money',
     },
     {
       icon: Building2,
-      title: 'Withdraw to 367 Nigerian banks',
-      detail: 'Instant NUBAN name check & 1-click Freighter cashout',
+      title: 'Withdraw to bank',
+      detail: '367 Nigerian banks · NUBAN',
       prompt: 'Withdraw to a Nigerian bank',
     },
     {
       icon: ArrowRightLeft,
       title: 'Live exchange rate',
-      detail: `Currently ₦${ngnPerUsd.toLocaleString('en-US', { maximumFractionDigits: 2 })} / USDC · instant converter`,
+      detail: `₦${ngnPerUsd.toLocaleString('en-US', { maximumFractionDigits: 2 })} / USDC`,
       prompt: "What's today's live rate?",
     },
     {
       icon: Wallet,
-      title: 'Balance & Soroban spend limits',
-      detail: 'View Stellar XLM/USDC balances or update per-tx & 24h caps',
+      title: 'Balance & limits',
+      detail: 'Wallet funds & spend caps',
       prompt: 'Check my balance',
     },
     {
       icon: Store,
-      title: 'My Shops & Counter QR Till',
-      detail: 'Manage storefronts, 2-line embed code, and printable QR tills',
+      title: 'Shops & QR till',
+      detail: 'Storefronts & counter QR',
       prompt: 'Open my shops',
     },
   ];
 
   return (
-    <div className="coral-stock mt-2.5 w-full max-w-[540px] divide-y overflow-hidden" style={{ borderColor: 'var(--color-rule)' }}>
+    <div className="mt-2.5 grid w-full max-w-[560px] grid-cols-1 gap-2 sm:grid-cols-2">
       {items.map((item) => {
         const Icon = item.icon;
         return (
@@ -442,27 +442,37 @@ export function CapabilitiesCard({
             key={item.title}
             type="button"
             onClick={() => onTriggerPrompt(item.prompt)}
-            className="group flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[#f8f9fb] cursor-pointer"
+            className="group flex items-center justify-between gap-3 rounded-2xl border bg-white px-3.5 py-3 text-left transition-[border-color,background-color,box-shadow] duration-150 hover:border-[#cbd5e1] hover:bg-[#fafbfc] cursor-pointer"
+            style={{
+              borderColor: 'var(--color-rule)',
+              boxShadow: '0 1px 2px rgba(15, 23, 42, 0.03)',
+            }}
           >
             <div className="flex min-w-0 items-center gap-3">
               <span
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors group-hover:bg-[#242b38] group-hover:text-white"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors duration-150 group-hover:bg-[#242b38] group-hover:text-white"
                 style={{ background: 'var(--color-paper)', color: 'var(--color-ink)' }}
               >
                 <Icon className="h-4 w-4" />
               </span>
               <div className="min-w-0">
-                <p className="text-[13px] font-semibold" style={{ color: 'var(--color-ink)' }}>
+                <p
+                  className="truncate text-[13px] font-semibold leading-snug"
+                  style={{ color: 'var(--color-ink)' }}
+                >
                   {item.title}
                 </p>
-                <p className="truncate text-xs" style={{ color: 'var(--color-muted)' }}>
+                <p
+                  className="truncate text-[11.5px] leading-snug"
+                  style={{ color: 'var(--color-muted)' }}
+                >
                   {item.detail}
                 </p>
               </div>
             </div>
             <ArrowRight
-              className="h-3.5 w-3.5 shrink-0 transition-transform group-hover:translate-x-0.5"
-              style={{ color: 'var(--color-muted)' }}
+              className="h-3.5 w-3.5 shrink-0 opacity-45 transition-all duration-150 group-hover:translate-x-0.5 group-hover:opacity-100"
+              style={{ color: 'var(--color-ink)' }}
             />
           </button>
         );
@@ -493,7 +503,7 @@ export function LiveRateCard({
 
   return (
     <div className="coral-stock mt-2.5 w-full max-w-[520px] overflow-hidden">
-      <div className="grid grid-cols-2 divide-x p-4" style={{ borderColor: 'var(--color-rule)' }}>
+      <div className="grid grid-cols-2 divide-x divide-[#edf0f4] p-4">
         <div className="pr-4">
           <p className="text-[11px] font-medium" style={{ color: 'var(--color-muted)' }}>
             Deposit rate (NGN → USDC)
@@ -1862,7 +1872,7 @@ export function InlineShopCard({
 }) {
   return (
     <div className="coral-stock mt-2.5 w-full max-w-[520px] overflow-hidden">
-      <div className="divide-y" style={{ borderColor: 'var(--color-rule)' }}>
+      <div className="divide-y divide-[#edf0f4]">
         {shops.slice(0, 3).map((s) => (
           <div key={s.slug} className="flex items-center justify-between gap-3 px-4 py-3">
             <div className="min-w-0">

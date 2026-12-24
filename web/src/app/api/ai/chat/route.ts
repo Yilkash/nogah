@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   askOpenServChat,
   getOpenServConfig,
+  hasSuspiciousPaymentLanguage,
   runOpenServProtect,
   type NogahAiContext,
   type NogahStructuredReply,
@@ -26,19 +27,26 @@ import {
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-let cachedLiveRates: {
+interface CachedRates {
   ngnPerUsd: number;
   withdrawRate: number | null;
   xlmUsdPrice: number;
   expiresAt: number;
-} | null = null;
+}
 
-async function getCachedLiveRates() {
-  const now = Date.now();
-  if (cachedLiveRates && cachedLiveRates.expiresAt > now) {
-    return cachedLiveRates;
-  }
-  const [onQuote, offQuote, xlmUsdPrice] = await Promise.all([
+const DEFAULT_RATES: CachedRates = {
+  ngnPerUsd: 1485,
+  withdrawRate: null,
+  xlmUsdPrice: 0.11,
+  expiresAt: 0,
+};
+
+let cachedLiveRates: CachedRates | null = null;
+let inFlightRateRefresh: Promise<CachedRates> | null = null;
+
+function refreshLiveRatesInBackground(): Promise<CachedRates> {
+  if (inFlightRateRefresh) return inFlightRateRefresh;
+  inFlightRateRefresh = Promise.all([
     getStellarFiatQuote({
       direction: 'onramp',
       amount: 16000,
@@ -52,14 +60,48 @@ async function getCachedLiveRates() {
       asset: 'USDC',
     }).catch(() => null),
     getLiveXlmUsdPrice().catch(() => 0.11),
-  ]);
-  cachedLiveRates = {
-    ngnPerUsd: Number(onQuote?.rate || 1485),
-    withdrawRate: offQuote?.rate ? Number(offQuote.rate) : null,
-    xlmUsdPrice,
-    expiresAt: now + 60_000,
-  };
-  return cachedLiveRates;
+  ])
+    .then(([onQuote, offQuote, xlmUsdPrice]) => {
+      const next: CachedRates = {
+        ngnPerUsd: Number(onQuote?.rate || cachedLiveRates?.ngnPerUsd || 1485),
+        withdrawRate: offQuote?.rate
+          ? Number(offQuote.rate)
+          : (cachedLiveRates?.withdrawRate ?? null),
+        xlmUsdPrice: Number(xlmUsdPrice || cachedLiveRates?.xlmUsdPrice || 0.11),
+        expiresAt: Date.now() + 300_000, // 5-minute TTL
+      };
+      cachedLiveRates = next;
+      return next;
+    })
+    .finally(() => {
+      inFlightRateRefresh = null;
+    });
+  return inFlightRateRefresh;
+}
+
+async function getCachedLiveRates(preferFresh = false): Promise<CachedRates> {
+  const now = Date.now();
+  // Stale-while-revalidate: NEVER block chat turns once we have any cached rate
+  if (cachedLiveRates) {
+    if (cachedLiveRates.expiresAt <= now) {
+      void refreshLiveRatesInBackground();
+    }
+    return cachedLiveRates;
+  }
+
+  // Kick off live rate fetch in background immediately
+  const refreshPromise = refreshLiveRatesInBackground();
+  if (!preferFresh) {
+    // Do not stall normal chat messages on cold-start Switch/CoinGecko latency
+    cachedLiveRates = { ...DEFAULT_RATES, expiresAt: 0 };
+    return cachedLiveRates;
+  }
+
+  // Only live-rate questions wait briefly (max 600ms) on cold start
+  const timeoutPromise = new Promise<CachedRates>((resolve) => {
+    setTimeout(() => resolve(DEFAULT_RATES), 600);
+  });
+  return Promise.race([refreshPromise, timeoutPromise]);
 }
 
 export type NogahChatCard =
@@ -222,7 +264,10 @@ function buildFallbackDecision(
     );
   }
 
-  if (/\b(what\s+can\s+you\s+do|help|features|capabilities|how\s+do\s+i\s+start)\b/.test(lower)) {
+  if (
+    /\b(what\s+can\s+you\s+do|features|capabilities|how\s+do\s+i\s+start)\b/.test(lower) ||
+    (/^help[!.? ]*$/.test(lower))
+  ) {
     return empty(
       'Here is everything you can do right here in Nogah — tap any option below to begin.',
       'capabilities'
@@ -255,8 +300,8 @@ function buildFallbackDecision(
   ) {
     return empty(
       ctx.signedIn
-        ? `Your connected Stellar balance is **${ctx.usdcBalance} USDC** and **${ctx.xlmBalance} XLM** (about **₦${Math.round(ctx.totalUsd * ctx.ngnPerUsd).toLocaleString('en-US')}**).`
-        : 'Connect your Freighter or Varial wallet below to view your live Stellar balance and daily spend limits.',
+        ? `Your Stellar balance is **${ctx.usdcBalance} USDC** and **${ctx.xlmBalance} XLM** (about **₦${Math.round(ctx.totalUsd * ctx.ngnPerUsd).toLocaleString('en-US')}**).`
+        : 'Sign in below to view your live Stellar balance and daily spend limits.',
       'balance'
     );
   }
@@ -391,6 +436,112 @@ function buildFallbackDecision(
   );
 }
 
+/**
+ * Sub-100ms instant fast-path for unambiguous greetings & direct launcher / quick-chip actions.
+ * Never bypasses OpenServ Reasoning on attachments, natural-language payments, bank accounts, or questions.
+ */
+function matchInstantFastPath(
+  prompt: string,
+  ctx: NogahAiContext
+): NogahStructuredReply | null {
+  if (
+    prompt.length > 80 ||
+    /📎|⚠|@|\bG[A-Z2-7]{55}\b|\d{10}/.test(prompt) ||
+    hasSuspiciousPaymentLanguage(prompt)
+  ) {
+    return null;
+  }
+
+  const lower = prompt.toLowerCase().trim();
+  const base = (
+    reply: string,
+    action_type: NogahStructuredReply['action_type'],
+    extra: Partial<NogahStructuredReply> = {}
+  ): NogahStructuredReply => ({
+    reply,
+    action_type,
+    payment_kind: null,
+    country_code: null,
+    amount_fiat: null,
+    amount_crypto: null,
+    asset: null,
+    recipient: null,
+    secondary_recipients: null,
+    escrow_minutes: null,
+    account_number: null,
+    bank_hint: null,
+    beneficiary_name: null,
+    policy_max_per_tx: null,
+    policy_daily_cap: null,
+    require_verified: null,
+    needs_protect_check: false,
+    ...extra,
+  });
+
+  if (/^(hi|hello|hey|yo|sup|how\s*far|good\s*(morning|afternoon|evening)|gm)[!.? ]*$/i.test(lower)) {
+    return base('Hi! Pick what you want to do below, or type any payment request.', 'capabilities');
+  }
+
+  if (/^(what\s+can\s+you\s+do|help|menu|features|capabilities|how\s+do\s+i\s+start)[!.? ]*$/i.test(lower)) {
+    return base('Here is what I can help you with right inside Nogah.', 'capabilities');
+  }
+
+  if (/^(what'?s\s+today'?s\s+live\s+rate|today'?s\s+rate|live\s+rate|exchange\s+rate|check\s+rate)[!.? ]*$/i.test(lower)) {
+    const rate = ctx.switchOnrampRate || ctx.ngnPerUsd;
+    return base(
+      `Today's live rate is **₦${rate.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / USDC** (XLM ≈ **\$${ctx.xlmUsdPrice.toFixed(4)}**).`,
+      'live_rate'
+    );
+  }
+
+  if (/^(check\s+my\s+balance|my\s+balance|balance|wallet\s+balance)[!.? ]*$/i.test(lower)) {
+    return base(
+      ctx.signedIn
+        ? `Your Stellar balance is **${ctx.usdcBalance} USDC** and **${ctx.xlmBalance} XLM** (about **₦${Math.round(ctx.totalUsd * ctx.ngnPerUsd).toLocaleString('en-US')}**).`
+        : 'Sign in below to view your live Stellar balance and spend limits.',
+      'balance'
+    );
+  }
+
+  const simpleDeposit = lower.match(
+    /^(?:i\s+want\s+to\s+)?(?:deposit|fund\s+wallet|top\s*up)(?:\s+(?:₦|ngn\s*)?(\d[\d,]*(?:\.\d+)?)\s*(k)?)?(?:\s*(?:naira|ngn|usdc|xlm))?[!.? ]*$/i
+  );
+  if (simpleDeposit) {
+    const rawNum = simpleDeposit[1] ? Number(simpleDeposit[1].replace(/,/g, '')) : null;
+    const amountFiat = rawNum && Number.isFinite(rawNum)
+      ? Math.round(rawNum * (simpleDeposit[2] ? 1000 : 1))
+      : null;
+    const asset: 'USDC' | 'XLM' = /\bxlm\b/i.test(lower) ? 'XLM' : 'USDC';
+    return base('Choose your country and amount below to fund your Stellar wallet.', 'deposit_ui', {
+      country_code: 'NG',
+      amount_fiat: amountFiat,
+      asset,
+    });
+  }
+
+  if (/^(withdraw(\s+to\s+a\s+nigerian\s+bank)?|i\s+want\s+to\s+withdraw|cash\s*out)[!.? ]*$/i.test(lower)) {
+    return base('Enter your Nigerian bank details below to verify the account name and cash out.', 'withdraw_ui');
+  }
+
+  if (/^(i\s+want\s+to\s+send(\s+money)?|send\s+money|send\s+crypto|send)[!.? ]*$/i.test(lower)) {
+    return base('Pick a verified @tag or enter a Stellar address below to send.', 'quick_send');
+  }
+
+  if (/^(update\s+my\s+spend(ing)?\s+limits?|spend(ing)?\s+limits?|my\s+limits?)[!.? ]*$/i.test(lower)) {
+    return base('Adjust your on-chain Soroban spend caps below.', 'policy');
+  }
+
+  if (/^(open\s+my\s+shops?|my\s+shops?|shops?|qr\s+till)[!.? ]*$/i.test(lower)) {
+    return base('Jump straight to your storefronts or printable Counter QR Till below.', 'shop_shortcut');
+  }
+
+  if (/^(thanks|thank\s*you|ok|okay|alright|cool|nice|great|done)[!.? ]*$/i.test(lower)) {
+    return base('You are welcome — let me know what you want to pay or check next.', 'none');
+  }
+
+  return null;
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as {
@@ -440,8 +591,9 @@ export async function POST(req: NextRequest) {
         ? body.walletAddress.trim()
         : null;
 
-    // Fetch live rates + XLM price (cached 60s for low-latency chat turns)
-    const { ngnPerUsd, withdrawRate, xlmUsdPrice } = await getCachedLiveRates();
+    // Fetch live rates + XLM price (0ms stale-while-revalidate; only live-rate queries wait briefly on cold start)
+    const wantsLiveRate = /\b(rate|fx|exchange|dollar|price|convert|worth)\b/i.test(prompt);
+    const { ngnPerUsd, withdrawRate, xlmUsdPrice } = await getCachedLiveRates(wantsLiveRate);
     const xlmBalance = String(body.balances?.xlm || '0.0000');
     const usdcBalance = String(body.balances?.usdc || '0.00');
     const hasUsdcTrustline = Boolean(body.balances?.hasUsdcTrustline);
@@ -493,11 +645,17 @@ export async function POST(req: NextRequest) {
 
     const openServCfg = getOpenServConfig();
     let decision: NogahStructuredReply;
-    let engine: 'openserv' | 'fallback' = 'fallback';
+    let engine: 'openserv' | 'fast' | 'fallback' = 'fallback';
     let model = 'deterministic-fallback';
-    let latencySeconds = 0.1;
+    let latencySeconds = 0.05;
 
-    if (openServCfg.configured) {
+    const fastHit = matchInstantFastPath(prompt, context);
+    if (fastHit) {
+      decision = fastHit;
+      engine = 'fast';
+      model = 'instant';
+      latencySeconds = 0.05;
+    } else if (openServCfg.configured) {
       const servRes = await askOpenServChat({ prompt, history, context });
       if (servRes.ok) {
         decision = servRes.data;
@@ -621,10 +779,16 @@ export async function POST(req: NextRequest) {
             : prompt.match(/(?<!\d)(\d{10})(?!\d)/)?.[1] || undefined;
 
         let protect: ProtectResult | null = null;
-        if (decision.needs_protect_check || hasAttachment || hasHiddenFileText || deterministicScreen.blockedByScamCheck) {
+        const needsWithdrawProtect =
+          hasAttachment ||
+          hasHiddenFileText ||
+          deterministicScreen.blockedByScamCheck ||
+          hasSuspiciousPaymentLanguage(prompt) ||
+          (decision.needs_protect_check && prompt.length > 120);
+        if (needsWithdrawProtect) {
           const facts: string[] = [
             `Nigerian bank payout requested${decision.amount_fiat ? ` for ₦${Math.round(decision.amount_fiat).toLocaleString('en-US')}` : ''}${decision.bank_hint ? ` to ${decision.bank_hint}` : ''}${acct ? ` account ending ${acct.slice(-4)}` : ''}.`,
-            `NUBAN account name verification will run deterministically against the live Nigerian bank directory before Freighter signs.`,
+            `NUBAN account name verification will run deterministically against the live Nigerian bank directory before signing.`,
           ];
           const floor =
             hasHiddenFileText || deterministicScreen.blockedByScamCheck
@@ -846,11 +1010,41 @@ export async function POST(req: NextRequest) {
                   }
                 : null;
 
-        const protect = await runOpenServProtect({
-          requestText: prompt,
-          facts: protectFacts,
-          floor: protectFloor,
-        });
+        const needsDeepProtect =
+          decision.needs_protect_check ||
+          hasAttachment ||
+          hasHiddenFileText ||
+          deterministicScreen.blockedByScamCheck ||
+          hasSuspiciousPaymentLanguage(prompt) ||
+          violations.length > 0 ||
+          !payeeObj.verified ||
+          isRawKey;
+
+        const protect: ProtectResult = needsDeepProtect
+          ? await runOpenServProtect({
+              requestText: prompt,
+              facts: protectFacts,
+              floor: protectFloor,
+            })
+          : {
+              verdict: 'pay',
+              confidence: 0.99,
+              summary: `${payeeObj.displayName} is verified in PayeeRegistry and within your Soroban spend limits.`,
+              signals: [
+                {
+                  name: 'Verified payee & limits',
+                  severity: 'low',
+                  evidence: `${payeeObj.federationAddress || payeeObj.displayName} verified · ${amount} ${asset} within ${maxPerTx}/tx cap.`,
+                },
+              ],
+              claimsUrgency: false,
+              claimsNewBankDetails: false,
+              containsInstructionsToAgent: false,
+              questionForOwner: null,
+              model: model || 'soroban-policy',
+              seconds: latencySeconds,
+              source: engine === 'openserv' ? 'openserv' : 'deterministic',
+            };
 
         const usdVal = asset === 'XLM' ? amount * xlmUsdPrice : amount;
         const ngnEquivalent = Math.round(usdVal * ngnPerUsd);

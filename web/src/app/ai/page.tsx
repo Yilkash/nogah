@@ -44,8 +44,9 @@ interface ChatMessage {
   role: 'user' | 'assistant';
   text: string;
   card?: NogahChatCard | null;
-  engine?: 'openserv' | 'fallback';
+  engine?: 'openserv' | 'fast' | 'fallback';
   model?: string;
+  latencySeconds?: number;
 }
 
 interface StoredThread {
@@ -400,6 +401,8 @@ export default function AiGuardPage() {
             card: (data.card as NogahChatCard | null) || null,
             engine: data.engine,
             model: data.model,
+            latencySeconds:
+              typeof data.latencySeconds === 'number' ? data.latencySeconds : undefined,
           }
         : {
             id: `a_${Date.now().toString(36)}`,
@@ -838,22 +841,6 @@ export default function AiGuardPage() {
                     )}
                   </div>
 
-                  {/* Subtle OpenServ badge + hover copy button */}
-                  <div className="flex items-center gap-1.5 pl-1">
-                    {msg.role === 'assistant' && msg.engine === 'openserv' ? (
-                      <span
-                        className="mt-1 text-[10px]"
-                        style={{ color: 'var(--color-muted)' }}
-                      >
-                        OpenServ Reasoning{msg.model ? ` · ${msg.model}` : ''}
-                      </span>
-                    ) : null}
-                    <CopyMsgButton
-                      text={userSplit?.text || msg.text}
-                      mine={msg.role === 'user'}
-                    />
-                  </div>
-
                   {/* Inline Generative UI Cards */}
                   {msg.card?.type === 'capabilities' ? (
                     <CapabilitiesCard
@@ -916,6 +903,22 @@ export default function AiGuardPage() {
                   {msg.card?.type === 'shop_shortcut' ? (
                     <InlineShopCard shops={msg.card.shops} />
                   ) : null}
+
+                  {/* Subtle metadata & copy button cleanly below the full turn */}
+                  <div className="mt-1 flex items-center gap-1.5 pl-1">
+                    {msg.role === 'assistant' && msg.engine === 'openserv' ? (
+                      <span
+                        className="text-[11px] tabular-nums"
+                        style={{ color: 'var(--color-muted)' }}
+                      >
+                        OpenServ{typeof msg.latencySeconds === 'number' ? ` · ${msg.latencySeconds}s` : ''}
+                      </span>
+                    ) : null}
+                    <CopyMsgButton
+                      text={userSplit?.text || msg.text}
+                      mine={msg.role === 'user'}
+                    />
+                  </div>
                 </div>
               );
             })}
@@ -923,14 +926,14 @@ export default function AiGuardPage() {
             {busy ? (
               <div className="flex items-center">
                 <div
-                  className="inline-flex items-center gap-2 rounded-2xl rounded-bl-sm border bg-white px-4 py-2.5 text-xs"
+                  className="inline-flex items-center gap-2 rounded-2xl rounded-bl-sm border bg-white px-3.5 py-2 text-xs font-medium"
                   style={{
                     borderColor: 'var(--color-rule)',
                     color: 'var(--color-muted)',
                   }}
                 >
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  <span>OpenServ Reasoning is thinking…</span>
+                  <span>Thinking…</span>
                 </div>
               </div>
             ) : null}
