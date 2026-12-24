@@ -280,7 +280,8 @@ function CoreStellarWalletProvider({
   const [balances, setBalances] = useState<AccountBalances>(EMPTY_BALANCES);
   const [transactions, setTransactions] = useState<AccountTx[]>([]);
   const [loadingAccount, setLoadingAccount] = useState(false);
-  const [connectModalOpen, setConnectModalOpen] = useState(false);
+  const [connectModalOpen, setConnectModalOpenState] = useState(false);
+  const pendingPrivyOpenRef = useRef(false);
 
   // Restore saved session on mount (ephemeral browser wallet uses sessionStorage only)
   useEffect(() => {
@@ -327,7 +328,7 @@ function CoreStellarWalletProvider({
   // Close connect modal & enter /app automatically right after Privy sign-in completes
   useEffect(() => {
     if (privyAuthenticated && privyAddress && !localMode) {
-      setConnectModalOpen(false);
+      setConnectModalOpenState(false);
       if (pendingPrivyRedirectRef.current) {
         pendingPrivyRedirectRef.current = false;
         if (pathname === '/') {
@@ -418,9 +419,38 @@ function CoreStellarWalletProvider({
     } catch {
       // Ignore
     }
-    setConnectModalOpen(false);
+    setConnectModalOpenState(false);
     privyLogin();
   }, [privyLogin]);
+
+  // Open Privy's default native sign-in modal directly whenever Privy is configured (no intermediate modal!)
+  const setConnectModalOpen = useCallback(
+    (open: boolean) => {
+      if (!open) {
+        pendingPrivyOpenRef.current = false;
+        setConnectModalOpenState(false);
+        return;
+      }
+      if (privyConfigured) {
+        if (privyReady && privyLogin) {
+          connectPrivy();
+        } else {
+          pendingPrivyOpenRef.current = true;
+        }
+        return;
+      }
+      setConnectModalOpenState(true);
+    },
+    [privyConfigured, privyReady, privyLogin, connectPrivy]
+  );
+
+  // If the user clicked Sign in while Privy SDK was still hydrating, open Privy the instant it's ready
+  useEffect(() => {
+    if (pendingPrivyOpenRef.current && privyConfigured && privyReady && privyLogin) {
+      pendingPrivyOpenRef.current = false;
+      connectPrivy();
+    }
+  }, [privyConfigured, privyReady, privyLogin, connectPrivy]);
 
   const connectFreighter = useCallback(async () => {
     const freighter = await import('@stellar/freighter-api');
@@ -437,7 +467,7 @@ function CoreStellarWalletProvider({
     embeddedSecretRef.current = null;
     setLocalAddress(access.address);
     setLocalMode('freighter');
-    setConnectModalOpen(false);
+    setConnectModalOpenState(false);
 
     let detectedNet: StellarNetworkKey | null = null;
     try {
@@ -473,7 +503,7 @@ function CoreStellarWalletProvider({
       setLocalAddress(pub);
       setLocalMode('embedded');
       setNetworkState('testnet');
-      setConnectModalOpen(false);
+      setConnectModalOpenState(false);
       try {
         sessionStorage.setItem(SESSION_SECRET_KEY, secret);
         sessionStorage.setItem(STORAGE_MODE_KEY, 'embedded');
@@ -509,7 +539,7 @@ function CoreStellarWalletProvider({
       setLocalAddress(kp.publicKey());
       setLocalMode('embedded');
       setNetworkState('testnet');
-      setConnectModalOpen(false);
+      setConnectModalOpenState(false);
       try {
         sessionStorage.setItem(SESSION_SECRET_KEY, trimmed);
         sessionStorage.setItem(STORAGE_MODE_KEY, 'embedded');
@@ -788,6 +818,7 @@ function CoreStellarWalletProvider({
       transactions,
       loadingAccount,
       connectModalOpen,
+      setConnectModalOpen,
       connectPrivy,
       connectFreighter,
       createEmbeddedWallet,
