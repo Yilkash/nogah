@@ -445,8 +445,8 @@ function matchInstantFastPath(
   ctx: NogahAiContext
 ): NogahStructuredReply | null {
   if (
-    prompt.length > 80 ||
-    /📎|⚠|@|\bG[A-Z2-7]{55}\b|\d{10}/.test(prompt) ||
+    prompt.length > 90 ||
+    /📎|⚠|\bG[A-Z2-7]{55}\b/.test(prompt) ||
     hasSuspiciousPaymentLanguage(prompt)
   ) {
     return null;
@@ -477,6 +477,41 @@ function matchInstantFastPath(
     needs_protect_check: false,
     ...extra,
   });
+
+  // Unambiguous plain payment to an already-verified PayeeRegistry @handle within limits
+  const simplePay = prompt
+    .trim()
+    .match(/^(?:pay|send)\s+(\d+(?:\.\d+)?)\s*(usdc|xlm)\s+to\s+@([a-z0-9_]{2,32})[.!? ]*$/i);
+  if (simplePay) {
+    const amount = Number(simplePay[1]);
+    const asset: 'USDC' | 'XLM' = simplePay[2].toUpperCase() === 'XLM' ? 'XLM' : 'USDC';
+    const handle = simplePay[3].toLowerCase();
+    const verifiedMatch = ctx.handles.find((h) => h.handle === handle && h.verified);
+    if (
+      verifiedMatch &&
+      Number.isFinite(amount) &&
+      amount > 0 &&
+      amount <= ctx.maxPerTx &&
+      ctx.spentToday + amount <= ctx.dailyCap
+    ) {
+      return base(
+        `Check the details and approve **${amount} ${asset}** to **@${verifiedMatch.handle}** below.`,
+        'payment_proposal',
+        {
+          payment_kind: 'pay',
+          amount_crypto: amount,
+          asset,
+          recipient: `@${verifiedMatch.handle}`,
+        }
+      );
+    }
+    return null;
+  }
+
+  // Anything else mentioning @handles or 10-digit account numbers goes to OpenServ Reasoning
+  if (/@|\d{10}/.test(prompt)) {
+    return null;
+  }
 
   if (/^(hi|hello|hey|yo|sup|how\s*far|good\s*(morning|afternoon|evening)|gm)[!.? ]*$/i.test(lower)) {
     return base('Hi! Pick what you want to do below, or type any payment request.', 'capabilities');
