@@ -254,9 +254,9 @@ function ShopsStudioInner() {
         </button>
       </div>
 
-      {/* Prominent Left-Aligned Searchable Shop Dropdown (TekPay ShopPicker Placement) */}
+      {/* Full-Width Searchable Shop Switcher */}
       {!showCreate && activeShop ? (
-        <div className="no-print max-w-[360px]">
+        <div className="no-print w-full">
           <CustomSelect
             id="my-shop-switcher"
             ariaLabel="Select active shop"
