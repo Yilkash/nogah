@@ -1853,13 +1853,29 @@ function WalletAppInner() {
                     >
                       <span style={{ color: 'var(--color-muted)' }}>
                         Bank transfer:{' '}
-                        <strong style={{ color: 'var(--color-ink)' }}>
+                        <strong
+                          style={{
+                            color: isStatusDone(depMonitor.switchStatus)
+                              ? '#047857'
+                              : isStatusFailed(depMonitor.switchStatus)
+                                ? 'var(--color-error)'
+                                : 'var(--color-ink)',
+                          }}
+                        >
                           {formatDepositRailStatus(depMonitor.switchStatus)}
                         </strong>
                       </span>
                       <span style={{ color: 'var(--color-muted)' }}>
                         Wallet credit:{' '}
-                        <strong style={{ color: 'var(--color-ink)' }}>
+                        <strong
+                          style={{
+                            color: isStatusDone(depMonitor.intentStatus)
+                              ? '#047857'
+                              : isStatusFailed(depMonitor.intentStatus)
+                                ? 'var(--color-error)'
+                                : 'var(--color-ink)',
+                          }}
+                        >
                           {formatWalletDeliveryStatus(depMonitor.intentStatus, depResult.targetAsset)}
                         </strong>
                       </span>
@@ -2428,11 +2444,11 @@ function WalletAppInner() {
                 />
                 {resolvedPayee ? (
                   <div
-                    className="mt-2 flex items-center justify-between rounded-xl border px-3.5 py-2 text-xs"
+                    className="mt-2 flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-xs"
                     style={{
-                      background: 'var(--color-paper)',
-                      borderColor: resolvedPayee.verified ? 'var(--color-rule)' : 'var(--color-paid)',
-                      color: resolvedPayee.verified ? 'var(--color-ink)' : 'var(--color-paid)',
+                      background: resolvedPayee.verified ? '#ecfdf5' : '#fef2f2',
+                      borderColor: resolvedPayee.verified ? '#a7f3d0' : '#fecaca',
+                      color: resolvedPayee.verified ? '#065f46' : '#dc2626',
                     }}
                   >
                     <span className="flex items-center gap-2">
@@ -2443,14 +2459,14 @@ function WalletAppInner() {
                       )}
                       <span>
                         <strong>{resolvedPayee.displayName}</strong>{' '}
-                        <span className="fig opacity-75">
+                        <span className="fig opacity-80">
                           {shortKey(resolvedPayee.accountId, 6, 4)}
                         </span>
                       </span>
                     </span>
                     <span
-                      className="font-semibold"
-                      style={{ color: resolvedPayee.verified ? 'var(--color-ink)' : 'var(--color-paid)' }}
+                      className={resolvedPayee.verified ? 'coral-stamp' : 'coral-stamp-error'}
+                      style={resolvedPayee.verified ? { background: '#ffffff' } : undefined}
                     >
                       {resolvedPayee.verified ? 'Verified payee' : 'Unverified'}
                     </span>
@@ -2586,23 +2602,26 @@ function WalletAppInner() {
                 <div
                   className="rounded-xl border px-3.5 py-2.5 text-xs"
                   style={{
-                    background: 'var(--color-paper)',
-                    borderColor: sendFeedback.ok ? 'var(--color-accent-border)' : 'var(--color-paid)',
-                    color: sendFeedback.ok ? 'var(--color-ink)' : 'var(--color-paid)',
+                    background: sendFeedback.ok ? '#ecfdf5' : '#fef2f2',
+                    borderColor: sendFeedback.ok ? '#a7f3d0' : '#fecaca',
+                    color: sendFeedback.ok ? '#065f46' : '#dc2626',
                   }}
                 >
                   {sendFeedback.ok && sendFeedback.txHash ? (
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="flex items-center gap-2">
-                        <span className="coral-stamp text-xs">Settled</span>
-                        <span>Confirmed on Stellar ledger.</span>
+                        <span className="coral-stamp text-xs" style={{ background: '#ffffff' }}>
+                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                          Settled
+                        </span>
+                        <span className="font-medium">Confirmed on Stellar ledger.</span>
                       </span>
                       <a
                         href={sendFeedback.explorerUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="fig inline-flex items-center gap-1 underline"
-                        style={{ textDecorationColor: 'var(--color-accent)' }}
+                        className="fig inline-flex items-center gap-1 font-medium underline"
+                        style={{ color: '#047857', textDecorationColor: '#a7f3d0' }}
                       >
                         {shortKey(sendFeedback.txHash, 10, 8)}
                         <ExternalLink className="h-3.5 w-3.5" />
@@ -2669,9 +2688,12 @@ function WalletAppInner() {
                   </p>
                 </div>
                 {wdMonitor.state === 'completed' ? (
-                  <span className="coral-stamp">Paid</span>
+                  <span className="coral-stamp">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                    Paid
+                  </span>
                 ) : wdMonitor.state === 'failed' ? (
-                  <span className="coral-stamp">Failed</span>
+                  <span className="coral-stamp-error">Failed</span>
                 ) : (
                   <span className="coral-outline-tag">
                     <Loader2 className="h-3.5 w-3.5 animate-spin" style={{ color: 'var(--color-accent)' }} />
@@ -2714,13 +2736,37 @@ function WalletAppInner() {
                 </div>
                 <div className="flex justify-between py-2.5" style={{ borderColor: 'var(--color-rule)' }}>
                   <dt style={{ color: 'var(--color-muted)' }}>Stellar transfer</dt>
-                  <dd className="font-medium" style={{ color: 'var(--color-print)' }}>
+                  <dd
+                    className="inline-flex items-center gap-1.5 font-semibold"
+                    style={{
+                      color: isStatusDone(wdMonitor.intentStatus)
+                        ? '#047857'
+                        : isStatusFailed(wdMonitor.intentStatus)
+                          ? 'var(--color-error)'
+                          : 'var(--color-print)',
+                    }}
+                  >
+                    {isStatusDone(wdMonitor.intentStatus) ? (
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                    ) : null}
                     {formatWithdrawTransferStatus(wdMonitor.intentStatus)}
                   </dd>
                 </div>
                 <div className="flex justify-between py-2.5">
                   <dt style={{ color: 'var(--color-muted)' }}>Bank payout</dt>
-                  <dd className="font-medium" style={{ color: 'var(--color-print)' }}>
+                  <dd
+                    className="inline-flex items-center gap-1.5 font-semibold"
+                    style={{
+                      color: isStatusDone(wdMonitor.switchStatus)
+                        ? '#047857'
+                        : isStatusFailed(wdMonitor.switchStatus)
+                          ? 'var(--color-error)'
+                          : 'var(--color-print)',
+                    }}
+                  >
+                    {isStatusDone(wdMonitor.switchStatus) ? (
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                    ) : null}
                     {formatBankPayoutStatus(wdMonitor.switchStatus)}
                   </dd>
                 </div>
@@ -3064,21 +3110,23 @@ function WalletAppInner() {
 
                 {acctHolder && selectedBank ? (
                   <div
-                    className="flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-xs"
+                    className="flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs"
                     style={{
-                      background: 'var(--color-accent-wash)',
-                      borderColor: 'var(--color-accent-border)',
-                      color: 'var(--color-ink)',
+                      background: '#ecfdf5',
+                      borderColor: '#a7f3d0',
+                      color: '#065f46',
                     }}
                   >
                     <div>
-                      <div className="font-semibold">{acctHolder}</div>
-                      <div className="fig text-[11px]" style={{ color: 'var(--color-ink-2)' }}>
+                      <div className="text-sm font-semibold" style={{ color: '#065f46' }}>
+                        {acctHolder}
+                      </div>
+                      <div className="fig text-[11px]" style={{ color: '#047857' }}>
                         {selectedBank.name} · {acctNumber}
                       </div>
                     </div>
-                    <span className="coral-stamp">
-                      <Check className="h-3 w-3" />
+                    <span className="coral-stamp shrink-0" style={{ background: '#ffffff' }}>
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
                       {acctLiveVerified ? 'NUBAN verified' : 'Sandbox'}
                     </span>
                   </div>

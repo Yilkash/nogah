@@ -600,9 +600,9 @@ export default function HomePage() {
                       <dt style={{ color: 'var(--color-muted)' }}>PayeeRegistry</dt>
                       <dd>
                         {payeeResult.verified ? (
-                          <span className="coral-outline-tag">Verified on-chain</span>
+                          <span className="coral-stamp">Verified on-chain</span>
                         ) : (
-                          <span className="coral-stamp text-sm">Unverified</span>
+                          <span className="coral-stamp-error text-sm">Unverified</span>
                         )}
                       </dd>
                     </div>

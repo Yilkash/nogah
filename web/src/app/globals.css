@@ -147,16 +147,31 @@ code, pre, .font-mono {
   font-family: var(--font-outlier);
 }
 
-/* Monochrome Clean Status Pill */
+/* Semantic Emerald Success / Verified Pill */
 .coral-stamp {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   padding: 4px 11px;
   border-radius: var(--radius-pill);
-  border: var(--rule-hair) solid var(--color-rule);
-  background: var(--color-paper);
-  color: var(--color-ink);
+  border: var(--rule-hair) solid #a7f3d0;
+  background: #ecfdf5;
+  color: #047857;
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.coral-stamp-error {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: var(--radius-pill);
+  border: var(--rule-hair) solid #fecaca;
+  background: #fef2f2;
+  color: #dc2626;
   font-family: var(--font-display);
   font-size: 0.75rem;
   font-weight: 600;

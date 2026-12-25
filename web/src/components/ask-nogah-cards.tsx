@@ -1432,7 +1432,7 @@ export function InlineWithdrawCard({
               <span className="fig font-semibold">≈ ₦{estNgn.toLocaleString('en-US')}</span>
             </div>
           ) : lookupError ? (
-            <p className="text-xs font-medium" style={{ color: 'var(--color-danger)' }}>
+            <p className="text-xs font-medium" style={{ color: 'var(--color-error)' }}>
               {lookupError}
             </p>
           ) : null}
