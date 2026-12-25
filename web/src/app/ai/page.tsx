@@ -187,7 +187,9 @@ export default function AiGuardPage() {
   const attachmentRunRef = useRef(0);
   const filePickerRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const scrollAnchorRef = useRef<HTMLDivElement>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const messagesContentRef = useRef<HTMLDivElement>(null);
+  const stickToBottomRef = useRef(true);
   const historyMenuRef = useRef<HTMLDivElement>(null);
 
   // Soroban SpendPolicyVault state
@@ -221,11 +223,40 @@ export default function AiGuardPage() {
     el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
   }, [input]);
 
+  const hasMessages = messages.length > 0;
+
+  // Always keep the latest reply & inline action card fully in view above the composer
   useEffect(() => {
-    if (messages.length > 0) {
-      scrollAnchorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-    }
-  }, [messages.length, busy]);
+    if (!hasMessages) return;
+    stickToBottomRef.current = true;
+    const scrollToBottom = (behavior: ScrollBehavior) => {
+      const container = scrollContainerRef.current;
+      if (!container) return;
+      container.scrollTo({ top: container.scrollHeight, behavior });
+    };
+    const raf = requestAnimationFrame(() => scrollToBottom('smooth'));
+    const settleTimer = setTimeout(() => {
+      if (stickToBottomRef.current) scrollToBottom('smooth');
+    }, 140);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(settleTimer);
+    };
+  }, [hasMessages, messages.length, busy]);
+
+  // Follow dynamic height changes when inline cards finish loading (NUBAN lookup, live quotes, deposit instructions)
+  useEffect(() => {
+    if (!hasMessages) return;
+    const contentEl = messagesContentRef.current;
+    const containerEl = scrollContainerRef.current;
+    if (!contentEl || !containerEl || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      if (!stickToBottomRef.current) return;
+      containerEl.scrollTo({ top: containerEl.scrollHeight, behavior: 'auto' });
+    });
+    observer.observe(contentEl);
+    return () => observer.disconnect();
+  }, [hasMessages]);
 
   useEffect(() => {
     if (!limitsModalOpen && !x402Open && !historyMenuOpen) return;
@@ -522,7 +553,6 @@ export default function AiGuardPage() {
   const safeDailyCap = Math.max(1, dailyCap);
   const usedPct = Math.min(100, Math.round((spentToday / safeDailyCap) * 100));
   const remainingToday = Math.max(0, safeDailyCap - spentToday);
-  const hasMessages = messages.length > 0;
   const canSubmit = !busy && (attachment ? Boolean(attachment.reading) : Boolean(input.trim()));
 
   const composerElement = (
@@ -674,7 +704,13 @@ export default function AiGuardPage() {
   ) : null;
 
   return (
-    <div className="flex min-h-[calc(100svh-1rem)] flex-col">
+    <div
+      className={
+        hasMessages
+          ? 'flex h-[calc(100dvh-3.75rem)] flex-col overflow-hidden lg:h-dvh'
+          : 'flex min-h-[calc(100dvh-3.75rem)] flex-col lg:min-h-dvh'
+      }
+    >
       {!hasMessages ? (
         /* EMPTY STATE — Serene Centered 10kobo + Ask Nogah Conversational Composer */
         <div className="mx-auto flex w-full max-w-[640px] flex-1 flex-col items-center justify-center px-5 py-8 text-center">
@@ -755,48 +791,60 @@ export default function AiGuardPage() {
           </div>
         </div>
       ) : (
-        /* ACTIVE CONVERSATION THREAD */
-        <div className="mx-auto flex w-full max-w-[700px] flex-1 flex-col px-5 pt-4 pb-5">
-          {/* Minimal Thread Header */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={startNewChat}
-                className="coral-btn-card"
-                style={{ minHeight: 32, padding: '0 12px', fontSize: '0.75rem' }}
-              >
-                <SquarePen className="h-3.5 w-3.5" />
-                <span>New chat</span>
-              </button>
-              {historyDropdown}
-            </div>
+        /* ACTIVE CONVERSATION THREAD — Viewport-locked scroll pane so composer never overlaps cards */
+        <div className="flex min-h-0 flex-1 flex-col">
+          {/* Minimal Thread Header (fixed top row) */}
+          <div className="shrink-0 px-5 pt-4 pb-2">
+            <div className="mx-auto flex w-full max-w-[700px] flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={startNewChat}
+                  className="coral-btn-card"
+                  style={{ minHeight: 32, padding: '0 12px', fontSize: '0.75rem' }}
+                >
+                  <SquarePen className="h-3.5 w-3.5" />
+                  <span>New chat</span>
+                </button>
+                {historyDropdown}
+              </div>
 
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setLimitsModalOpen(true)}
-                className="coral-btn-card"
-                style={{ minHeight: 32, padding: '0 12px', fontSize: '0.75rem' }}
-              >
-                <SlidersHorizontal className="h-3.5 w-3.5" />
-                <span>
-                  {maxPerTx} / {dailyCap}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setX402Open(true)}
-                className="coral-btn-card"
-                style={{ minHeight: 32, padding: '0 12px', fontSize: '0.75rem' }}
-              >
-                <span>x402</span>
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setLimitsModalOpen(true)}
+                  className="coral-btn-card"
+                  style={{ minHeight: 32, padding: '0 12px', fontSize: '0.75rem' }}
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5" />
+                  <span>
+                    {maxPerTx} / {dailyCap}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setX402Open(true)}
+                  className="coral-btn-card"
+                  style={{ minHeight: 32, padding: '0 12px', fontSize: '0.75rem' }}
+                >
+                  <span>x402</span>
+                </button>
+              </div>
             </div>
           </div>
 
-          {/* Messages List */}
-          <div className="flex-1 space-y-4 py-2">
+          {/* Dedicated Scrollable Messages Viewport */}
+          <div
+            ref={scrollContainerRef}
+            onScroll={() => {
+              const el = scrollContainerRef.current;
+              if (!el) return;
+              const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+              stickToBottomRef.current = distanceFromBottom < 110;
+            }}
+            className="min-h-0 flex-1 overflow-y-auto px-5"
+          >
+            <div ref={messagesContentRef} className="mx-auto w-full max-w-[700px] space-y-4 pt-2 pb-6">
             {messages.map((msg) => {
               const userSplit =
                 msg.role === 'user' ? splitAttachmentBlock(msg.text) : null;
@@ -937,18 +985,12 @@ export default function AiGuardPage() {
                 </div>
               </div>
             ) : null}
-            <div ref={scrollAnchorRef} />
+            </div>
           </div>
 
-          {/* Sticky Bottom Pill Composer */}
-          <div
-            className="sticky bottom-2 pt-3"
-            style={{
-              background:
-                'linear-gradient(to top, var(--color-paper) 75%, transparent)',
-            }}
-          >
-            {composerElement}
+          {/* Docked Bottom Pill Composer (separate flex row — never overlaps cards) */}
+          <div className="shrink-0 px-5 pt-2 pb-4" style={{ background: 'var(--color-paper)' }}>
+            <div className="mx-auto w-full max-w-[700px]">{composerElement}</div>
           </div>
         </div>
       )}
