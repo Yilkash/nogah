@@ -1824,29 +1824,6 @@ function WalletAppInner() {
                 ) : null}
               </div>
 
-              {address ? (
-                <div
-                  className="flex items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-xs"
-                  style={{ borderColor: 'var(--color-rule)', background: 'var(--color-cotton)' }}
-                >
-                  <span className="inline-flex items-center gap-2 min-w-0">
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-                    <span style={{ color: 'var(--color-muted)' }}>Deliver to</span>
-                    <span className="font-mono font-semibold truncate" style={{ color: 'var(--color-ink)' }}>
-                      {shortKey(address, 8, 6)}
-                    </span>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => copyValue('dep-dest', address)}
-                    className="text-xs font-medium hover:underline cursor-pointer shrink-0"
-                    style={{ color: 'var(--color-ink-2)' }}
-                  >
-                    {copiedKey === 'dep-dest' ? 'Copied' : 'Copy'}
-                  </button>
-                </div>
-              ) : null}
-
               {depError ? (
                 <div
                   className="rounded-xl border px-3.5 py-2.5 text-xs"
