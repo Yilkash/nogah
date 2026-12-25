@@ -957,7 +957,7 @@ export function InlineDepositCard({
           {belowMin ? (
             <p className="fig text-xs font-medium" style={{ color: 'var(--color-error)' }}>
               Minimum deposit is {rail.symbol}
-              {effectiveMinFiat.toLocaleString()} (${effectiveMinUsd} via Switch).
+              {effectiveMinFiat.toLocaleString()} (${effectiveMinUsd}).
             </p>
           ) : null}
 

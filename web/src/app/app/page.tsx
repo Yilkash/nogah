@@ -1,10 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDownLeft,
+  ArrowLeft,
   ArrowRight,
   ArrowUpRight,
   Building2,
@@ -102,7 +103,45 @@ function isStatusFailed(s?: string | null): boolean {
   );
 }
 
+function formatDepositRailStatus(status?: string | null): string {
+  if (!status) return 'Waiting for transfer';
+  const s = status.trim().toUpperCase();
+  if (/^(COMPLETE|COMPLETED|SUCCESS|SUCCEEDED|SETTLED|PAID)$/.test(s)) return 'Transfer received';
+  if (/AWAIT|PENDING|INITIATED|CREATED/.test(s)) return 'Waiting for transfer';
+  if (/PROCESS|CONFIRM/.test(s)) return 'Confirming transfer';
+  if (/FAIL|EXPIRE|CANCEL|REJECT|REFUND/.test(s)) return 'Transfer expired';
+  return 'Checking transfer';
+}
+
+function formatWalletDeliveryStatus(status?: string | null, asset = 'USDC'): string {
+  if (!status) return 'Waiting for transfer';
+  const s = status.trim().toUpperCase();
+  if (/^(COMPLETE|COMPLETED|SUCCESS|SUCCEEDED|SETTLED|PAID)$/.test(s)) return `${asset} delivered`;
+  if (/PROCESS|KNOWN_DEPOSIT|SWAP|INCOMPLETE/.test(s)) return `Delivering ${asset}…`;
+  if (/FAIL|EXPIRE|CANCEL|REJECT|REFUND/.test(s)) return 'Not delivered';
+  return 'Waiting for transfer';
+}
+
+function formatWithdrawTransferStatus(status?: string | null): string {
+  if (!status) return 'Confirming…';
+  const s = status.trim().toUpperCase();
+  if (/^(COMPLETE|COMPLETED|SUCCESS|SUCCEEDED|SETTLED|PAID)$/.test(s)) return 'Confirmed';
+  if (/FAIL|EXPIRE|CANCEL|REJECT|REFUND/.test(s)) return 'Failed';
+  return 'Confirming…';
+}
+
+function formatBankPayoutStatus(status?: string | null): string {
+  if (!status) return 'Preparing bank transfer';
+  const s = status.trim().toUpperCase();
+  if (/^(COMPLETE|COMPLETED|SUCCESS|SUCCEEDED|SETTLED|PAID)$/.test(s)) return 'Delivered to bank';
+  if (/AWAIT|PENDING|INITIATED/.test(s)) return 'Preparing bank transfer';
+  if (/PROCESS/.test(s)) return 'Sending to bank…';
+  if (/FAIL|EXPIRE|CANCEL|REJECT|REFUND/.test(s)) return 'Failed';
+  return 'In progress';
+}
+
 function WalletAppInner() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const {
     network,
@@ -191,6 +230,7 @@ function WalletAppInner() {
     settlement: string;
   } | null>(null);
   const [depResult, setDepResult] = useState<DepositInstructions | null>(null);
+  const [depSentClicked, setDepSentClicked] = useState(false);
   const [depMonitor, setDepMonitor] = useState<{
     state: 'idle' | 'monitoring' | 'completed' | 'failed';
     switchStatus: string | null;
@@ -594,8 +634,12 @@ function WalletAppInner() {
           const sw = data.switchStatus ?? null;
           const it = data.intentStatus ?? null;
 
+          if (isStatusDone(sw)) {
+            setDepSentClicked(true);
+          }
           if (isStatusDone(it)) {
             stopDepPolling();
+            setDepSentClicked(true);
             setDepMonitor({ state: 'completed', switchStatus: sw || 'COMPLETED', intentStatus: it });
             void refreshAccount();
             return;
@@ -621,6 +665,26 @@ function WalletAppInner() {
     },
     [refreshAccount, stopDepPolling]
   );
+
+  // Automatically return to the Overview dashboard right after a completed deposit settles
+  const goToDashboardAfterDeposit = useCallback(() => {
+    stopDepPolling();
+    setDepResult(null);
+    setDepSentClicked(false);
+    setDepError(null);
+    setDepMonitor({ state: 'idle', switchStatus: null, intentStatus: null });
+    void refreshAccount();
+    setTab('overview');
+    router.replace('/app');
+  }, [refreshAccount, router, stopDepPolling]);
+
+  useEffect(() => {
+    if (depMonitor.state !== 'completed' || tab !== 'deposit') return;
+    const timer = window.setTimeout(() => {
+      goToDashboardAfterDeposit();
+    }, 2200);
+    return () => window.clearTimeout(timer);
+  }, [depMonitor.state, tab, goToDashboardAfterDeposit]);
 
   const activeCountryObj = countries.find((c) => c.code === depCountry) || {
     code: 'NG',
@@ -669,6 +733,7 @@ function WalletAppInner() {
     stopDepPolling();
     setDepBusy(true);
     setDepResult(null);
+    setDepSentClicked(false);
     setDepError(null);
     setDepMonitor({ state: 'idle', switchStatus: null, intentStatus: null });
     try {
@@ -691,6 +756,9 @@ function WalletAppInner() {
       const d = await res.json();
       if (d.ok && d.instructions) {
         setDepResult(d.instructions);
+        if (d.instructions.live) {
+          startDepositMonitor(d.instructions);
+        }
       } else {
         setDepError(d.error || 'Could not generate deposit details.');
       }
@@ -853,7 +921,7 @@ function WalletAppInner() {
     stopWdPolling();
     setWdBusy(true);
     setWdError(null);
-    setWdStep('Locking live Switch payout & Stellar settlement route…');
+    setWdStep('Preparing bank payout…');
 
     try {
       // Step 1: Lock Switch NGN bank payout + 1Click MEMO Stellar route on backend
@@ -1481,9 +1549,330 @@ function WalletAppInner() {
         </div>
       ) : null}
 
-      {/* TAB 1: DEPOSIT — Full-Width TekPay-Style Consumer Deposit Form */}
+      {/* TAB 1: DEPOSIT — Clean Multi-Step Consumer Deposit Flow */}
       {tab === 'deposit' ? (
-        <section className="coral-stock mt-4">
+        <section className="coral-stock mt-4 overflow-hidden">
+          {depResult ? (
+            depMonitor.state === 'completed' ? (
+              <div className="p-8 sm:p-10 text-center space-y-5">
+                <div
+                  className="mx-auto flex h-12 w-12 items-center justify-center rounded-full"
+                  style={{ background: '#ecfdf5', color: '#059669' }}
+                >
+                  <CheckCircle2 className="h-6 w-6" />
+                </div>
+                <div className="space-y-1.5">
+                  <h2 className="font-display text-2xl font-semibold" style={{ color: 'var(--color-ink)' }}>
+                    Deposit complete
+                  </h2>
+                  <p className="text-sm" style={{ color: 'var(--color-muted)' }}>
+                    <strong className="fig" style={{ color: 'var(--color-ink)' }}>
+                      {depResult.estimatedOutput.toFixed(2)} {depResult.targetAsset}
+                    </strong>{' '}
+                    has been added to your Stellar wallet.
+                  </p>
+                  <p className="text-xs" style={{ color: 'var(--color-muted)' }}>
+                    Redirecting to your dashboard…
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={goToDashboardAfterDeposit}
+                    className="coral-btn-ink"
+                  >
+                    <span>Go to dashboard</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      stopDepPolling();
+                      setDepResult(null);
+                      setDepSentClicked(false);
+                      setDepError(null);
+                      setDepMonitor({ state: 'idle', switchStatus: null, intentStatus: null });
+                    }}
+                    className="coral-btn-card"
+                  >
+                    New deposit
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div>
+                <div className="p-6 sm:p-7 space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        stopDepPolling();
+                        setDepResult(null);
+                        setDepSentClicked(false);
+                        setDepError(null);
+                        setDepMonitor({ state: 'idle', switchStatus: null, intentStatus: null });
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer hover:bg-[#f2f4f7]"
+                      style={{
+                        borderColor: 'var(--color-rule)',
+                        color: 'var(--color-ink-2)',
+                        background: 'var(--color-cotton)',
+                      }}
+                    >
+                      <ArrowLeft className="h-3.5 w-3.5" />
+                      <span>Change amount</span>
+                    </button>
+
+                    {depMonitor.state === 'failed' ? (
+                      <span
+                        className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium"
+                        style={{ background: '#fef2f2', color: '#dc2626' }}
+                      >
+                        Transfer expired
+                      </span>
+                    ) : depSentClicked && depMonitor.state === 'monitoring' ? (
+                      <span
+                        className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium"
+                        style={{
+                          background: 'var(--color-paper)',
+                          borderColor: 'var(--color-rule)',
+                          color: 'var(--color-ink)',
+                        }}
+                      >
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                        <span>Checking payment…</span>
+                      </span>
+                    ) : !depResult.live ? (
+                      <span className="coral-outline-tag">Sandbox preview</span>
+                    ) : (
+                      <span
+                        className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium"
+                        style={{
+                          background: 'var(--color-paper)',
+                          borderColor: 'var(--color-rule)',
+                          color: 'var(--color-ink-2)',
+                        }}
+                      >
+                        <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                        <span>Awaiting transfer</span>
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Hero Amount Summary */}
+                  <div
+                    className="rounded-2xl border p-5 space-y-2"
+                    style={{ background: 'var(--color-paper)', borderColor: 'var(--color-rule)' }}
+                  >
+                    <p className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
+                      Send exact amount
+                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <p className="fig text-3xl font-semibold tracking-tight" style={{ color: 'var(--color-ink)' }}>
+                        {activeCountryObj.symbol}
+                        {depResult.sourceAmount.toLocaleString()}
+                        <span className="ml-1.5 text-sm font-medium" style={{ color: 'var(--color-muted)' }}>
+                          {depResult.currency}
+                        </span>
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => copyValue('dep-amt', String(depResult.sourceAmount))}
+                        className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer hover:bg-[#f2f4f7]"
+                        style={{
+                          background: 'var(--color-cotton)',
+                          borderColor: 'var(--color-rule)',
+                          color: 'var(--color-ink-2)',
+                        }}
+                      >
+                        {copiedKey === 'dep-amt' ? (
+                          <>
+                            <Check className="h-3.5 w-3.5 text-emerald-600" />
+                            <span>Copied</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3.5 w-3.5" />
+                            <span>Copy amount</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                    <p className="fig text-xs" style={{ color: 'var(--color-muted)' }}>
+                      You receive ~{depResult.estimatedOutput.toFixed(2)} {depResult.targetAsset} · Rate 1 USD ={' '}
+                      {depResult.rate.toLocaleString()} {depResult.currency}
+                    </p>
+                  </div>
+
+                  {/* Bank Transfer Details */}
+                  {depResult.accountNumber ? (
+                    <dl
+                      className="divide-y rounded-2xl border overflow-hidden text-sm"
+                      style={{ background: 'var(--color-cotton)', borderColor: 'var(--color-rule)' }}
+                    >
+                      <div className="flex items-center justify-between gap-4 px-5 py-3.5">
+                        <dt className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
+                          Bank name
+                        </dt>
+                        <dd className="text-right font-semibold" style={{ color: 'var(--color-ink)' }}>
+                          {depResult.bankName}
+                        </dd>
+                      </div>
+                      <div className="flex items-center justify-between gap-4 px-5 py-3.5">
+                        <dt className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
+                          Account number
+                        </dt>
+                        <dd className="flex items-center gap-2.5">
+                          <span className="fig text-base font-semibold tracking-wider" style={{ color: 'var(--color-ink)' }}>
+                            {depResult.accountNumber}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => copyValue('dep-acct', depResult.accountNumber)}
+                            aria-label="Copy deposit account number"
+                            className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer hover:bg-[#e7ebf0]"
+                            style={{
+                              background: 'var(--color-paper)',
+                              borderColor: 'var(--color-rule)',
+                              color: 'var(--color-ink-2)',
+                            }}
+                          >
+                            {copiedKey === 'dep-acct' ? (
+                              <>
+                                <Check className="h-3.5 w-3.5 text-emerald-600" />
+                                <span>Copied</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="h-3.5 w-3.5" />
+                                <span>Copy</span>
+                              </>
+                            )}
+                          </button>
+                        </dd>
+                      </div>
+                      <div className="flex items-center justify-between gap-4 px-5 py-3.5">
+                        <dt className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
+                          Account name
+                        </dt>
+                        <dd className="text-right font-medium" style={{ color: 'var(--color-ink)' }}>
+                          {depResult.accountName}
+                        </dd>
+                      </div>
+                      <div className="flex items-center justify-between gap-4 px-5 py-3">
+                        <dt className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
+                          Reference
+                        </dt>
+                        <dd className="fig text-xs" style={{ color: 'var(--color-muted)' }}>
+                          {depResult.reference.slice(0, 10)}
+                        </dd>
+                      </div>
+                    </dl>
+                  ) : null}
+
+                  {/* Mobile Money Details */}
+                  {depResult.notes && depResult.notes.length > 0 && !depResult.accountNumber ? (
+                    <div
+                      className="rounded-2xl border p-5 space-y-2 text-xs"
+                      style={{ background: 'var(--color-cotton)', borderColor: 'var(--color-rule)' }}
+                    >
+                      <div className="text-sm font-semibold" style={{ color: 'var(--color-ink)' }}>
+                        {depResult.channelLabel || 'Mobile Money'} prompt sent
+                        {depResult.mobileNumber ? ` to ${depResult.mobileNumber}` : ''}
+                      </div>
+                      <ul className="space-y-1.5" style={{ color: 'var(--color-muted)' }}>
+                        {depResult.notes.map((n) => (
+                          <li key={n}>{n}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
+
+                  {depResult.paymentUrl ? (
+                    <a
+                      href={depResult.paymentUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="coral-btn-ink w-full justify-center"
+                    >
+                      Open {depResult.channelLabel || 'mobile money'} payment link
+                      <ExternalLink className="h-4 w-4" />
+                    </a>
+                  ) : null}
+
+                  {depResult.live && (depSentClicked || depMonitor.state === 'failed') ? (
+                    <div
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-5 py-3.5 text-xs"
+                      style={{ background: 'var(--color-paper)', borderColor: 'var(--color-rule)' }}
+                    >
+                      <span style={{ color: 'var(--color-muted)' }}>
+                        Bank transfer:{' '}
+                        <strong style={{ color: 'var(--color-ink)' }}>
+                          {formatDepositRailStatus(depMonitor.switchStatus)}
+                        </strong>
+                      </span>
+                      <span style={{ color: 'var(--color-muted)' }}>
+                        Wallet credit:{' '}
+                        <strong style={{ color: 'var(--color-ink)' }}>
+                          {formatWalletDeliveryStatus(depMonitor.intentStatus, depResult.targetAsset)}
+                        </strong>
+                      </span>
+                    </div>
+                  ) : null}
+                </div>
+
+                <div
+                  className="flex flex-col gap-3 rounded-b-2xl border-t px-6 py-4 sm:flex-row sm:items-center sm:justify-between"
+                  style={{ background: 'var(--color-paper)', borderColor: 'var(--color-rule)' }}
+                >
+                  <span className="inline-flex items-center gap-1.5 text-xs" style={{ color: 'var(--color-muted)' }}>
+                    <ShieldCheck className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--color-ink-2)' }} />
+                    <span>Transfers usually settle in 45 to 60 seconds</span>
+                  </span>
+
+                  {depResult.live ? (
+                    depMonitor.state === 'failed' ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          stopDepPolling();
+                          setDepResult(null);
+                          setDepSentClicked(false);
+                          setDepError(null);
+                          setDepMonitor({ state: 'idle', switchStatus: null, intentStatus: null });
+                        }}
+                        className="coral-btn-ink shrink-0"
+                      >
+                        Try again
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={depSentClicked && depMonitor.state === 'monitoring'}
+                        onClick={() => {
+                          setDepSentClicked(true);
+                          startDepositMonitor(depResult);
+                        }}
+                        className="coral-btn-ink shrink-0"
+                      >
+                        {depSentClicked && depMonitor.state === 'monitoring' ? (
+                          <>
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                            <span>Checking payment…</span>
+                          </>
+                        ) : (
+                          <>
+                            <span>I&apos;ve sent the payment</span>
+                            <ArrowRight className="h-4 w-4" />
+                          </>
+                        )}
+                      </button>
+                    )
+                  ) : null}
+                </div>
+              </div>
+            )
+          ) : (
           <form onSubmit={(e) => void handleCreateDeposit(e)}>
             <div className="p-6 sm:p-7 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1734,7 +2123,7 @@ function WalletAppInner() {
                 {depBelowMin ? (
                   <p className="fig mt-1.5 text-xs font-medium" style={{ color: 'var(--color-error)' }}>
                     Minimum deposit is {activeCountryObj.symbol}
-                    {effectiveDepMinFiat.toLocaleString()} (${effectiveDepMinUsd} via Switch).
+                    {effectiveDepMinFiat.toLocaleString()} (${effectiveDepMinUsd}).
                   </p>
                 ) : null}
 
@@ -1924,130 +2313,7 @@ function WalletAppInner() {
               </button>
             </div>
           </form>
-
-            {depResult ? (
-              <div
-                className="border-t p-5 space-y-3 text-sm"
-                style={{ background: 'var(--color-cotton)', borderColor: 'var(--color-rule)' }}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-medium" style={{ color: 'var(--color-print)' }}>
-                    Ref <span className="fig">{depResult.reference.slice(0, 10)}</span>
-                  </span>
-                  {depMonitor.state === 'completed' ? (
-                    <span className="coral-stamp text-xs">Settled</span>
-                  ) : (
-                    <span className="coral-outline-tag">
-                      {depResult.live ? 'Live Switch + 1Click' : 'Sandbox preview'}
-                    </span>
-                  )}
-                </div>
-
-                {depResult.accountNumber ? (
-                  <dl className="grid gap-3 rounded-xl border p-3.5 text-xs sm:grid-cols-3" style={{ background: 'var(--color-paper)', borderColor: 'var(--color-rule)' }}>
-                    <div>
-                      <dt style={{ color: 'var(--color-muted)' }}>Bank</dt>
-                      <dd className="mt-0.5 font-semibold" style={{ color: 'var(--color-print)' }}>
-                        {depResult.bankName}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt style={{ color: 'var(--color-muted)' }}>Account number</dt>
-                      <dd className="mt-0.5 flex items-center gap-1.5">
-                        <span className="fig font-semibold" style={{ color: 'var(--color-print)' }}>
-                          {depResult.accountNumber}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => copyValue('dep-acct', depResult.accountNumber)}
-                          aria-label="Copy deposit account number"
-                          style={{ color: 'var(--color-accent)' }}
-                        >
-                          {copiedKey === 'dep-acct' ? (
-                            <Check className="h-3.5 w-3.5" />
-                          ) : (
-                            <Copy className="h-3.5 w-3.5" />
-                          )}
-                        </button>
-                      </dd>
-                    </div>
-                    <div>
-                      <dt style={{ color: 'var(--color-muted)' }}>Account name</dt>
-                      <dd className="mt-0.5" style={{ color: 'var(--color-print)' }}>
-                        {depResult.accountName}
-                      </dd>
-                    </div>
-                  </dl>
-                ) : null}
-
-                {depResult.notes && depResult.notes.length > 0 && !depResult.accountNumber ? (
-                  <div className="rounded-xl border p-3.5 space-y-1.5 text-xs" style={{ background: 'var(--color-paper)', borderColor: 'var(--color-rule)' }}>
-                    <div className="font-semibold" style={{ color: 'var(--color-print)' }}>
-                      {depResult.channelLabel || 'Mobile Money'} prompt sent
-                      {depResult.mobileNumber ? ` to ${depResult.mobileNumber}` : ''}
-                    </div>
-                    <ul className="space-y-1" style={{ color: 'var(--color-muted)' }}>
-                      {depResult.notes.map((n) => (
-                        <li key={n}>{n}</li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : null}
-
-                {depResult.paymentUrl ? (
-                  <a
-                    href={depResult.paymentUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="coral-btn-ink w-full"
-                    style={{ minHeight: 38, fontSize: '0.8125rem' }}
-                  >
-                    Open {depResult.channelLabel || 'mobile money'} payment link
-                    <ExternalLink className="h-3.5 w-3.5" />
-                  </a>
-                ) : null}
-
-                {depResult.live ? (
-                  <div className="space-y-2 text-xs">
-                    {depMonitor.state !== 'idle' ? (
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span style={{ color: 'var(--color-muted)' }}>
-                          Payment rail: <strong style={{ color: 'var(--color-print)' }}>{depMonitor.switchStatus || 'Checking…'}</strong>
-                        </span>
-                        <span style={{ color: 'var(--color-muted)' }}>
-                          Stellar delivery:{' '}
-                          <strong style={{ color: 'var(--color-print)' }}>
-                            {depMonitor.intentStatus || 'Waiting…'}
-                          </strong>
-                        </span>
-                      </div>
-                    ) : null}
-                    {depMonitor.state !== 'completed' ? (
-                      <button
-                        type="button"
-                        disabled={depMonitor.state === 'monitoring'}
-                        onClick={() => startDepositMonitor(depResult)}
-                        className="coral-btn-card w-full"
-                        style={{ minHeight: 38, fontSize: '0.8125rem' }}
-                      >
-                        {depMonitor.state === 'monitoring' ? (
-                          <>
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            Tracking transfer → Stellar Mainnet…
-                          </>
-                        ) : (
-                          "I've sent the payment — track settlement"
-                        )}
-                      </button>
-                    ) : (
-                      <p className="font-medium" style={{ color: 'var(--color-accent-deep)' }}>
-                        Settled directly into your Stellar Mainnet wallet ({shortKey(depResult.destinationStellar, 6, 4)}).
-                      </p>
-                    )}
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
+          )}
         </section>
       ) : null}
 
@@ -2390,21 +2656,38 @@ function WalletAppInner() {
                   </dd>
                 </div>
                 <div className="flex justify-between py-2.5" style={{ borderColor: 'var(--color-rule)' }}>
-                  <dt style={{ color: 'var(--color-muted)' }}>Step 1 · 1Click intent</dt>
-                  <dd className="fig font-medium" style={{ color: 'var(--color-print)' }}>
-                    {wdMonitor.intentStatus || 'PROCESSING'}
+                  <dt style={{ color: 'var(--color-muted)' }}>Stellar transfer</dt>
+                  <dd className="font-medium" style={{ color: 'var(--color-print)' }}>
+                    {formatWithdrawTransferStatus(wdMonitor.intentStatus)}
                   </dd>
                 </div>
                 <div className="flex justify-between py-2.5">
-                  <dt style={{ color: 'var(--color-muted)' }}>Step 2 · Switch bank payout</dt>
-                  <dd className="fig font-medium" style={{ color: 'var(--color-print)' }}>
-                    {wdMonitor.switchStatus || 'AWAITING_DEPOSIT'}
+                  <dt style={{ color: 'var(--color-muted)' }}>Bank payout</dt>
+                  <dd className="font-medium" style={{ color: 'var(--color-print)' }}>
+                    {formatBankPayoutStatus(wdMonitor.switchStatus)}
                   </dd>
                 </div>
               </dl>
 
               <div className="flex flex-wrap gap-3">
-                {wdMonitor.state !== 'completed' && wdMonitor.state !== 'failed' ? (
+                {wdMonitor.state === 'completed' ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      stopWdPolling();
+                      setWdReceipt(null);
+                      setWdError(null);
+                      setWdMonitor({ state: 'idle', intentStatus: null, switchStatus: null });
+                      void refreshAccount();
+                      setTab('overview');
+                      router.replace('/app');
+                    }}
+                    className="coral-btn-ink flex-1"
+                  >
+                    <span>Go to dashboard</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                ) : wdMonitor.state !== 'failed' ? (
                   <button
                     type="button"
                     onClick={() => startWithdrawMonitor(wdReceipt)}
@@ -2413,7 +2696,7 @@ function WalletAppInner() {
                     <RefreshCw
                       className={`h-4 w-4 ${wdMonitor.state === 'monitoring' ? 'animate-spin' : ''}`}
                     />
-                    {wdMonitor.state === 'monitoring' ? 'Tracking live…' : 'Check status now'}
+                    {wdMonitor.state === 'monitoring' ? 'Checking status…' : 'Check status now'}
                   </button>
                 ) : null}
                 <button
@@ -2425,7 +2708,7 @@ function WalletAppInner() {
                     setWdMonitor({ state: 'idle', intentStatus: null, switchStatus: null });
                     void refreshAccount();
                   }}
-                  className={wdMonitor.state === 'completed' ? 'coral-btn-ink w-full' : 'coral-btn-card'}
+                  className="coral-btn-card"
                 >
                   New withdrawal
                 </button>
@@ -2440,7 +2723,7 @@ function WalletAppInner() {
                       Withdraw to {banks.length > 0 ? `${banks.length}` : '360+'} Nigerian banks
                     </h2>
                     <p className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
-                      One Freighter signature sends USDC or XLM straight to your verified NUBAN.
+                      Send USDC or XLM straight to your verified Nigerian bank account.
                     </p>
                   </div>
                   <div className="coral-groove" role="group" aria-label="Withdraw asset">
@@ -2784,7 +3067,7 @@ function WalletAppInner() {
                       <span className="fig">
                         Rate: <strong style={{ color: 'var(--color-ink)' }}>1 USD = ₦{wdQuote.rate.toLocaleString()}</strong>
                       </span>
-                      <span>{wdQuote.live ? 'Live Switch + 1Click rail' : 'Reference quote'}</span>
+                      <span>{wdQuote.live ? 'Est. arrival 30 to 90 seconds' : 'Reference rate'}</span>
                     </div>
                   </div>
                 ) : null}
