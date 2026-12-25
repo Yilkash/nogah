@@ -53,6 +53,7 @@ export interface AccountTx {
   asset?: string;
   counterparty?: string;
   title?: string;
+  subtitle?: string;
   isDust?: boolean;
 }
 

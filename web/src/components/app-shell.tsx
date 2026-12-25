@@ -18,6 +18,7 @@ import {
   PlusCircle,
   QrCode,
   Send,
+  Settings,
   ShieldCheck,
   Store,
   X,
@@ -85,6 +86,16 @@ const MERCHANT_WORKSPACE_NAV: SidebarNavItem[] = [
     label: 'QR Till',
     icon: QrCode,
     match: (p, t) => p === '/shops' && t === 'till',
+  },
+];
+
+const ACCOUNT_WORKSPACE_NAV: SidebarNavItem[] = [
+  {
+    id: 'settings',
+    href: '/app?tab=settings',
+    label: 'Settings',
+    icon: Settings,
+    match: (p, t) => p === '/app' && t === 'settings',
   },
 ];
 
@@ -204,7 +215,11 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
     }
   }
 
-  const allMobileNav = [...PRIMARY_WORKSPACE_NAV, ...MERCHANT_WORKSPACE_NAV];
+  const allMobileNav = [
+    ...PRIMARY_WORKSPACE_NAV,
+    ...MERCHANT_WORKSPACE_NAV,
+    ...ACCOUNT_WORKSPACE_NAV,
+  ];
 
   return (
     <>
@@ -410,6 +425,41 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                   })}
                 </div>
               </div>
+
+              <div className="mt-5 border-t pt-4" style={{ borderColor: 'var(--color-rule)' }}>
+                <div
+                  className="px-3.5 pb-1.5 text-[11px] font-medium"
+                  style={{ color: 'var(--color-muted)' }}
+                >
+                  Account
+                </div>
+                <div className="space-y-1">
+                  {ACCOUNT_WORKSPACE_NAV.map((item) => {
+                    const Icon = item.icon;
+                    const active = item.match(pathname, activeTabParam);
+                    return (
+                      <Link
+                        key={item.id}
+                        href={item.href}
+                        className={`flex items-center gap-3 rounded-full px-3.5 py-2 text-[13.5px] transition-colors ${
+                          active ? '' : 'hover:bg-[#f8f9fb]'
+                        }`}
+                        style={{
+                          background: active ? 'var(--color-paper-2)' : undefined,
+                          color: active ? 'var(--color-ink)' : 'var(--color-muted)',
+                          fontWeight: active ? 600 : 500,
+                        }}
+                      >
+                        <Icon
+                          className="h-4 w-4 shrink-0"
+                          style={{ color: active ? 'var(--color-ink)' : 'var(--color-muted)' }}
+                        />
+                        <span>{item.label}</span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
 
             {/* Sidebar Account Footer — Clean TekPay Minimal Profile Row */}
@@ -461,7 +511,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                           className="fig truncate text-[11px] leading-tight"
                           style={{ color: 'var(--color-muted)' }}
                         >
-                          {balances.xlm} XLM
+                          ${balances.usdc} USDC
                         </p>
                       </div>
                     </div>

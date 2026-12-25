@@ -145,6 +145,7 @@ export async function GET(req: NextRequest) {
       asset: string;
       counterparty: string;
       title: string;
+      subtitle: string;
       isDust: boolean;
     };
 
@@ -202,19 +203,31 @@ export async function GET(req: NextRequest) {
         if (isDust) continue;
 
         const memo = rawMemo;
-        const title = memo
-          ? memo
-          : rec.type === 'invoke_host_function'
-            ? isIncoming
-              ? `Soroban received (${asset})`
-              : `Soroban transfer (${asset})`
-            : rec.type === 'create_account'
-              ? isIncoming
-                ? 'Account funded'
-                : 'Account created'
-              : isIncoming
-                ? `Received ${asset}`
-                : `Sent ${asset}`;
+        const isNumericBridgeMemo = /^\d{6,16}$/.test(memo);
+        const isContractCounterparty = counterparty.startsWith('C');
+        const isSponsoredActivation = rec.type === 'create_account' && isIncoming && rawAmt === 0;
+
+        let title: string;
+        let subtitle = '';
+        let amountText = formatPaymentAmount(rawAmt);
+
+        if (isSponsoredActivation) {
+          title = 'Wallet activated';
+          subtitle = 'Sponsored by Nogah';
+          amountText = '';
+        } else if (!isIncoming && isNumericBridgeMemo) {
+          title = 'Bank withdrawal';
+          subtitle = `Ref ${memo}`;
+        } else if (rec.type === 'invoke_host_function' || (isIncoming && isContractCounterparty)) {
+          title = isIncoming ? 'Deposit received' : `Sent ${asset}`;
+          subtitle = isIncoming ? 'Bank deposit' : 'Stellar transfer';
+        } else if (rec.type === 'create_account') {
+          title = isIncoming ? 'Account funded' : 'Account created';
+        } else if (memo && !isNumericBridgeMemo) {
+          title = memo;
+        } else {
+          title = isIncoming ? `Received ${asset}` : `Sent ${asset}`;
+        }
 
         parsed.push({
           hash: rec.transaction_hash,
@@ -225,10 +238,11 @@ export async function GET(req: NextRequest) {
           operationCount: opCount,
           explorerUrl: explorerTxUrl(rec.transaction_hash, network),
           direction,
-          amount: formatPaymentAmount(rawAmt),
+          amount: amountText,
           asset,
           counterparty,
           title,
+          subtitle,
           isDust: false,
         });
       }
@@ -240,21 +254,26 @@ export async function GET(req: NextRequest) {
       transactions = rawTxRecords
         .filter((tx) => tx.operation_count < 20 && !isSpamMemo(tx.memo || ''))
         .slice(0, 10)
-        .map((tx) => ({
-          hash: tx.hash,
-          ledger: tx.ledger,
-          createdAt: tx.created_at,
-          successful: tx.successful,
-          memo: tx.memo || '',
-          operationCount: tx.operation_count,
-          explorerUrl: explorerTxUrl(tx.hash, network),
-          direction: 'in' as const,
-          amount: '',
-          asset: 'XLM',
-          counterparty: tx.source_account,
-          title: tx.memo || 'Stellar transaction',
-          isDust: false,
-        }));
+        .map((tx) => {
+          const m = (tx.memo || '').trim();
+          const isNumMemo = /^\d{6,16}$/.test(m);
+          return {
+            hash: tx.hash,
+            ledger: tx.ledger,
+            createdAt: tx.created_at,
+            successful: tx.successful,
+            memo: m,
+            operationCount: tx.operation_count,
+            explorerUrl: explorerTxUrl(tx.hash, network),
+            direction: 'in' as const,
+            amount: '',
+            asset: 'XLM',
+            counterparty: tx.source_account,
+            title: isNumMemo ? 'Bank withdrawal' : m || 'Stellar transfer',
+            subtitle: isNumMemo ? `Ref ${m}` : '',
+            isDust: false,
+          };
+        });
     }
 
     return NextResponse.json({
