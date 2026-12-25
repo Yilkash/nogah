@@ -74,7 +74,7 @@ const DEFAULT_COUNTRY: CountryRail = {
   symbol: '₦',
   dialCode: '+234',
   channelLabel: 'Bank Transfer',
-  minFiat: 1600,
+  minFiat: 1500,
   defaultFiat: 16000,
 };
 
@@ -99,6 +99,7 @@ function CheckoutInner() {
   const [countries, setCountries] = useState<CountryRail[]>([DEFAULT_COUNTRY]);
   const [country, setCountry] = useState('NG');
   const [liveRate, setLiveRate] = useState<number>(1482.96);
+  const [liveMinFiat, setLiveMinFiat] = useState<number | null>(null);
   const [momoProviders, setMomoProviders] = useState<Array<{ code: string; name: string }>>([]);
   const [momoNetwork, setMomoNetwork] = useState('');
   const [momoPhone, setMomoPhone] = useState('');
@@ -159,6 +160,11 @@ function CheckoutInner() {
         if (Array.isArray(d.countries) && d.countries.length > 0) setCountries(d.countries);
         if (d.quote?.rate && Number(d.quote.rate) > 0) {
           setLiveRate(Number(d.quote.rate));
+        }
+        if (d.quote?.minFiat && Number(d.quote.minFiat) > 0) {
+          setLiveMinFiat(Number(d.quote.minFiat));
+        } else {
+          setLiveMinFiat(null);
         }
       })
       .catch(() => {});
@@ -251,7 +257,8 @@ function CheckoutInner() {
     if (!shop) return;
     const usdNum = Math.max(1, Number(amount) || 1);
     const activeCountry = countries.find((c) => c.code === country) || DEFAULT_COUNTRY;
-    const fiatTotal = Math.max(activeCountry.minFiat, Math.ceil(usdNum * liveRate));
+    const effectiveMin = liveMinFiat ?? activeCountry.minFiat;
+    const fiatTotal = Math.max(effectiveMin, Math.ceil(usdNum * liveRate));
 
     if (country !== 'NG' && !momoPhone.trim()) {
       setError(`Enter your ${activeCountry.name} Mobile Money phone number to receive the payment prompt.`);
@@ -345,8 +352,9 @@ function CheckoutInner() {
   }
 
   const activeCountry = countries.find((c) => c.code === country) || DEFAULT_COUNTRY;
+  const effectiveMinFiat = liveMinFiat ?? activeCountry.minFiat;
   const usdAmount = Math.max(1, Number(amount) || 1);
-  const localAmount = Math.max(activeCountry.minFiat, Math.ceil(usdAmount * liveRate));
+  const localAmount = Math.max(effectiveMinFiat, Math.ceil(usdAmount * liveRate));
 
   const sep7Uri = buildSep7Uri({
     destination: shop.payoutAddress,
@@ -465,7 +473,7 @@ function CheckoutInner() {
                       .map((p) => {
                         const active = selectedItem === p.name;
                         const itemLocal = Math.max(
-                          activeCountry.minFiat,
+                          effectiveMinFiat,
                           Math.ceil(p.priceUsdc * liveRate)
                         );
                         return (

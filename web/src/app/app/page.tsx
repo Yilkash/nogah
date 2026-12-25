@@ -47,6 +47,7 @@ interface CountryRail {
   dialCode?: string;
   channel?: 'BANK' | 'MOBILEMONEY';
   channelLabel: string;
+  minUsd?: number;
   minFiat: number;
   defaultFiat: number;
 }
@@ -183,6 +184,8 @@ function WalletAppInner() {
     destinationAmount: number;
     destinationCurrency: string;
     rate: number;
+    minUsd?: number;
+    minFiat?: number;
     currency: string;
     channel: string;
     settlement: string;
@@ -312,25 +315,31 @@ function WalletAppInner() {
     };
   }, [bankOpen]);
 
-  // Live Deposit Quote
+  // Live Deposit Quote (always fetches live rate + Switch min even when input is cleared)
   useEffect(() => {
     const num = Number(depAmount);
-    if (!Number.isFinite(num) || num <= 0) return;
+    const queryAmount = Number.isFinite(num) && num > 0 ? num : 16000;
     let active = true;
-    fetch(`/api/switch/quote?direction=onramp&country=${depCountry}&asset=${depAsset}&amount=${num}`)
-      .then((r) => r.json())
-      .then((d) => {
-        if (!active || !d.ok) return;
-        if (Array.isArray(d.countries)) setCountries(d.countries);
-        if (d.quote) {
-          setDepQuote(d.quote);
-          if (depCountry === 'NG' && d.quote.rate > 0) setLiveNgnRate(Number(d.quote.rate));
-          if (d.quote.xlmUsd && d.quote.xlmUsd > 0 && depAsset === 'XLM') setLiveXlmUsd(Number(d.quote.xlmUsd));
-        }
-      })
-      .catch(() => {});
+    const timer = window.setTimeout(() => {
+      fetch(
+        `/api/switch/quote?direction=onramp&country=${depCountry}&asset=${depAsset}&amount=${queryAmount}`
+      )
+        .then((r) => r.json())
+        .then((d) => {
+          if (!active || !d.ok) return;
+          if (Array.isArray(d.countries)) setCountries(d.countries);
+          if (d.quote) {
+            setDepQuote(d.quote);
+            if (depCountry === 'NG' && d.quote.rate > 0) setLiveNgnRate(Number(d.quote.rate));
+            if (d.quote.xlmUsd && d.quote.xlmUsd > 0 && depAsset === 'XLM')
+              setLiveXlmUsd(Number(d.quote.xlmUsd));
+          }
+        })
+        .catch(() => {});
+    }, 140);
     return () => {
       active = false;
+      window.clearTimeout(timer);
     };
   }, [depCountry, depAmount, depAsset]);
 
@@ -613,10 +622,48 @@ function WalletAppInner() {
     [refreshAccount, stopDepPolling]
   );
 
+  const activeCountryObj = countries.find((c) => c.code === depCountry) || {
+    code: 'NG',
+    name: 'Nigeria',
+    currency: 'NGN',
+    symbol: '₦',
+    dialCode: '+234',
+    channelLabel: 'Bank Transfer',
+    minUsd: 1,
+    minFiat: 1500,
+    defaultFiat: 16000,
+  };
+  const effectiveDepMinFiat =
+    depQuote && depQuote.currency === activeCountryObj.currency && depQuote.minFiat
+      ? depQuote.minFiat
+      : activeCountryObj.minFiat;
+  const effectiveDepMinUsd =
+    depQuote && depQuote.currency === activeCountryObj.currency && depQuote.minUsd
+      ? depQuote.minUsd
+      : (activeCountryObj.minUsd ?? 1);
+  const depAmountNum = Number(depAmount);
+  const depBelowMin =
+    Number.isFinite(depAmountNum) && depAmountNum > 0 && depAmountNum < effectiveDepMinFiat;
+  const depInvalidAmount = !Number.isFinite(depAmountNum) || depAmountNum < effectiveDepMinFiat;
+  const depQuickAmounts =
+    depCountry === 'NG'
+      ? [effectiveDepMinFiat, 5000, 16000, 50000]
+      : [
+          effectiveDepMinFiat,
+          activeCountryObj.defaultFiat,
+          Math.round(activeCountryObj.defaultFiat * 3),
+        ];
+
   async function handleCreateDeposit(e: React.FormEvent) {
     e.preventDefault();
     if (!address) {
       setConnectModalOpen(true);
+      return;
+    }
+    if (depInvalidAmount) {
+      setDepError(
+        `Minimum deposit in ${activeCountryObj.name} is ${activeCountryObj.symbol}${effectiveDepMinFiat.toLocaleString()} ($${effectiveDepMinUsd}).`
+      );
       return;
     }
     stopDepPolling();
@@ -849,13 +896,17 @@ function WalletAppInner() {
       }
 
       // Step 2: Sign & submit ONE Stellar transaction straight to 1Click's Stellar address + MEMO_TEXT
-      setWdStep(`Confirm ${route.stellarAmountIn} ${wdAsset} in Freighter to pay ${route.bankName}…`);
+      setWdStep(
+        walletMode === 'privy'
+          ? `Sending ${route.stellarAmountIn} ${wdAsset} to pay ${route.bankName}…`
+          : `Confirm ${route.stellarAmountIn} ${wdAsset} in Freighter to pay ${route.bankName}…`
+      );
       const txRes = await sendPayment({
         destination: route.stellarDepositAddress,
         amount: route.stellarAmountIn,
         asset: wdAsset,
         memo: route.stellarDepositMemo,
-        tryFeeBumpSponsor: false,
+        tryFeeBumpSponsor: true,
       });
 
       // Step 3: Notify 1Click immediately for instant solver pickup
@@ -894,25 +945,6 @@ function WalletAppInner() {
       setWdStep(null);
     }
   }
-
-  const activeCountryObj = countries.find((c) => c.code === depCountry) || {
-    code: 'NG',
-    name: 'Nigeria',
-    currency: 'NGN',
-    symbol: '₦',
-    dialCode: '+234',
-    channelLabel: 'Bank Transfer',
-    minFiat: 1600,
-    defaultFiat: 16000,
-  };
-  const depQuickAmounts =
-    depCountry === 'NG'
-      ? [5000, 16000, 50000]
-      : [
-          activeCountryObj.minFiat,
-          activeCountryObj.defaultFiat,
-          Math.round(activeCountryObj.defaultFiat * 3),
-        ];
 
   const pageHeading =
     tab === 'overview'
@@ -1626,6 +1658,7 @@ function WalletAppInner() {
                     onChange={(nextCode) => {
                       setDepCountry(nextCode);
                       setDepResult(null);
+                      setDepError(null);
                       const match = countries.find((c) => c.code === nextCode);
                       if (match) setDepAmount(String(match.defaultFiat));
                     }}
@@ -1651,12 +1684,21 @@ function WalletAppInner() {
                   >
                     You pay
                   </label>
-                  <span className="fig text-[11px]" style={{ color: 'var(--color-muted)' }}>
+                  <span
+                    className="fig text-[11px]"
+                    style={{ color: depBelowMin ? 'var(--color-error)' : 'var(--color-muted)' }}
+                  >
                     Min {activeCountryObj.symbol}
-                    {activeCountryObj.minFiat.toLocaleString()}
+                    {effectiveDepMinFiat.toLocaleString()} (${effectiveDepMinUsd})
                   </span>
                 </div>
-                <div className="nogah-amount-well mt-1.5" style={{ minHeight: 54 }}>
+                <div
+                  className="nogah-amount-well mt-1.5"
+                  style={{
+                    minHeight: 54,
+                    borderColor: depBelowMin ? 'var(--color-error)' : undefined,
+                  }}
+                >
                   <span
                     className="shrink-0 text-base font-medium select-none"
                     style={{ color: 'var(--color-muted)' }}
@@ -1666,11 +1708,13 @@ function WalletAppInner() {
                   <input
                     id="dep-amount"
                     type="number"
-                    min={1}
+                    min={effectiveDepMinFiat}
+                    step="any"
                     value={depAmount}
                     onChange={(e) => {
                       setDepAmount(e.target.value);
                       setDepResult(null);
+                      setDepError(null);
                     }}
                     className="fig w-full min-w-0 bg-transparent text-2xl font-semibold focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                     style={{ color: 'var(--color-ink)' }}
@@ -1687,6 +1731,13 @@ function WalletAppInner() {
                   </span>
                 </div>
 
+                {depBelowMin ? (
+                  <p className="fig mt-1.5 text-xs font-medium" style={{ color: 'var(--color-error)' }}>
+                    Minimum deposit is {activeCountryObj.symbol}
+                    {effectiveDepMinFiat.toLocaleString()} (${effectiveDepMinUsd} via Switch).
+                  </p>
+                ) : null}
+
                 {/* Quick amount pills */}
                 <div className="mt-2.5 flex flex-wrap items-center gap-2">
                   {depQuickAmounts.map((preset) => {
@@ -1698,6 +1749,7 @@ function WalletAppInner() {
                         onClick={() => {
                           setDepAmount(String(preset));
                           setDepResult(null);
+                          setDepError(null);
                         }}
                         className="fig rounded-full border px-3.5 py-1 text-xs font-medium transition-colors cursor-pointer"
                         style={{
@@ -1779,7 +1831,7 @@ function WalletAppInner() {
                   </div>
                   <div className="flex items-center gap-3">
                     <div className="fig text-2xl font-semibold tracking-tight" style={{ color: 'var(--color-ink)' }}>
-                      {depQuote
+                      {depQuote && !depInvalidAmount
                         ? depQuote.destinationAmount.toFixed(2)
                         : '—'}
                     </div>
@@ -1847,7 +1899,11 @@ function WalletAppInner() {
                 <span>Rate locks when payment details are generated</span>
               </span>
 
-              <button type="submit" disabled={depBusy} className="coral-btn-ink shrink-0">
+              <button
+                type="submit"
+                disabled={depBusy || (Boolean(address) && depInvalidAmount)}
+                className="coral-btn-ink shrink-0"
+              >
                 {depBusy ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />

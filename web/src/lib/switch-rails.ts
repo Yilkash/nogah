@@ -16,22 +16,25 @@ export interface AfricanCountryRail {
   dialCode: string;
   channel: 'BANK' | 'MOBILEMONEY';
   channelLabel: string;
+  /** Switch per-corridor USD floor (verified live via GET /coverage?direction=ONRAMP). */
+  minUsd: number;
+  /** Reference fallback local-currency floor before live Switch rate loads. */
   minFiat: number;
   defaultFiat: number;
   approxRatePerUsd: number;
 }
 
 export const AFRICAN_RAILS: AfricanCountryRail[] = [
-  { code: 'NG', name: 'Nigeria', currency: 'NGN', symbol: '₦', dialCode: '+234', channel: 'BANK', channelLabel: 'Bank Transfer', minFiat: 1600, defaultFiat: 16000, approxRatePerUsd: 1500 },
-  { code: 'GH', name: 'Ghana', currency: 'GHS', symbol: '₵', dialCode: '+233', channel: 'MOBILEMONEY', channelLabel: 'MTN / Airtel MoMo', minFiat: 150, defaultFiat: 300, approxRatePerUsd: 15.2 },
-  { code: 'UG', name: 'Uganda', currency: 'UGX', symbol: 'USh', dialCode: '+256', channel: 'MOBILEMONEY', channelLabel: 'MTN / Airtel MoMo', minFiat: 45000, defaultFiat: 75000, approxRatePerUsd: 3680 },
-  { code: 'TZ', name: 'Tanzania', currency: 'TZS', symbol: 'TSh', dialCode: '+255', channel: 'MOBILEMONEY', channelLabel: 'Airtel / Tigo / HaloPesa', minFiat: 29000, defaultFiat: 52000, approxRatePerUsd: 2640 },
-  { code: 'RW', name: 'Rwanda', currency: 'RWF', symbol: 'RF', dialCode: '+250', channel: 'MOBILEMONEY', channelLabel: 'MTN / Airtel MoMo', minFiat: 15500, defaultFiat: 28000, approxRatePerUsd: 1390 },
-  { code: 'KE', name: 'Kenya', currency: 'KES', symbol: 'KSh', dialCode: '+254', channel: 'MOBILEMONEY', channelLabel: 'M-Pesa / Airtel', minFiat: 1350, defaultFiat: 2600, approxRatePerUsd: 129 },
-  { code: 'ZM', name: 'Zambia', currency: 'ZMW', symbol: 'ZK', dialCode: '+260', channel: 'MOBILEMONEY', channelLabel: 'MTN / Airtel / Zamtel', minFiat: 250, defaultFiat: 560, approxRatePerUsd: 27.5 },
-  { code: 'CI', name: "Côte d'Ivoire", currency: 'XOF', symbol: 'CFA', dialCode: '+225', channel: 'MOBILEMONEY', channelLabel: 'Orange / MTN / Moov', minFiat: 1000, defaultFiat: 6500, approxRatePerUsd: 615 },
-  { code: 'SN', name: 'Senegal', currency: 'XOF', symbol: 'CFA', dialCode: '+221', channel: 'MOBILEMONEY', channelLabel: 'Wave / Orange', minFiat: 6500, defaultFiat: 12500, approxRatePerUsd: 615 },
-  { code: 'BJ', name: 'Benin', currency: 'XOF', symbol: 'CFA', dialCode: '+229', channel: 'MOBILEMONEY', channelLabel: 'MTN / Moov MoMo', minFiat: 6500, defaultFiat: 12500, approxRatePerUsd: 615 },
+  { code: 'NG', name: 'Nigeria', currency: 'NGN', symbol: '₦', dialCode: '+234', channel: 'BANK', channelLabel: 'Bank Transfer', minUsd: 1, minFiat: 1500, defaultFiat: 16000, approxRatePerUsd: 1500 },
+  { code: 'GH', name: 'Ghana', currency: 'GHS', symbol: '₵', dialCode: '+233', channel: 'MOBILEMONEY', channelLabel: 'MTN / Airtel MoMo', minUsd: 10, minFiat: 152, defaultFiat: 300, approxRatePerUsd: 15.2 },
+  { code: 'UG', name: 'Uganda', currency: 'UGX', symbol: 'USh', dialCode: '+256', channel: 'MOBILEMONEY', channelLabel: 'MTN / Airtel MoMo', minUsd: 10, minFiat: 36800, defaultFiat: 75000, approxRatePerUsd: 3680 },
+  { code: 'TZ', name: 'Tanzania', currency: 'TZS', symbol: 'TSh', dialCode: '+255', channel: 'MOBILEMONEY', channelLabel: 'Airtel / Tigo / HaloPesa', minUsd: 10, minFiat: 26400, defaultFiat: 52000, approxRatePerUsd: 2640 },
+  { code: 'RW', name: 'Rwanda', currency: 'RWF', symbol: 'RF', dialCode: '+250', channel: 'MOBILEMONEY', channelLabel: 'MTN / Airtel MoMo', minUsd: 10, minFiat: 13900, defaultFiat: 28000, approxRatePerUsd: 1390 },
+  { code: 'KE', name: 'Kenya', currency: 'KES', symbol: 'KSh', dialCode: '+254', channel: 'MOBILEMONEY', channelLabel: 'M-Pesa / Airtel', minUsd: 10, minFiat: 1290, defaultFiat: 2600, approxRatePerUsd: 129 },
+  { code: 'ZM', name: 'Zambia', currency: 'ZMW', symbol: 'ZK', dialCode: '+260', channel: 'MOBILEMONEY', channelLabel: 'MTN / Airtel / Zamtel', minUsd: 10, minFiat: 275, defaultFiat: 560, approxRatePerUsd: 27.5 },
+  { code: 'CI', name: "Côte d'Ivoire", currency: 'XOF', symbol: 'CFA', dialCode: '+225', channel: 'MOBILEMONEY', channelLabel: 'Orange / MTN / Moov', minUsd: 1, minFiat: 620, defaultFiat: 6500, approxRatePerUsd: 615 },
+  { code: 'SN', name: 'Senegal', currency: 'XOF', symbol: 'CFA', dialCode: '+221', channel: 'MOBILEMONEY', channelLabel: 'Wave / Orange', minUsd: 10, minFiat: 6150, defaultFiat: 12500, approxRatePerUsd: 615 },
+  { code: 'BJ', name: 'Benin', currency: 'XOF', symbol: 'CFA', dialCode: '+229', channel: 'MOBILEMONEY', channelLabel: 'MTN / Moov MoMo', minUsd: 10, minFiat: 6150, defaultFiat: 12500, approxRatePerUsd: 615 },
 ];
 
 export const MOMO_PROVIDERS_FALLBACK: Record<string, Array<{ code: string; name: string }>> = {
@@ -101,6 +104,69 @@ const BLOCKED_NAME_WORDS =
 
 let cachedBanks: { list: Array<{ code: string; name: string }>; expiresAt: number } | null = null;
 let cachedXlmPrice: { usd: number; expiresAt: number } | null = null;
+let cachedOnrampCoverage: {
+  byCountryChannel: Map<string, number>;
+  expiresAt: number;
+} | null = null;
+
+function parseUsdFloor(raw: unknown): number | null {
+  if (typeof raw === 'number' && Number.isFinite(raw) && raw > 0) return raw;
+  if (typeof raw !== 'string') return null;
+  const cleaned = raw.replace(/[$,\s]/g, '');
+  if (!cleaned) return null;
+  const num = Number(cleaned);
+  return Number.isFinite(num) && num > 0 ? num : null;
+}
+
+/**
+ * Fetches live per-country on-ramp USD floors from Switch GET /coverage?direction=ONRAMP
+ * (cached 1h; falls back gracefully to rail.minUsd if offline).
+ */
+async function getSwitchOnrampMinUsd(rail: AfricanCountryRail): Promise<number> {
+  const key = `${rail.code}:${rail.channel}`;
+  const now = Date.now();
+  if (cachedOnrampCoverage && cachedOnrampCoverage.expiresAt > now) {
+    return cachedOnrampCoverage.byCountryChannel.get(key) ?? rail.minUsd;
+  }
+  if (!isSwitchConfigured()) {
+    return rail.minUsd;
+  }
+  try {
+    const rows = await callSwitch<
+      Array<{
+        country?: string;
+        payout_limit?: Record<string, { min?: unknown; max?: unknown } | string>;
+      }>
+    >('GET', '/coverage?direction=ONRAMP');
+    if (Array.isArray(rows) && rows.length > 0) {
+      const map = new Map<string, number>();
+      for (const row of rows) {
+        const country = (row.country || '').trim().toUpperCase();
+        if (!country || !row.payout_limit || typeof row.payout_limit !== 'object') continue;
+        for (const [channel, limits] of Object.entries(row.payout_limit)) {
+          if (!limits || typeof limits !== 'object') continue;
+          const usd = parseUsdFloor((limits as { min?: unknown }).min);
+          if (usd !== null) {
+            map.set(`${country}:${channel.toUpperCase()}`, usd);
+          }
+        }
+      }
+      if (map.size > 0) {
+        cachedOnrampCoverage = { byCountryChannel: map, expiresAt: now + 60 * 60_000 };
+        return map.get(key) ?? rail.minUsd;
+      }
+    }
+  } catch {
+    // Use cached or static corridor USD floor cleanly
+  }
+  return cachedOnrampCoverage?.byCountryChannel.get(key) ?? rail.minUsd;
+}
+
+export function computeMinFiat(minUsd: number, rate: number): number {
+  const safeUsd = Number.isFinite(minUsd) && minUsd > 0 ? minUsd : 1;
+  const safeRate = Number.isFinite(rate) && rate > 0 ? rate : 1500;
+  return Math.max(1, Math.ceil(safeUsd * safeRate));
+}
 
 export function getCountryRail(code?: string): AfricanCountryRail {
   const upper = (code || 'NG').trim().toUpperCase();
@@ -220,25 +286,35 @@ export async function getStellarFiatQuote(params: {
   let rate = rail.approxRatePerUsd;
   let rateLive = false;
 
-  if (live) {
-    try {
-      const endpoint = params.direction === 'onramp' ? '/onramp/rate' : '/offramp/rate';
-      const raw = await callSwitch<{ rate?: number }>('POST', endpoint, {
-        country: rail.code,
-        currency: rail.currency,
-        asset: settlementAsset,
-        channel: rail.channel,
-      });
-      if (raw.rate && Number.isFinite(Number(raw.rate)) && Number(raw.rate) > 0) {
-        rate = Number(raw.rate);
-        rateLive = true;
-      }
-    } catch {
-      // Fall back to reference corridor rate cleanly
-    }
+  const ratePromise = live
+    ? callSwitch<{ rate?: number }>(
+        'POST',
+        params.direction === 'onramp' ? '/onramp/rate' : '/offramp/rate',
+        {
+          country: rail.code,
+          currency: rail.currency,
+          asset: settlementAsset,
+          channel: rail.channel,
+        }
+      ).catch(() => null)
+    : Promise.resolve(null);
+
+  const minUsdPromise =
+    params.direction === 'onramp' ? getSwitchOnrampMinUsd(rail) : Promise.resolve(1);
+  const xlmUsdPromise = targetAsset === 'XLM' ? getLiveXlmUsdPrice() : Promise.resolve(1);
+
+  const [rawRate, minUsd, xlmUsd] = await Promise.all([
+    ratePromise,
+    minUsdPromise,
+    xlmUsdPromise,
+  ]);
+
+  if (rawRate?.rate && Number.isFinite(Number(rawRate.rate)) && Number(rawRate.rate) > 0) {
+    rate = Number(rawRate.rate);
+    rateLive = true;
   }
 
-  const xlmUsd = targetAsset === 'XLM' ? await getLiveXlmUsdPrice() : 1;
+  const minFiat = computeMinFiat(minUsd, rate);
 
   if (params.direction === 'onramp') {
     // Switch delivers Base USDC at live rate; 1Click routes Base USDC -> Stellar USDC/XLM (~0.15%–0.7% spread)
@@ -256,6 +332,8 @@ export async function getStellarFiatQuote(params: {
       currency: rail.currency,
       channel: rail.channelLabel,
       rate,
+      minUsd,
+      minFiat,
       xlmUsd,
       sourceAmount: params.amount,
       sourceCurrency: rail.currency,
@@ -280,6 +358,8 @@ export async function getStellarFiatQuote(params: {
     currency: rail.currency,
     channel: rail.channelLabel,
     rate,
+    minUsd,
+    minFiat,
     xlmUsd,
     sourceAmount: params.amount,
     sourceCurrency: targetAsset,
@@ -345,16 +425,8 @@ export async function initiateStellarOnramp(params: {
   const rail = getCountryRail(params.country);
   const targetAsset: StellarIntentAsset = params.targetAsset === 'XLM' ? 'XLM' : 'USDC';
 
-  if (!Number.isFinite(params.amount) || params.amount < rail.minFiat) {
-    throw new Error(
-      `Minimum deposit in ${rail.name} is ${rail.symbol}${rail.minFiat.toLocaleString()}.`
-    );
-  }
-  const maxLocal = rail.approxRatePerUsd * 25_000;
-  if (params.amount > maxLocal) {
-    throw new Error(
-      `Maximum single deposit in ${rail.name} is ${rail.symbol}${Math.round(maxLocal).toLocaleString()}.`
-    );
+  if (!Number.isFinite(params.amount) || params.amount <= 0) {
+    throw new Error('Enter a valid deposit amount greater than zero.');
   }
 
   let normalizedPhone = '';
@@ -384,8 +456,20 @@ export async function initiateStellarOnramp(params: {
     asset: targetAsset,
   });
 
+  if (params.amount < quote.minFiat) {
+    throw new Error(
+      `Minimum deposit in ${rail.name} is ${rail.symbol}${quote.minFiat.toLocaleString()} ($${quote.minUsd}).`
+    );
+  }
+  const maxLocal = quote.rate * 25_000;
+  if (params.amount > maxLocal) {
+    throw new Error(
+      `Maximum single deposit in ${rail.name} is ${rail.symbol}${Math.round(maxLocal).toLocaleString()}.`
+    );
+  }
+
   if (live) {
-    const estBaseUsdc = Math.max(1, Number((params.amount / quote.rate).toFixed(2)));
+    const estBaseUsdc = Math.max(1, Number((params.amount / quote.rate).toFixed(6)));
 
     // Step 1: Create live 1Click FLEX_INPUT intent (Base USDC -> user's Stellar Mainnet wallet)
     const intent = await quoteBaseUsdcToStellar({

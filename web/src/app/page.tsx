@@ -414,11 +414,11 @@ export default function HomePage() {
                     </thead>
                     <tbody className="divide-y" style={{ borderColor: 'var(--color-rule)' }}>
                       {[
-                        { c: 'Nigeria', r: '367 NUBAN banks', m: '₦1,600', s: 'Stellar USDC / XLM' },
-                        { c: 'Kenya', r: 'M-Pesa', m: 'KSh 1,350', s: 'Stellar USDC / XLM' },
-                        { c: 'Ghana', r: 'MTN MoMo', m: '₵150', s: 'Stellar USDC / XLM' },
-                        { c: "Côte d'Ivoire", r: 'Wave and Orange Money', m: '1,000 CFA', s: 'Stellar USDC / XLM' },
-                        { c: 'Senegal and Uganda', r: 'Mobile money', m: '~$10 eq.', s: 'Stellar USDC / XLM' },
+                        { c: 'Nigeria', r: '367 NUBAN banks', m: '$1 eq.', s: 'Stellar USDC / XLM' },
+                        { c: 'Kenya', r: 'M-Pesa', m: '$10 eq.', s: 'Stellar USDC / XLM' },
+                        { c: 'Ghana', r: 'MTN MoMo', m: '$10 eq.', s: 'Stellar USDC / XLM' },
+                        { c: "Côte d'Ivoire", r: 'Wave and Orange Money', m: '$1 eq.', s: 'Stellar USDC / XLM' },
+                        { c: 'Senegal and Uganda', r: 'Mobile money', m: '$10 eq.', s: 'Stellar USDC / XLM' },
                       ].map((row) => (
                         <tr key={row.c} style={{ borderColor: 'var(--color-rule)' }}>
                           <td className="py-3.5 font-medium" style={{ color: 'var(--color-print)' }}>

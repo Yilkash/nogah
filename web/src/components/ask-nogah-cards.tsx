@@ -29,16 +29,16 @@ import { shortKey } from '@/lib/stellar';
 
 // Client-safe country catalog matching web/src/lib/switch-rails.ts
 const CLIENT_RAILS = [
-  { code: 'NG', name: 'Nigeria', currency: 'NGN', symbol: '₦', channel: 'BANK' as const, channelLabel: 'Bank Transfer', defaultFiat: 16000, approxRatePerUsd: 1500 },
-  { code: 'GH', name: 'Ghana', currency: 'GHS', symbol: '₵', channel: 'MOBILEMONEY' as const, channelLabel: 'MTN / Airtel MoMo', defaultFiat: 300, approxRatePerUsd: 15.2 },
-  { code: 'KE', name: 'Kenya', currency: 'KES', symbol: 'KSh', channel: 'MOBILEMONEY' as const, channelLabel: 'M-Pesa / Airtel', defaultFiat: 2600, approxRatePerUsd: 129 },
-  { code: 'UG', name: 'Uganda', currency: 'UGX', symbol: 'USh', channel: 'MOBILEMONEY' as const, channelLabel: 'MTN / Airtel MoMo', defaultFiat: 75000, approxRatePerUsd: 3680 },
-  { code: 'TZ', name: 'Tanzania', currency: 'TZS', symbol: 'TSh', channel: 'MOBILEMONEY' as const, channelLabel: 'Airtel / Tigo / HaloPesa', defaultFiat: 52000, approxRatePerUsd: 2640 },
-  { code: 'RW', name: 'Rwanda', currency: 'RWF', symbol: 'RF', channel: 'MOBILEMONEY' as const, channelLabel: 'MTN / Airtel MoMo', defaultFiat: 28000, approxRatePerUsd: 1390 },
-  { code: 'ZM', name: 'Zambia', currency: 'ZMW', symbol: 'ZK', channel: 'MOBILEMONEY' as const, channelLabel: 'MTN / Airtel / Zamtel', defaultFiat: 560, approxRatePerUsd: 27.5 },
-  { code: 'CI', name: "Côte d'Ivoire", currency: 'XOF', symbol: 'CFA', channel: 'MOBILEMONEY' as const, channelLabel: 'Orange / MTN / Moov', defaultFiat: 6500, approxRatePerUsd: 615 },
-  { code: 'SN', name: 'Senegal', currency: 'XOF', symbol: 'CFA', channel: 'MOBILEMONEY' as const, channelLabel: 'Wave / Orange', defaultFiat: 12500, approxRatePerUsd: 615 },
-  { code: 'BJ', name: 'Benin', currency: 'XOF', symbol: 'CFA', channel: 'MOBILEMONEY' as const, channelLabel: 'MTN / Moov MoMo', defaultFiat: 12500, approxRatePerUsd: 615 },
+  { code: 'NG', name: 'Nigeria', currency: 'NGN', symbol: '₦', channel: 'BANK' as const, channelLabel: 'Bank Transfer', minUsd: 1, minFiat: 1500, defaultFiat: 16000, approxRatePerUsd: 1500 },
+  { code: 'GH', name: 'Ghana', currency: 'GHS', symbol: '₵', channel: 'MOBILEMONEY' as const, channelLabel: 'MTN / Airtel MoMo', minUsd: 10, minFiat: 152, defaultFiat: 300, approxRatePerUsd: 15.2 },
+  { code: 'KE', name: 'Kenya', currency: 'KES', symbol: 'KSh', channel: 'MOBILEMONEY' as const, channelLabel: 'M-Pesa / Airtel', minUsd: 10, minFiat: 1290, defaultFiat: 2600, approxRatePerUsd: 129 },
+  { code: 'UG', name: 'Uganda', currency: 'UGX', symbol: 'USh', channel: 'MOBILEMONEY' as const, channelLabel: 'MTN / Airtel MoMo', minUsd: 10, minFiat: 36800, defaultFiat: 75000, approxRatePerUsd: 3680 },
+  { code: 'TZ', name: 'Tanzania', currency: 'TZS', symbol: 'TSh', channel: 'MOBILEMONEY' as const, channelLabel: 'Airtel / Tigo / HaloPesa', minUsd: 10, minFiat: 26400, defaultFiat: 52000, approxRatePerUsd: 2640 },
+  { code: 'RW', name: 'Rwanda', currency: 'RWF', symbol: 'RF', channel: 'MOBILEMONEY' as const, channelLabel: 'MTN / Airtel MoMo', minUsd: 10, minFiat: 13900, defaultFiat: 28000, approxRatePerUsd: 1390 },
+  { code: 'ZM', name: 'Zambia', currency: 'ZMW', symbol: 'ZK', channel: 'MOBILEMONEY' as const, channelLabel: 'MTN / Airtel / Zamtel', minUsd: 10, minFiat: 275, defaultFiat: 560, approxRatePerUsd: 27.5 },
+  { code: 'CI', name: "Côte d'Ivoire", currency: 'XOF', symbol: 'CFA', channel: 'MOBILEMONEY' as const, channelLabel: 'Orange / MTN / Moov', minUsd: 1, minFiat: 620, defaultFiat: 6500, approxRatePerUsd: 615 },
+  { code: 'SN', name: 'Senegal', currency: 'XOF', symbol: 'CFA', channel: 'MOBILEMONEY' as const, channelLabel: 'Wave / Orange', minUsd: 10, minFiat: 6150, defaultFiat: 12500, approxRatePerUsd: 615 },
+  { code: 'BJ', name: 'Benin', currency: 'XOF', symbol: 'CFA', channel: 'MOBILEMONEY' as const, channelLabel: 'MTN / Moov MoMo', minUsd: 10, minFiat: 6150, defaultFiat: 12500, approxRatePerUsd: 615 },
 ] as const;
 
 // ---------------------------------------------------------------------------
@@ -712,11 +712,19 @@ export function InlineDepositCard({
   const [mobileNumber, setMobileNumber] = useState('');
   const [quoteOut, setQuoteOut] = useState<number | null>(null);
   const [quoteRate, setQuoteRate] = useState<number>(rail.approxRatePerUsd);
+  const [liveMinFiat, setLiveMinFiat] = useState<number | null>(null);
+  const [liveMinUsd, setLiveMinUsd] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [instructions, setInstructions] = useState<OnrampInstructions | null>(null);
   const [copiedAcct, setCopiedAcct] = useState(false);
   const [statusLabel, setStatusLabel] = useState<string | null>(null);
+
+  const effectiveMinFiat = liveMinFiat ?? rail.minFiat;
+  const effectiveMinUsd = liveMinUsd ?? rail.minUsd;
+  const amountNum = Number(amount);
+  const belowMin = Number.isFinite(amountNum) && amountNum > 0 && amountNum < effectiveMinFiat;
+  const invalidAmount = !Number.isFinite(amountNum) || amountNum < effectiveMinFiat;
 
   const countryOptions = useMemo(
     () =>
@@ -733,6 +741,8 @@ export function InlineDepositCard({
   useEffect(() => {
     setInstructions(null);
     setError(null);
+    setLiveMinFiat(null);
+    setLiveMinUsd(null);
     if (rail.channel !== 'MOBILEMONEY') {
       setProviders([]);
       setMobileNetwork('');
@@ -756,20 +766,21 @@ export function InlineDepositCard({
   // Live quote preview
   useEffect(() => {
     const amt = Number(amount);
-    if (!Number.isFinite(amt) || amt <= 0) {
-      setQuoteOut(null);
-      return;
-    }
+    const queryAmt = Number.isFinite(amt) && amt > 0 ? amt : rail.defaultFiat;
     let active = true;
     const timer = setTimeout(() => {
       fetch(
-        `/api/switch/quote?direction=onramp&country=${encodeURIComponent(rail.code)}&asset=${asset}&amount=${amt}`
+        `/api/switch/quote?direction=onramp&country=${encodeURIComponent(rail.code)}&asset=${asset}&amount=${queryAmt}`
       )
         .then((r) => r.json())
         .then((data) => {
           if (!active || !data.ok || !data.quote) return;
-          setQuoteOut(Number(data.quote.destinationAmount || 0));
+          setQuoteOut(
+            Number.isFinite(amt) && amt > 0 ? Number(data.quote.destinationAmount || 0) : null
+          );
           setQuoteRate(Number(data.quote.rate || rail.approxRatePerUsd));
+          if (Number(data.quote.minFiat) > 0) setLiveMinFiat(Number(data.quote.minFiat));
+          if (Number(data.quote.minUsd) > 0) setLiveMinUsd(Number(data.quote.minUsd));
         })
         .catch(() => {});
     }, 280);
@@ -777,12 +788,18 @@ export function InlineDepositCard({
       active = false;
       clearTimeout(timer);
     };
-  }, [amount, asset, rail.code, rail.approxRatePerUsd]);
+  }, [amount, asset, rail.code, rail.approxRatePerUsd, rail.defaultFiat]);
 
   async function handleGenerate(e: React.FormEvent) {
     e.preventDefault();
     if (!address) {
       setConnectModalOpen(true);
+      return;
+    }
+    if (invalidAmount) {
+      setError(
+        `Minimum deposit in ${rail.name} is ${rail.symbol}${effectiveMinFiat.toLocaleString()} ($${effectiveMinUsd}).`
+      );
       return;
     }
     setBusy(true);
@@ -883,10 +900,25 @@ export function InlineDepositCard({
           </div>
 
           <div className="grid gap-2.5 sm:grid-cols-2">
-            <div className="rounded-xl border px-3 py-2.5" style={{ borderColor: 'var(--color-rule)', background: 'var(--color-paper)' }}>
-              <span className="text-[11px] font-medium" style={{ color: 'var(--color-muted)' }}>
-                You pay ({rail.currency})
-              </span>
+            <div
+              className="rounded-xl border px-3 py-2.5"
+              style={{
+                borderColor: belowMin ? 'var(--color-error)' : 'var(--color-rule)',
+                background: 'var(--color-paper)',
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-medium" style={{ color: 'var(--color-muted)' }}>
+                  You pay ({rail.currency})
+                </span>
+                <span
+                  className="fig text-[10px]"
+                  style={{ color: belowMin ? 'var(--color-error)' : 'var(--color-muted)' }}
+                >
+                  Min {rail.symbol}
+                  {effectiveMinFiat.toLocaleString()} (${effectiveMinUsd})
+                </span>
+              </div>
               <div className="mt-1 flex items-center gap-1.5">
                 <span className="text-sm font-semibold" style={{ color: 'var(--color-muted)' }}>
                   {rail.symbol}
@@ -894,9 +926,12 @@ export function InlineDepositCard({
                 <input
                   type="number"
                   step="any"
-                  min={1}
+                  min={effectiveMinFiat}
                   value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
+                  onChange={(e) => {
+                    setAmount(e.target.value);
+                    setError(null);
+                  }}
                   className="fig w-full bg-transparent text-base font-semibold outline-none"
                   style={{ color: 'var(--color-ink)' }}
                   required
@@ -909,13 +944,22 @@ export function InlineDepositCard({
                 You receive on Stellar
               </span>
               <p className="fig mt-1 text-base font-semibold" style={{ color: 'var(--color-ink)' }}>
-                {quoteOut !== null ? `${quoteOut.toFixed(asset === 'XLM' ? 2 : 2)} ${asset}` : `— ${asset}`}
+                {quoteOut !== null && !invalidAmount
+                  ? `${quoteOut.toFixed(asset === 'XLM' ? 2 : 2)} ${asset}`
+                  : `— ${asset}`}
               </p>
               <p className="text-[10px]" style={{ color: 'var(--color-muted)' }}>
                 1 USD ≈ {rail.symbol}{quoteRate.toLocaleString('en-US', { maximumFractionDigits: 2 })}
               </p>
             </div>
           </div>
+
+          {belowMin ? (
+            <p className="fig text-xs font-medium" style={{ color: 'var(--color-error)' }}>
+              Minimum deposit is {rail.symbol}
+              {effectiveMinFiat.toLocaleString()} (${effectiveMinUsd} via Switch).
+            </p>
+          ) : null}
 
           {rail.channel === 'MOBILEMONEY' ? (
             <div className="grid gap-2.5 sm:grid-cols-2">
@@ -947,14 +991,14 @@ export function InlineDepositCard({
           ) : null}
 
           {error ? (
-            <p className="text-xs font-medium" style={{ color: 'var(--color-danger)' }}>
+            <p className="text-xs font-medium" style={{ color: 'var(--color-error)' }}>
               {error}
             </p>
           ) : null}
 
           <button
             type="submit"
-            disabled={busy}
+            disabled={busy || (Boolean(address) && invalidAmount)}
             className="coral-btn-ink w-full justify-center"
           >
             {busy ? (
