@@ -51,6 +51,34 @@ interface CountryRail {
   minUsd?: number;
   minFiat: number;
   defaultFiat: number;
+  phonePlaceholder?: string;
+}
+
+const LIVE_DEPOSIT_COUNTRIES = new Set(['NG', 'GH', 'TZ', 'RW']);
+
+const CLIENT_MOMO_PHONE_RULES: Record<
+  string,
+  { dialDigits: string; nationalRegex: RegExp; example: string }
+> = {
+  GH: { dialDigits: '233', nationalRegex: /^[25]\d{8}$/, example: '0241234567 or +233241234567' },
+  TZ: { dialDigits: '255', nationalRegex: /^[67]\d{8}$/, example: '0781234567 or +255781234567' },
+  RW: { dialDigits: '250', nationalRegex: /^7\d{8}$/, example: '0781234567 or +250781234567' },
+};
+
+function validateClientMomoPhone(countryCode: string, rawInput: string): string | null {
+  const rule = CLIENT_MOMO_PHONE_RULES[countryCode];
+  if (!rule) return null;
+  const cleaned = rawInput.replace(/[\s\-()]/g, '').trim();
+  if (!cleaned) return null;
+  let national = cleaned.replace(/^\+/, '');
+  if (national.startsWith(rule.dialDigits)) {
+    national = national.slice(rule.dialDigits.length);
+  }
+  national = national.replace(/^0+/, '');
+  if (!rule.nationalRegex.test(national)) {
+    return `Enter a valid number (e.g. ${rule.example}).`;
+  }
+  return null;
 }
 
 interface DepositInstructions {
@@ -169,7 +197,8 @@ function WalletAppInner() {
   } = useStellarWallet();
 
   const initialTabParam = searchParams.get('tab');
-  const initialCountryParam = (searchParams.get('country') || '').toUpperCase();
+  const rawCountryParam = (searchParams.get('country') || '').toUpperCase();
+  const initialCountryParam = LIVE_DEPOSIT_COUNTRIES.has(rawCountryParam) ? rawCountryParam : '';
   const initialAmountParam = searchParams.get('amount') || '';
 
   const [tab, setTab] = useState<WalletTab>(() => {
@@ -709,6 +738,11 @@ function WalletAppInner() {
   const depBelowMin =
     Number.isFinite(depAmountNum) && depAmountNum > 0 && depAmountNum < effectiveDepMinFiat;
   const depInvalidAmount = !Number.isFinite(depAmountNum) || depAmountNum < effectiveDepMinFiat;
+  const depMomoPhoneError =
+    depCountry !== 'NG' ? validateClientMomoPhone(depCountry, depMobileNumber) : null;
+  const depInvalidMomo =
+    depCountry !== 'NG' &&
+    (!depMobileNumber.trim() || Boolean(depMomoPhoneError));
   const depQuickAmounts =
     depCountry === 'NG'
       ? [effectiveDepMinFiat, 5000, 16000, 50000]
@@ -729,6 +763,18 @@ function WalletAppInner() {
         `Minimum deposit in ${activeCountryObj.name} is ${activeCountryObj.symbol}${effectiveDepMinFiat.toLocaleString()} ($${effectiveDepMinUsd}).`
       );
       return;
+    }
+    if (depCountry !== 'NG') {
+      if (!depMobileNumber.trim()) {
+        setDepError(
+          `Enter your ${activeCountryObj.name} ${activeCountryObj.channelLabel} phone number.`
+        );
+        return;
+      }
+      if (depMomoPhoneError) {
+        setDepError(depMomoPhoneError);
+        return;
+      }
     }
     stopDepPolling();
     setDepBusy(true);
@@ -1877,7 +1923,7 @@ function WalletAppInner() {
             <div className="p-6 sm:p-7 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="font-display text-base font-semibold" style={{ color: 'var(--color-ink)' }}>
-                  Bank &amp; Mobile Money (10 countries)
+                  Bank &amp; Mobile Money
                 </h2>
                 <div className="coral-groove" role="group" aria-label="Network mode">
                   {(
@@ -2034,7 +2080,7 @@ function WalletAppInner() {
                     Country &amp; payment rail
                   </label>
                   <span className="text-[11px]" style={{ color: 'var(--color-muted)' }}>
-                    10 live African markets
+                    4 live African markets
                   </span>
                 </div>
                 <div className="mt-1.5">
@@ -2046,6 +2092,7 @@ function WalletAppInner() {
                     searchable
                     onChange={(nextCode) => {
                       setDepCountry(nextCode);
+                      setDepMobileNumber('');
                       setDepResult(null);
                       setDepError(null);
                       const match = countries.find((c) => c.code === nextCode);
@@ -2197,10 +2244,20 @@ function WalletAppInner() {
                       onChange={(e) => {
                         setDepMobileNumber(e.target.value);
                         setDepResult(null);
+                        setDepError(null);
                       }}
-                      placeholder={`${activeCountryObj.dialCode || '+233'}712345678`}
+                      placeholder={
+                        activeCountryObj.phonePlaceholder ||
+                        `${activeCountryObj.dialCode || '+233'}241234567`
+                      }
                       className="coral-input fig mt-1.5"
+                      style={depMomoPhoneError ? { borderColor: 'var(--color-error)' } : undefined}
                     />
+                    {depMomoPhoneError ? (
+                      <p className="mt-1 text-[11px] font-medium" style={{ color: 'var(--color-error)' }}>
+                        {depMomoPhoneError}
+                      </p>
+                    ) : null}
                   </div>
                 </div>
               ) : null}
@@ -2290,7 +2347,7 @@ function WalletAppInner() {
 
               <button
                 type="submit"
-                disabled={depBusy || (Boolean(address) && depInvalidAmount)}
+                disabled={depBusy || (Boolean(address) && (depInvalidAmount || depInvalidMomo))}
                 className="coral-btn-ink shrink-0"
               >
                 {depBusy ? (

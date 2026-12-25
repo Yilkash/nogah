@@ -22,64 +22,78 @@ export interface AfricanCountryRail {
   minFiat: number;
   defaultFiat: number;
   approxRatePerUsd: number;
+  /** Example local Mobile Money phone number for form placeholders & validation errors. */
+  phonePlaceholder?: string;
 }
 
+/**
+ * Live-verified Switch on-ramp corridors only.
+ * Verified end-to-end against POST /onramp/initiate (2026-12-25):
+ *   - NG (Bank Transfer): live verified ($1 min)
+ *   - GH (MTN MoMo):      live verified ($10 min)
+ *   - TZ (Airtel Money):  live verified ($10 min)
+ *   - RW (MTN MoMo):      live verified ($10 min)
+ */
 export const AFRICAN_RAILS: AfricanCountryRail[] = [
   { code: 'NG', name: 'Nigeria', currency: 'NGN', symbol: '₦', dialCode: '+234', channel: 'BANK', channelLabel: 'Bank Transfer', minUsd: 1, minFiat: 1500, defaultFiat: 16000, approxRatePerUsd: 1500 },
-  { code: 'GH', name: 'Ghana', currency: 'GHS', symbol: '₵', dialCode: '+233', channel: 'MOBILEMONEY', channelLabel: 'MTN / Airtel MoMo', minUsd: 10, minFiat: 152, defaultFiat: 300, approxRatePerUsd: 15.2 },
-  { code: 'UG', name: 'Uganda', currency: 'UGX', symbol: 'USh', dialCode: '+256', channel: 'MOBILEMONEY', channelLabel: 'MTN / Airtel MoMo', minUsd: 10, minFiat: 36800, defaultFiat: 75000, approxRatePerUsd: 3680 },
-  { code: 'TZ', name: 'Tanzania', currency: 'TZS', symbol: 'TSh', dialCode: '+255', channel: 'MOBILEMONEY', channelLabel: 'Airtel / Tigo / HaloPesa', minUsd: 10, minFiat: 26400, defaultFiat: 52000, approxRatePerUsd: 2640 },
-  { code: 'RW', name: 'Rwanda', currency: 'RWF', symbol: 'RF', dialCode: '+250', channel: 'MOBILEMONEY', channelLabel: 'MTN / Airtel MoMo', minUsd: 10, minFiat: 13900, defaultFiat: 28000, approxRatePerUsd: 1390 },
-  { code: 'KE', name: 'Kenya', currency: 'KES', symbol: 'KSh', dialCode: '+254', channel: 'MOBILEMONEY', channelLabel: 'M-Pesa / Airtel', minUsd: 10, minFiat: 1290, defaultFiat: 2600, approxRatePerUsd: 129 },
-  { code: 'ZM', name: 'Zambia', currency: 'ZMW', symbol: 'ZK', dialCode: '+260', channel: 'MOBILEMONEY', channelLabel: 'MTN / Airtel / Zamtel', minUsd: 10, minFiat: 275, defaultFiat: 560, approxRatePerUsd: 27.5 },
-  { code: 'CI', name: "Côte d'Ivoire", currency: 'XOF', symbol: 'CFA', dialCode: '+225', channel: 'MOBILEMONEY', channelLabel: 'Orange / MTN / Moov', minUsd: 1, minFiat: 620, defaultFiat: 6500, approxRatePerUsd: 615 },
-  { code: 'SN', name: 'Senegal', currency: 'XOF', symbol: 'CFA', dialCode: '+221', channel: 'MOBILEMONEY', channelLabel: 'Wave / Orange', minUsd: 10, minFiat: 6150, defaultFiat: 12500, approxRatePerUsd: 615 },
-  { code: 'BJ', name: 'Benin', currency: 'XOF', symbol: 'CFA', dialCode: '+229', channel: 'MOBILEMONEY', channelLabel: 'MTN / Moov MoMo', minUsd: 10, minFiat: 6150, defaultFiat: 12500, approxRatePerUsd: 615 },
+  { code: 'GH', name: 'Ghana', currency: 'GHS', symbol: '₵', dialCode: '+233', channel: 'MOBILEMONEY', channelLabel: 'MTN MoMo', minUsd: 10, minFiat: 130, defaultFiat: 250, approxRatePerUsd: 12.8, phonePlaceholder: '0241234567' },
+  { code: 'TZ', name: 'Tanzania', currency: 'TZS', symbol: 'TSh', dialCode: '+255', channel: 'MOBILEMONEY', channelLabel: 'Airtel Money', minUsd: 10, minFiat: 26400, defaultFiat: 35000, approxRatePerUsd: 2640, phonePlaceholder: '0781234567' },
+  { code: 'RW', name: 'Rwanda', currency: 'RWF', symbol: 'RF', dialCode: '+250', channel: 'MOBILEMONEY', channelLabel: 'MTN MoMo', minUsd: 10, minFiat: 14500, defaultFiat: 20000, approxRatePerUsd: 1450, phonePlaceholder: '0781234567' },
 ];
 
 export const MOMO_PROVIDERS_FALLBACK: Record<string, Array<{ code: string; name: string }>> = {
-  GH: [
-    { code: 'MTN', name: 'MTN' },
-    { code: 'AIRTEL', name: 'AirtelTigo' },
-    { code: 'VODAFONE', name: 'Vodafone Cash' },
-  ],
-  UG: [
-    { code: 'MTN', name: 'MTN MoMo' },
-    { code: 'AIRTEL', name: 'Airtel Money' },
-  ],
-  TZ: [
-    { code: 'AIRTEL', name: 'Airtel Money' },
-    { code: 'TIGO', name: 'Tigo Pesa' },
-    { code: 'HALOPESA', name: 'HaloPesa' },
-    { code: 'VODAFONE', name: 'M-Pesa (Vodacom)' },
-  ],
-  RW: [
-    { code: 'MTN', name: 'MTN MoMo' },
-    { code: 'AIRTEL', name: 'Airtel Money' },
-  ],
-  KE: [
-    { code: 'MPESA', name: 'M-Pesa' },
-    { code: 'AIRTEL', name: 'Airtel Money' },
-  ],
-  ZM: [
-    { code: 'MTN', name: 'MTN MoMo' },
-    { code: 'AIRTEL', name: 'Airtel Money' },
-    { code: 'ZAMTEL', name: 'Zamtel Kwacha' },
-  ],
-  CI: [
-    { code: 'ORANGE', name: 'Orange Money' },
-    { code: 'MTN', name: 'MTN MoMo' },
-    { code: 'MOOV', name: 'Moov Money' },
-  ],
-  SN: [
-    { code: 'WAVE', name: 'Wave' },
-    { code: 'ORANGE', name: 'Orange Money' },
-  ],
-  BJ: [
-    { code: 'MTN', name: 'MTN MoMo' },
-    { code: 'MOOV', name: 'Moov Money' },
-  ],
+  GH: [{ code: 'MTN', name: 'MTN MoMo' }],
+  TZ: [{ code: 'AIRTEL', name: 'Airtel Money' }],
+  RW: [{ code: 'MTN', name: 'MTN MoMo' }],
 };
+
+const MOMO_PHONE_RULES: Record<
+  string,
+  { dialDigits: string; nationalRegex: RegExp; example: string }
+> = {
+  GH: { dialDigits: '233', nationalRegex: /^[25]\d{8}$/, example: '0241234567 or +233241234567' },
+  TZ: { dialDigits: '255', nationalRegex: /^[67]\d{8}$/, example: '0781234567 or +255781234567' },
+  RW: { dialDigits: '250', nationalRegex: /^7\d{8}$/, example: '0781234567 or +250781234567' },
+};
+
+export function normalizeMobileMoneyPhone(
+  countryCode: string,
+  rawInput: string
+): { ok: true; e164: string } | { ok: false; error: string } {
+  const rail = getCountryRail(countryCode);
+  const rule = MOMO_PHONE_RULES[rail.code];
+  const cleaned = (rawInput || '').replace(/[\s\-()]/g, '').trim();
+  if (!cleaned) {
+    return {
+      ok: false,
+      error: `Enter your ${rail.name} ${rail.channelLabel} number (e.g. ${rule?.example || `${rail.dialCode}…`}).`,
+    };
+  }
+  if (!rule) {
+    const digits = cleaned.replace(/[^\d+]/g, '');
+    if (digits.replace(/\D/g, '').length < 8) {
+      return { ok: false, error: `Enter a valid ${rail.name} Mobile Money phone number.` };
+    }
+    return {
+      ok: true,
+      e164: digits.startsWith('+') ? digits : `${rail.dialCode}${digits.replace(/^0+/, '')}`,
+    };
+  }
+
+  let national = cleaned.replace(/^\+/, '');
+  if (national.startsWith(rule.dialDigits)) {
+    national = national.slice(rule.dialDigits.length);
+  }
+  national = national.replace(/^0+/, '');
+
+  if (!rule.nationalRegex.test(national)) {
+    return {
+      ok: false,
+      error: `Enter a valid ${rail.name} ${rail.channelLabel} number (e.g. ${rule.example}).`,
+    };
+  }
+  return { ok: true, e164: `+${rule.dialDigits}${national}` };
+}
 
 export const NIGERIAN_BANKS_FALLBACK = [
   { code: '000013', name: 'Guaranty Trust Bank (GTBank)' },
@@ -381,14 +395,20 @@ export async function getMobileMoneyProviders(
   countryCode: string
 ): Promise<{ live: boolean; providers: Array<{ code: string; name: string }> }> {
   const code = (countryCode || 'GH').trim().toUpperCase();
-  const fallback = MOMO_PROVIDERS_FALLBACK[code] || [];
+  const verified = MOMO_PROVIDERS_FALLBACK[code] || [];
+  if (verified.length === 0) {
+    return { live: false, providers: [] };
+  }
+  const allowedCodes = new Set(verified.map((p) => p.code.toUpperCase()));
+  const friendlyNames = new Map(verified.map((p) => [p.code.toUpperCase(), p.name]));
+
   const now = Date.now();
   const cached = cachedProviders.get(code);
   if (cached && cached.expiresAt > now) {
     return { live: true, providers: cached.list };
   }
   if (!isSwitchConfigured()) {
-    return { live: false, providers: fallback };
+    return { live: false, providers: verified };
   }
   try {
     const list = await callSwitch<Array<{ code?: string; name?: string }>>(
@@ -397,17 +417,23 @@ export async function getMobileMoneyProviders(
     );
     if (Array.isArray(list) && list.length > 0) {
       const normalized = list
-        .filter((i) => i.code && i.name)
-        .map((i) => ({ code: String(i.code).trim(), name: String(i.name).trim() }));
+        .filter((i) => i.code && allowedCodes.has(String(i.code).trim().toUpperCase()))
+        .map((i) => {
+          const upper = String(i.code).trim().toUpperCase();
+          return {
+            code: upper,
+            name: friendlyNames.get(upper) || String(i.name || upper).trim(),
+          };
+        });
       if (normalized.length > 0) {
         cachedProviders.set(code, { list: normalized, expiresAt: now + 10 * 60_000 });
         return { live: true, providers: normalized };
       }
     }
   } catch {
-    // Use fallback cleanly
+    // Use verified fallback cleanly
   }
-  return { live: false, providers: fallback };
+  return { live: false, providers: verified };
 }
 
 export async function initiateStellarOnramp(params: {
@@ -422,7 +448,14 @@ export async function initiateStellarOnramp(params: {
   if (!isStellarPublicKey(params.stellarAddress)) {
     throw new Error('A valid Stellar Mainnet public key (G…) is required to settle funds.');
   }
-  const rail = getCountryRail(params.country);
+  const requestedCode = (params.country || 'NG').trim().toUpperCase();
+  const matchedRail = AFRICAN_RAILS.find((c) => c.code === requestedCode);
+  if (!matchedRail) {
+    throw new Error(
+      `Deposits are currently live in Nigeria (NG), Ghana (GH), Tanzania (TZ), and Rwanda (RW).`
+    );
+  }
+  const rail = matchedRail;
   const targetAsset: StellarIntentAsset = params.targetAsset === 'XLM' ? 'XLM' : 'USDC';
 
   if (!Number.isFinite(params.amount) || params.amount <= 0) {
@@ -432,19 +465,18 @@ export async function initiateStellarOnramp(params: {
   let normalizedPhone = '';
   let normalizedNetwork = '';
   if (rail.channel === 'MOBILEMONEY') {
-    normalizedNetwork = (params.mobileNetwork || '').trim().toUpperCase();
-    const rawPhone = (params.mobileNumber || '').replace(/[^\d+]/g, '').trim();
-    if (!normalizedNetwork) {
-      throw new Error(`Select a Mobile Money network for ${rail.name} (e.g. MTN, Airtel).`);
-    }
-    if (!rawPhone || rawPhone.replace(/\D/g, '').length < 8) {
+    const verifiedProviders = MOMO_PROVIDERS_FALLBACK[rail.code] || [];
+    normalizedNetwork = (params.mobileNetwork || verifiedProviders[0]?.code || '').trim().toUpperCase();
+    if (!verifiedProviders.some((p) => p.code === normalizedNetwork)) {
       throw new Error(
-        `Enter your ${rail.name} Mobile Money phone number (e.g. ${rail.dialCode}…).`
+        `Select a supported Mobile Money network for ${rail.name} (${verifiedProviders.map((p) => p.name).join(', ')}).`
       );
     }
-    normalizedPhone = rawPhone.startsWith('+')
-      ? rawPhone
-      : `${rail.dialCode}${rawPhone.replace(/^0+/, '')}`;
+    const phoneCheck = normalizeMobileMoneyPhone(rail.code, params.mobileNumber || '');
+    if (!phoneCheck.ok) {
+      throw new Error(phoneCheck.error);
+    }
+    normalizedPhone = phoneCheck.e164;
   }
 
   const reference = randomUUID();

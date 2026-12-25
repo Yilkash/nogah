@@ -432,7 +432,7 @@ function buildFallbackDecision(
   }
 
   return empty(
-    'I can help with Nogah payments on Stellar, deposits from 10 African countries, Nigerian bank withdrawals, live rates, and invoice checks. Tap an option below or tell me what to pay.',
+    'I can help with Nogah payments on Stellar, deposits from Nigeria, Ghana, Tanzania, and Rwanda, Nigerian bank withdrawals, live rates, and invoice checks. Tap an option below or tell me what to pay.',
     'capabilities'
   );
 }

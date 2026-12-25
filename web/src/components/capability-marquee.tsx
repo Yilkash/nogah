@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 
 const ITEMS = [
-  { icon: Globe, label: '10 African corridors · Bank & MoMo', tag: 'Live' },
+  { icon: Globe, label: '4 live African markets · Bank & MoMo', tag: 'Live' },
   { icon: Building2, label: '367 Nigerian banks · Direct payouts', tag: 'Live' },
   { icon: Coins, label: 'Native Circle USDC on Stellar Mainnet' },
   { icon: Zap, label: '~5s Stellar ledger finality' },

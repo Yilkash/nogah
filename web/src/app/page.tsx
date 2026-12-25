@@ -35,9 +35,9 @@ interface PayeeResult {
 
 const CORRIDORS = [
   { code: 'NG', currency: 'NGN', label: 'NGN — Nigeria', symbol: '₦', bank: 'GTBank Nigeria', amount: 16000 },
-  { code: 'KE', currency: 'KES', label: 'KES — Kenya', symbol: 'KSh ', bank: 'M-Pesa Kenya', amount: 2600 },
-  { code: 'GH', currency: 'GHS', label: 'GHS — Ghana', symbol: '₵', bank: 'MTN MoMo Ghana', amount: 300 },
-  { code: 'CI', currency: 'XOF', label: "XOF — Côte d'Ivoire", symbol: 'CFA ', bank: 'Wave Abidjan', amount: 6500 },
+  { code: 'GH', currency: 'GHS', label: 'GHS — Ghana', symbol: '₵', bank: 'MTN MoMo Ghana', amount: 250 },
+  { code: 'TZ', currency: 'TZS', label: 'TZS — Tanzania', symbol: 'TSh ', bank: 'Airtel Money Tanzania', amount: 35000 },
+  { code: 'RW', currency: 'RWF', label: 'RWF — Rwanda', symbol: 'RF ', bank: 'MTN MoMo Rwanda', amount: 20000 },
 ];
 
 const FLOW_STOPS = [
@@ -415,10 +415,9 @@ export default function HomePage() {
                     <tbody className="divide-y" style={{ borderColor: 'var(--color-rule)' }}>
                       {[
                         { c: 'Nigeria', r: '367 NUBAN banks', m: '$1 eq.', s: 'Stellar USDC / XLM' },
-                        { c: 'Kenya', r: 'M-Pesa', m: '$10 eq.', s: 'Stellar USDC / XLM' },
                         { c: 'Ghana', r: 'MTN MoMo', m: '$10 eq.', s: 'Stellar USDC / XLM' },
-                        { c: "Côte d'Ivoire", r: 'Wave and Orange Money', m: '$1 eq.', s: 'Stellar USDC / XLM' },
-                        { c: 'Senegal and Uganda', r: 'Mobile money', m: '$10 eq.', s: 'Stellar USDC / XLM' },
+                        { c: 'Tanzania', r: 'Airtel Money', m: '$10 eq.', s: 'Stellar USDC / XLM' },
+                        { c: 'Rwanda', r: 'MTN MoMo', m: '$10 eq.', s: 'Stellar USDC / XLM' },
                       ].map((row) => (
                         <tr key={row.c} style={{ borderColor: 'var(--color-rule)' }}>
                           <td className="py-3.5 font-medium" style={{ color: 'var(--color-print)' }}>

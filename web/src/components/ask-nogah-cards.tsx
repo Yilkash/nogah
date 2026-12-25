@@ -27,18 +27,12 @@ import type { NogahChatCard } from '@/app/api/ai/chat/route';
 import type { FileReadingResult, ProtectResult } from '@/lib/openserv-ai';
 import { shortKey } from '@/lib/stellar';
 
-// Client-safe country catalog matching web/src/lib/switch-rails.ts
+// Client-safe live-verified country catalog matching web/src/lib/switch-rails.ts
 const CLIENT_RAILS = [
-  { code: 'NG', name: 'Nigeria', currency: 'NGN', symbol: '₦', channel: 'BANK' as const, channelLabel: 'Bank Transfer', minUsd: 1, minFiat: 1500, defaultFiat: 16000, approxRatePerUsd: 1500 },
-  { code: 'GH', name: 'Ghana', currency: 'GHS', symbol: '₵', channel: 'MOBILEMONEY' as const, channelLabel: 'MTN / Airtel MoMo', minUsd: 10, minFiat: 152, defaultFiat: 300, approxRatePerUsd: 15.2 },
-  { code: 'KE', name: 'Kenya', currency: 'KES', symbol: 'KSh', channel: 'MOBILEMONEY' as const, channelLabel: 'M-Pesa / Airtel', minUsd: 10, minFiat: 1290, defaultFiat: 2600, approxRatePerUsd: 129 },
-  { code: 'UG', name: 'Uganda', currency: 'UGX', symbol: 'USh', channel: 'MOBILEMONEY' as const, channelLabel: 'MTN / Airtel MoMo', minUsd: 10, minFiat: 36800, defaultFiat: 75000, approxRatePerUsd: 3680 },
-  { code: 'TZ', name: 'Tanzania', currency: 'TZS', symbol: 'TSh', channel: 'MOBILEMONEY' as const, channelLabel: 'Airtel / Tigo / HaloPesa', minUsd: 10, minFiat: 26400, defaultFiat: 52000, approxRatePerUsd: 2640 },
-  { code: 'RW', name: 'Rwanda', currency: 'RWF', symbol: 'RF', channel: 'MOBILEMONEY' as const, channelLabel: 'MTN / Airtel MoMo', minUsd: 10, minFiat: 13900, defaultFiat: 28000, approxRatePerUsd: 1390 },
-  { code: 'ZM', name: 'Zambia', currency: 'ZMW', symbol: 'ZK', channel: 'MOBILEMONEY' as const, channelLabel: 'MTN / Airtel / Zamtel', minUsd: 10, minFiat: 275, defaultFiat: 560, approxRatePerUsd: 27.5 },
-  { code: 'CI', name: "Côte d'Ivoire", currency: 'XOF', symbol: 'CFA', channel: 'MOBILEMONEY' as const, channelLabel: 'Orange / MTN / Moov', minUsd: 1, minFiat: 620, defaultFiat: 6500, approxRatePerUsd: 615 },
-  { code: 'SN', name: 'Senegal', currency: 'XOF', symbol: 'CFA', channel: 'MOBILEMONEY' as const, channelLabel: 'Wave / Orange', minUsd: 10, minFiat: 6150, defaultFiat: 12500, approxRatePerUsd: 615 },
-  { code: 'BJ', name: 'Benin', currency: 'XOF', symbol: 'CFA', channel: 'MOBILEMONEY' as const, channelLabel: 'MTN / Moov MoMo', minUsd: 10, minFiat: 6150, defaultFiat: 12500, approxRatePerUsd: 615 },
+  { code: 'NG', name: 'Nigeria', currency: 'NGN', symbol: '₦', channel: 'BANK' as const, channelLabel: 'Bank Transfer', minUsd: 1, minFiat: 1500, defaultFiat: 16000, approxRatePerUsd: 1500, phonePlaceholder: '' },
+  { code: 'GH', name: 'Ghana', currency: 'GHS', symbol: '₵', channel: 'MOBILEMONEY' as const, channelLabel: 'MTN MoMo', minUsd: 10, minFiat: 130, defaultFiat: 250, approxRatePerUsd: 12.8, phonePlaceholder: '0241234567' },
+  { code: 'TZ', name: 'Tanzania', currency: 'TZS', symbol: 'TSh', channel: 'MOBILEMONEY' as const, channelLabel: 'Airtel Money', minUsd: 10, minFiat: 26400, defaultFiat: 35000, approxRatePerUsd: 2640, phonePlaceholder: '0781234567' },
+  { code: 'RW', name: 'Rwanda', currency: 'RWF', symbol: 'RF', channel: 'MOBILEMONEY' as const, channelLabel: 'MTN MoMo', minUsd: 10, minFiat: 14500, defaultFiat: 20000, approxRatePerUsd: 1450, phonePlaceholder: '0781234567' },
 ] as const;
 
 // ---------------------------------------------------------------------------
@@ -393,7 +387,7 @@ export function CapabilitiesCard({
     {
       icon: PlusCircle,
       title: 'Deposit funds',
-      detail: '10 African banks & MoMo',
+      detail: '4 African markets · Bank & MoMo',
       prompt: 'I want to deposit',
     },
     {
@@ -982,7 +976,7 @@ export function InlineDepositCard({
                   type="tel"
                   value={mobileNumber}
                   onChange={(e) => setMobileNumber(e.target.value)}
-                  placeholder="e.g. 0241234567"
+                  placeholder={`e.g. ${rail.phonePlaceholder || '0241234567'}`}
                   className="coral-input w-full"
                   required
                 />
