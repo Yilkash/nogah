@@ -901,7 +901,6 @@ function CheckoutInner() {
                           id="pay-country"
                           ariaLabel="Country and payment rail"
                           value={country}
-                          searchable
                           minHeight={48}
                           onChange={(nextCode) => {
                             setCountry(nextCode);
