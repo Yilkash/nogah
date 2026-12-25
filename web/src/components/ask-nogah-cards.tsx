@@ -226,8 +226,8 @@ export function PendingAttachmentBar({
             : !state.reading
               ? 'Reading invoice & checking for hidden text…'
               : state.reading.hiddenText.length > 0
-                ? `Hidden text detected (${state.reading.seconds}s) — Nogah Protect will inspect it.`
-                : `Read by OpenServ Reasoning (${state.reading.seconds}s). Ready to send.`}
+                ? 'Hidden text detected — Nogah Protect will inspect it.'
+                : 'Invoice scanned and ready to send.'}
         </p>
       </div>
       {!state.reading && !state.error ? (
@@ -267,7 +267,7 @@ export function SentAttachmentView({
         <FileText className="h-3.5 w-3.5 shrink-0" />
         <span className="truncate">{file.name}</span>
       </div>
-      <p className="text-[11px] opacity-80">Read by OpenServ Reasoning</p>
+      <p className="text-[11px] opacity-80">Invoice attached</p>
       {file.hidden.length > 0 ? (
         <p className="rounded-lg bg-red-600 px-2.5 py-1.5 text-[11px] font-medium text-white">
           ⚠ Hidden text found: “{file.hidden[0].replace(/ \[[a-z ]+\]$/, '').slice(0, 140)}”
@@ -374,11 +374,6 @@ export function NogahProtectBanner({ protect }: { protect: ProtectResult }) {
           {showAll ? 'Show less' : `See all reasons (${sorted.length})`}
         </button>
       ) : null}
-      <p className="pt-0.5 text-[11px]" style={{ color: 'var(--color-muted)' }}>
-        {protect.source === 'openserv'
-          ? `Powered by OpenServ Reasoning (${protect.model})${protect.seconds ? ` · ${protect.seconds}s` : ''}`
-          : 'Deterministic Soroban safety check'}
-      </p>
     </div>
   );
 }

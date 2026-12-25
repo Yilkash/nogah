@@ -420,6 +420,14 @@ export default function AiGuardPage() {
       });
       const data = await res.json();
 
+      if (data.ok) {
+        console.debug('[ask-nogah]', {
+          engine: data.engine,
+          model: data.model,
+          latencySeconds: data.latencySeconds,
+        });
+      }
+
       if (data.openX402) {
         setX402Open(true);
       }
@@ -450,7 +458,7 @@ export default function AiGuardPage() {
       const errMsg: ChatMessage = {
         id: `a_${Date.now().toString(36)}`,
         role: 'assistant',
-        text: 'Connection issue while reaching OpenServ Reasoning. Nothing left your wallet — please try again.',
+        text: 'Connection issue right now. Nothing left your wallet — please try again.',
       };
       const finalMsgs = [...nextWithUser, errMsg];
       setMessages(finalMsgs);
@@ -594,7 +602,7 @@ export default function AiGuardPage() {
             type="button"
             onClick={() => filePickerRef.current?.click()}
             disabled={busy}
-            title="Attach an invoice photo or PDF — OpenServ Reasoning reads it and checks for hidden scam text"
+            title="Attach an invoice photo or PDF — Ask Nogah reads it and checks for hidden scam text"
             aria-label="Attach an invoice photo or PDF"
             className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-[#f2f4f7] cursor-pointer disabled:opacity-40"
             style={{ color: 'var(--color-muted)' }}
@@ -952,16 +960,8 @@ export default function AiGuardPage() {
                     <InlineShopCard shops={msg.card.shops} />
                   ) : null}
 
-                  {/* Subtle metadata & copy button cleanly below the full turn */}
+                  {/* Quiet hover copy button below the turn */}
                   <div className="mt-1 flex items-center gap-1.5 pl-1">
-                    {msg.role === 'assistant' && msg.engine === 'openserv' ? (
-                      <span
-                        className="text-[11px] tabular-nums"
-                        style={{ color: 'var(--color-muted)' }}
-                      >
-                        OpenServ{typeof msg.latencySeconds === 'number' ? ` · ${msg.latencySeconds}s` : ''}
-                      </span>
-                    ) : null}
                     <CopyMsgButton
                       text={userSplit?.text || msg.text}
                       mine={msg.role === 'user'}
