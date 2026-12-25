@@ -2,31 +2,37 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import {
   ArrowUpRight,
+  Camera,
   Check,
   Code2,
   Copy,
+  ImagePlus,
   Link2,
+  Loader2,
   Plus,
   Printer,
   QrCode,
   ShoppingBag,
+  Trash2,
   X,
 } from 'lucide-react';
 import { QrCodeBox } from '@/components/qr-code-box';
-import { PaginationBar } from '@/components/pagination-bar';
 import { CustomSelect } from '@/components/custom-select';
 import { HtmlCodeBlock } from '@/components/html-code-block';
 import { useStellarWallet } from '@/components/stellar-wallet-provider';
 import { buildSep7Uri, shortKey } from '@/lib/stellar';
+import { compressProductImage } from '@/lib/image-upload';
 
 interface ShopProduct {
   id: string;
   name: string;
+  category?: string;
   priceUsdc: number;
   description: string;
+  imageUrl?: string;
 }
 
 interface ShopRecord {
@@ -59,34 +65,131 @@ const INITIAL_SHOPS: ShopRecord[] = [
       {
         id: 'prod-1',
         name: 'Weekly Pantry Box',
+        category: 'Pantry',
         priceUsdc: 18.5,
         description: 'Rice, garri, groundnut oil, and spices — same-day Lagos dispatch.',
+        imageUrl: '/shop/pantry-box.jpg',
       },
       {
         id: 'prod-2',
         name: 'Arabica Roast Beans (500g)',
+        category: 'Coffee',
         priceUsdc: 9.0,
         description: 'Freshly roasted single-origin highland coffee.',
+        imageUrl: '/shop/arabica-coffee.jpg',
       },
       {
         id: 'prod-3',
         name: 'Household Essentials Pack',
+        category: 'Essentials',
         priceUsdc: 12.0,
         description: 'Everyday staples packed for home or office delivery.',
+        imageUrl: '/shop/household-pack.jpg',
       },
     ],
   },
 ];
 
-function shopInitials(raw: string): string {
-  const words = raw
-    .replace(/[^a-zA-Z0-9\s]/g, ' ')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-  if (words.length === 0) return 'NG';
-  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
-  return `${words[0][0]}${words[1][0]}`.toUpperCase();
+function shopInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'NS';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+}
+
+function ImageUploadDropzone({
+  preview,
+  busy,
+  onSelectFile,
+  onClear,
+  label = 'Product image',
+}: {
+  preview: string | null;
+  busy?: boolean;
+  onSelectFile: (file: File) => void;
+  onClear: () => void;
+  label?: string;
+}) {
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  return (
+    <div>
+      <div className="flex items-center justify-between">
+        <label className="block text-xs font-medium" style={{ color: 'var(--color-ink-2)' }}>
+          {label}
+        </label>
+        {preview ? (
+          <button
+            type="button"
+            onClick={onClear}
+            className="text-xs font-medium hover:underline cursor-pointer"
+            style={{ color: 'var(--color-muted)' }}
+          >
+            Remove
+          </button>
+        ) : null}
+      </div>
+
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) onSelectFile(f);
+          e.target.value = '';
+        }}
+      />
+
+      {preview ? (
+        <div
+          className="relative mt-1.5 overflow-hidden rounded-2xl border bg-[#ebe5dc]"
+          style={{ borderColor: 'var(--color-rule)', maxWidth: 260 }}
+        >
+          <div className="aspect-[4/3] w-full">
+            <img src={preview} alt="Product preview" className="h-full w-full object-cover" />
+          </div>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => inputRef.current?.click()}
+            className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-xs font-medium shadow-sm backdrop-blur transition-colors hover:bg-white cursor-pointer"
+            style={{ color: 'var(--color-ink)' }}
+          >
+            <Camera className="h-3.5 w-3.5" />
+            <span>Change photo</span>
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => inputRef.current?.click()}
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault();
+            const f = e.dataTransfer.files?.[0];
+            if (f) onSelectFile(f);
+          }}
+          className="mt-1.5 flex w-full flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed px-4 py-6 text-center transition-colors hover:bg-[var(--color-paper)] cursor-pointer"
+          style={{ borderColor: 'var(--color-rule-2)', background: 'var(--color-cotton)' }}
+        >
+          {busy ? (
+            <Loader2 className="h-5 w-5 animate-spin" style={{ color: 'var(--color-muted)' }} />
+          ) : (
+            <ImagePlus className="h-5 w-5" style={{ color: 'var(--color-muted)' }} />
+          )}
+          <span className="text-xs font-medium" style={{ color: 'var(--color-ink)' }}>
+            {busy ? 'Optimizing image…' : 'Click or drop product photo'}
+          </span>
+          <span className="text-[11px]" style={{ color: 'var(--color-muted)' }}>
+            JPG, PNG or WebP · auto-cropped to 4:3
+          </span>
+        </button>
+      )}
+    </div>
+  );
 }
 
 function ShopsStudioInner() {
@@ -112,7 +215,7 @@ function ShopsStudioInner() {
     const targetUrl = next === 'products' ? '/shops' : `/shops?tab=${next}`;
     router.replace(targetUrl, { scroll: false });
   }
-  const [catalogPage, setCatalogPage] = useState(1);
+
   const [copiedShopLink, setCopiedShopLink] = useState(false);
   const [copiedProductId, setCopiedProductId] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
@@ -120,7 +223,6 @@ function ShopsStudioInner() {
   const [liveOrigin, setLiveOrigin] = useState<string>(
     (process.env.NEXT_PUBLIC_APP_URL || 'https://nogah.xyz').replace(/\/+$/, '')
   );
-  const CATALOG_PAGE_SIZE = 3;
 
   // Create shop form
   const [showCreate, setShowCreate] = useState(false);
@@ -131,8 +233,25 @@ function ShopsStudioInner() {
   const [payoutAddress, setPayoutAddress] = useState('');
   const [firstItem, setFirstItem] = useState('');
   const [firstPrice, setFirstPrice] = useState('12');
+  const [firstImage, setFirstImage] = useState<string | null>(null);
+  const [firstImageBusy, setFirstImageBusy] = useState(false);
   const [createErr, setCreateErr] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+
+  // Add product form
+  const [showAddProduct, setShowAddProduct] = useState(false);
+  const [prodName, setProdName] = useState('');
+  const [prodCategory, setProdCategory] = useState('');
+  const [prodPrice, setProdPrice] = useState('15');
+  const [prodDesc, setProdDesc] = useState('');
+  const [prodImage, setProdImage] = useState<string | null>(null);
+  const [prodImageBusy, setProdImageBusy] = useState(false);
+  const [prodErr, setProdErr] = useState<string | null>(null);
+  const [savingProduct, setSavingProduct] = useState(false);
+
+  // Inline product photo replacement
+  const [uploadingProductId, setUploadingProductId] = useState<string | null>(null);
+  const [catalogMsg, setCatalogMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
 
   async function loadShops() {
     try {
@@ -203,6 +322,129 @@ function ShopsStudioInner() {
     setTimeout(() => setCopiedProductId(null), 1800);
   }
 
+  async function handleSelectFirstImage(file: File) {
+    setFirstImageBusy(true);
+    setCreateErr(null);
+    try {
+      const dataUrl = await compressProductImage(file);
+      setFirstImage(dataUrl);
+    } catch (e) {
+      setCreateErr(e instanceof Error ? e.message : 'Could not process image.');
+    } finally {
+      setFirstImageBusy(false);
+    }
+  }
+
+  async function handleSelectNewProductImage(file: File) {
+    setProdImageBusy(true);
+    setProdErr(null);
+    try {
+      const dataUrl = await compressProductImage(file);
+      setProdImage(dataUrl);
+    } catch (e) {
+      setProdErr(e instanceof Error ? e.message : 'Could not process image.');
+    } finally {
+      setProdImageBusy(false);
+    }
+  }
+
+  async function handleReplaceProductPhoto(productId: string, file: File) {
+    if (!activeShop) return;
+    setUploadingProductId(productId);
+    setCatalogMsg(null);
+    try {
+      const imageUrl = await compressProductImage(file);
+      const res = await fetch('/api/shops', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'update-product',
+          slug: activeShop.slug,
+          productId,
+          imageUrl,
+        }),
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        setCatalogMsg({ kind: 'err', text: data.error || 'Could not update product photo.' });
+      } else {
+        setShops((prev) => prev.map((s) => (s.slug === data.shop.slug ? data.shop : s)));
+        setCatalogMsg({ kind: 'ok', text: 'Product photo updated on your storefront.' });
+      }
+    } catch (e) {
+      setCatalogMsg({
+        kind: 'err',
+        text: e instanceof Error ? e.message : 'Could not upload photo.',
+      });
+    } finally {
+      setUploadingProductId(null);
+    }
+  }
+
+  async function handleAddProduct(e: React.FormEvent) {
+    e.preventDefault();
+    if (!activeShop) return;
+    setSavingProduct(true);
+    setProdErr(null);
+    setCatalogMsg(null);
+    try {
+      const res = await fetch('/api/shops', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'add-product',
+          slug: activeShop.slug,
+          name: prodName,
+          category: prodCategory || activeShop.category,
+          priceUsdc: Number(prodPrice),
+          description: prodDesc,
+          imageUrl: prodImage || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        setProdErr(data.error || 'Could not add product.');
+      } else {
+        setShops((prev) => prev.map((s) => (s.slug === data.shop.slug ? data.shop : s)));
+        setShowAddProduct(false);
+        setProdName('');
+        setProdCategory('');
+        setProdPrice('15');
+        setProdDesc('');
+        setProdImage(null);
+        setCatalogMsg({ kind: 'ok', text: 'Product added to your storefront.' });
+      }
+    } catch (err) {
+      setProdErr(err instanceof Error ? err.message : 'Could not save product.');
+    } finally {
+      setSavingProduct(false);
+    }
+  }
+
+  async function handleDeleteProduct(productId: string) {
+    if (!activeShop) return;
+    setCatalogMsg(null);
+    try {
+      const res = await fetch('/api/shops', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'delete-product',
+          slug: activeShop.slug,
+          productId,
+        }),
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        setCatalogMsg({ kind: 'err', text: data.error || 'Could not remove product.' });
+      } else {
+        setShops((prev) => prev.map((s) => (s.slug === data.shop.slug ? data.shop : s)));
+      }
+    } catch {
+      setCatalogMsg({ kind: 'err', text: 'Could not remove product.' });
+    }
+  }
+
   async function handleCreateShop(e: React.FormEvent) {
     e.preventDefault();
     setCreating(true);
@@ -220,7 +462,9 @@ function ShopsStudioInner() {
             payoutAddress.trim() ||
             'GBA4KE5JI3UHNZX64UWFX2NHYM7ICFI4CDRXQ7VHB3GDFW6L7IXOBJBU',
           firstProductName: firstItem || `${name} Standard Order`,
+          firstProductCategory: category,
           firstProductPrice: Number(firstPrice) || 10,
+          firstProductImageUrl: firstImage || undefined,
         }),
       });
       const data = await res.json();
@@ -233,6 +477,7 @@ function ShopsStudioInner() {
         setName('');
         setHandle('');
         setFirstItem('');
+        setFirstImage(null);
       }
     } finally {
       setCreating(false);
@@ -240,17 +485,20 @@ function ShopsStudioInner() {
   }
 
   return (
-    <div className="mx-auto max-w-[820px] px-5 py-5 sm:px-7 sm:py-6 space-y-4">
-      {/* Top Bar: Clean Single Row — Title Left, New Shop Right */}
+    <div className="mx-auto max-w-5xl space-y-5 px-5 py-6 sm:px-8">
+      {/* Top Bar */}
       <div className="no-print flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-xl sm:text-2xl" style={{ color: 'var(--color-ink)' }}>
-          My Shops
-        </h1>
+        <div>
+          <h1 className="font-display text-xl font-semibold sm:text-2xl" style={{ color: 'var(--color-ink)' }}>
+            My Shops
+          </h1>
+        </div>
 
         <button
           type="button"
           onClick={() => {
             setShowCreate((v) => !v);
+            setShowAddProduct(false);
             setCreateErr(null);
           }}
           className="coral-btn-card shrink-0"
@@ -261,46 +509,22 @@ function ShopsStudioInner() {
         </button>
       </div>
 
-      {/* Full-Width Searchable Shop Switcher */}
-      {!showCreate && activeShop ? (
-        <div className="no-print w-full">
-          <CustomSelect
-            id="my-shop-switcher"
-            ariaLabel="Select active shop"
-            value={activeShop.slug}
-            searchable={shops.length >= 4}
-            minHeight={48}
-            onChange={(nextSlug) => {
-              setSelectedSlug(nextSlug);
-              setCatalogPage(1);
-            }}
-            options={shops.map((s) => ({
-              value: s.slug,
-              badge: shopInitials(s.name),
-              label: s.name,
-              sublabel: `@${s.handle} · ${s.products.length} item${s.products.length === 1 ? '' : 's'}`,
-              rightTag: shops.length > 1 ? `${shops.length} shops` : undefined,
-              searchText: `${s.name} ${s.handle} ${s.city} ${s.category}`,
-            }))}
-          />
-        </div>
-      ) : null}
-
-      {/* Inline Create Shop Card (Cleanly takes focus when open) */}
+      {/* Create Shop Card */}
       {showCreate ? (
         <form onSubmit={(e) => void handleCreateShop(e)} className="no-print coral-stock overflow-hidden">
-          <div className="p-6 space-y-4">
+          <div className="space-y-5 p-6">
             <div>
               <h2 className="font-display text-lg font-semibold" style={{ color: 'var(--color-ink)' }}>
-                Create a new storefront
+                Create a storefront
               </h2>
               <p className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
-                Publishes a guest checkout link, SEP-2 payment handle, and printable counter QR till.
+                Publishes a visual storefront, guest bank &amp; USDC checkout, and counter QR till.
               </p>
             </div>
 
             {createErr ? (
               <div
+                role="alert"
                 className="rounded-xl border px-3.5 py-2.5 text-xs"
                 style={{
                   background: 'var(--color-paper)',
@@ -312,7 +536,7 @@ function ShopsStudioInner() {
               </div>
             ) : null}
 
-            <div className="grid gap-3.5 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-medium" style={{ color: 'var(--color-ink-2)' }}>
                   Shop name
@@ -375,6 +599,14 @@ function ShopsStudioInner() {
               </div>
             </div>
 
+            <ImageUploadDropzone
+              label="First product photo"
+              preview={firstImage}
+              busy={firstImageBusy}
+              onSelectFile={(f) => void handleSelectFirstImage(f)}
+              onClear={() => setFirstImage(null)}
+            />
+
             <div>
               <label className="block text-xs font-medium" style={{ color: 'var(--color-ink-2)' }}>
                 Stellar payout address (G…)
@@ -412,20 +644,43 @@ function ShopsStudioInner() {
         </form>
       ) : activeShop ? (
         <>
-          {/* Block 1: Calm Storefront Identity + 3-Metric Strip */}
-          <section className="no-print coral-stock overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-5">
-              <div className="flex items-center gap-3.5 min-w-0">
+          {/* Clean Combined Shop Switcher + Storefront Bar */}
+          <div className="no-print space-y-3">
+            {shops.length > 1 ? (
+              <CustomSelect
+                id="my-shop-switcher"
+                ariaLabel="Select active shop"
+                value={activeShop.slug}
+                searchable={shops.length >= 4}
+                minHeight={46}
+                onChange={(nextSlug) => {
+                  setSelectedSlug(nextSlug);
+                  setShowAddProduct(false);
+                  setCatalogMsg(null);
+                }}
+                options={shops.map((s) => ({
+                  value: s.slug,
+                  badge: shopInitials(s.name),
+                  label: s.name,
+                  sublabel: `${s.federationAddress} · ${s.products.length} item${s.products.length === 1 ? '' : 's'}`,
+                  rightTag: `${shops.length} shops`,
+                  searchText: `${s.name} ${s.handle} ${s.city} ${s.category}`,
+                }))}
+              />
+            ) : null}
+
+            <section className="coral-stock flex flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-6">
+              <div className="flex min-w-0 items-center gap-3.5">
                 <span
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full font-display text-sm font-semibold"
-                  style={{ background: 'var(--color-paper-2)', color: 'var(--color-ink)' }}
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-bold"
+                  style={{ background: 'var(--color-cta)', color: 'var(--color-cta-ink)' }}
                 >
                   {shopInitials(activeShop.name)}
                 </span>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <h2
-                      className="font-display text-lg font-semibold truncate"
+                      className="truncate font-display text-base font-semibold sm:text-lg"
                       style={{ color: 'var(--color-ink)' }}
                     >
                       {activeShop.name}
@@ -437,8 +692,8 @@ function ShopsStudioInner() {
                       </span>
                     ) : null}
                   </div>
-                  <p className="fig mt-0.5 text-xs truncate" style={{ color: 'var(--color-muted)' }}>
-                    {activeShop.federationAddress}
+                  <p className="fig truncate text-xs" style={{ color: 'var(--color-muted)' }}>
+                    {activeShop.federationAddress} · {activeShop.city}
                   </p>
                 </div>
               </div>
@@ -462,152 +717,304 @@ function ShopsStudioInner() {
                   className="coral-btn-ink"
                   style={{ minHeight: 36, padding: '0 16px', fontSize: '0.8125rem' }}
                 >
-                  <span>Open shop</span>
+                  <span>Open storefront</span>
                   <ArrowUpRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
-            </div>
-
-            <div
-              className="grid grid-cols-3 divide-x border-t"
-              style={{ borderColor: 'var(--color-rule)' }}
-            >
-              <div className="px-6 py-3" style={{ borderColor: 'var(--color-rule)' }}>
-                <p className="text-[11px] font-medium" style={{ color: 'var(--color-muted)' }}>
-                  Items
-                </p>
-                <p className="fig mt-0.5 text-sm font-semibold" style={{ color: 'var(--color-ink)' }}>
-                  {activeShop.products.length}
-                </p>
-              </div>
-
-              <div className="px-6 py-3" style={{ borderColor: 'var(--color-rule)' }}>
-                <p className="text-[11px] font-medium" style={{ color: 'var(--color-muted)' }}>
-                  Payout
-                </p>
-                <p className="fig mt-0.5 text-xs font-semibold" style={{ color: 'var(--color-ink)' }}>
-                  {shortKey(activeShop.payoutAddress, 6, 4)}
-                </p>
-              </div>
-
-              <div className="px-6 py-3" style={{ borderColor: 'var(--color-rule)' }}>
-                <p className="text-[11px] font-medium" style={{ color: 'var(--color-muted)' }}>
-                  Settlement
-                </p>
-                <p className="mt-0.5 text-xs font-semibold" style={{ color: 'var(--color-ink)' }}>
-                  USDC · {activeShop.city.split(',')[0]}
-                </p>
-              </div>
-            </div>
-          </section>
-
-          {/* Block 2: Clean Full-Pill Section Tabs */}
-          <div className="no-print flex items-center justify-between gap-3 overflow-x-auto pb-0.5">
-            <div className="coral-groove shrink-0" role="tablist" aria-label="Shop management tabs">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={shopTab === 'products'}
-                data-active={shopTab === 'products'}
-                onClick={() => selectShopTab('products')}
-                className="coral-groove-item inline-flex items-center gap-1.5 whitespace-nowrap"
-              >
-                <ShoppingBag className="h-3.5 w-3.5" />
-                <span>Products ({activeShop.products.length})</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={shopTab === 'till'}
-                data-active={shopTab === 'till'}
-                onClick={() => selectShopTab('till')}
-                className="coral-groove-item inline-flex items-center gap-1.5 whitespace-nowrap"
-              >
-                <QrCode className="h-3.5 w-3.5" />
-                <span>QR Till</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={shopTab === 'embed'}
-                data-active={shopTab === 'embed'}
-                onClick={() => selectShopTab('embed')}
-                className="coral-groove-item inline-flex items-center gap-1.5 whitespace-nowrap"
-              >
-                <Code2 className="h-3.5 w-3.5" />
-                <span>Embed</span>
-              </button>
-            </div>
+            </section>
           </div>
 
-          {/* Block 3: Focused Active Tab Surface (Zero Box-in-Box Crowding) */}
-          {shopTab === 'products' ? (
-            <section className="coral-stock overflow-hidden">
-              <div className="divide-y px-5 sm:px-6" style={{ borderColor: 'var(--color-rule)' }}>
-                {activeShop.products
-                  .slice((catalogPage - 1) * CATALOG_PAGE_SIZE, catalogPage * CATALOG_PAGE_SIZE)
-                  .map((prod) => (
-                    <div
-                      key={prod.id}
-                      className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:py-3.5"
-                      style={{ borderColor: 'var(--color-rule)' }}
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="text-sm font-semibold" style={{ color: 'var(--color-ink)' }}>
-                          {prod.name}
-                        </div>
-                        <div className="mt-0.5 text-xs sm:truncate" style={{ color: 'var(--color-muted)' }}>
-                          {prod.description}
-                        </div>
-                      </div>
-
-                      <div className="flex shrink-0 items-center justify-between gap-2 sm:justify-end">
-                        <span
-                          className="fig text-sm font-semibold mr-1"
-                          style={{ color: 'var(--color-ink)' }}
-                        >
-                          ${prod.priceUsdc.toFixed(2)}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => copyProductLink(prod)}
-                          title="Copy item checkout link"
-                          className="coral-btn-card"
-                          style={{ minHeight: 32, padding: '0 12px', fontSize: '0.75rem' }}
-                        >
-                          {copiedProductId === prod.id ? (
-                            <Check className="h-3.5 w-3.5 text-emerald-600" />
-                          ) : (
-                            <Link2 className="h-3.5 w-3.5" />
-                          )}
-                          <span>{copiedProductId === prod.id ? 'Copied' : 'Link'}</span>
-                        </button>
-                        <Link
-                          href={`/pay/${activeShop.slug}?amount=${prod.priceUsdc}&item=${encodeURIComponent(prod.name)}`}
-                          className="coral-btn-card"
-                          style={{ minHeight: 32, padding: '0 14px', fontSize: '0.75rem' }}
-                        >
-                          <span>Checkout</span>
-                          <ArrowUpRight className="h-3.5 w-3.5" />
-                        </Link>
-                      </div>
-                    </div>
-                  ))}
+          {/* Section Tabs + Add Product CTA */}
+          <div className="no-print flex flex-wrap items-center justify-between gap-3">
+            <div className="overflow-x-auto pb-0.5">
+              <div className="coral-groove shrink-0" role="tablist" aria-label="Shop management tabs">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={shopTab === 'products'}
+                  data-active={shopTab === 'products'}
+                  onClick={() => selectShopTab('products')}
+                  className="coral-groove-item inline-flex items-center gap-1.5 whitespace-nowrap"
+                >
+                  <ShoppingBag className="h-3.5 w-3.5" />
+                  <span>Products ({activeShop.products.length})</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={shopTab === 'till'}
+                  data-active={shopTab === 'till'}
+                  onClick={() => selectShopTab('till')}
+                  className="coral-groove-item inline-flex items-center gap-1.5 whitespace-nowrap"
+                >
+                  <QrCode className="h-3.5 w-3.5" />
+                  <span>QR Till</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={shopTab === 'embed'}
+                  data-active={shopTab === 'embed'}
+                  onClick={() => selectShopTab('embed')}
+                  className="coral-groove-item inline-flex items-center gap-1.5 whitespace-nowrap"
+                >
+                  <Code2 className="h-3.5 w-3.5" />
+                  <span>Embed</span>
+                </button>
               </div>
+            </div>
 
-              {activeShop.products.length > CATALOG_PAGE_SIZE ? (
-                <div className="border-t px-6 py-2.5" style={{ borderColor: 'var(--color-rule)' }}>
-                  <PaginationBar
-                    page={catalogPage}
-                    pageSize={CATALOG_PAGE_SIZE}
-                    totalItems={activeShop.products.length}
-                    onPageChange={setCatalogPage}
-                    compact
-                    label="items"
-                  />
+            {shopTab === 'products' ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAddProduct((v) => !v);
+                  setProdErr(null);
+                }}
+                className="coral-btn-card shrink-0"
+                style={{ minHeight: 36, padding: '0 14px', fontSize: '0.8125rem' }}
+              >
+                {showAddProduct ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+                <span>{showAddProduct ? 'Close' : 'Add product'}</span>
+              </button>
+            ) : null}
+          </div>
+
+          {/* Active Tab Content */}
+          {shopTab === 'products' ? (
+            <div className="space-y-4">
+              {catalogMsg ? (
+                <div
+                  className={`rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
+                    catalogMsg.kind === 'ok'
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                      : 'border-rose-200 bg-rose-50 text-rose-700'
+                  }`}
+                >
+                  {catalogMsg.text}
                 </div>
               ) : null}
-            </section>
+
+              {/* Add Product Drawer */}
+              {showAddProduct ? (
+                <form
+                  onSubmit={(e) => void handleAddProduct(e)}
+                  className="coral-stock overflow-hidden"
+                >
+                  <div className="space-y-4 p-6">
+                    <div>
+                      <h3 className="font-display text-base font-semibold" style={{ color: 'var(--color-ink)' }}>
+                        Add a product to {activeShop.name}
+                      </h3>
+                      <p className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
+                        Upload a product photo and set a USDC price. Customers can pay in Naira, MoMo, or USDC.
+                      </p>
+                    </div>
+
+                    {prodErr ? (
+                      <div
+                        role="alert"
+                        className="rounded-xl border px-3.5 py-2.5 text-xs"
+                        style={{
+                          background: 'var(--color-paper)',
+                          borderColor: 'var(--color-paid)',
+                          color: 'var(--color-paid)',
+                        }}
+                      >
+                        {prodErr}
+                      </div>
+                    ) : null}
+
+                    <div className="grid gap-4 sm:grid-cols-3">
+                      <div className="sm:col-span-2">
+                        <label className="block text-xs font-medium" style={{ color: 'var(--color-ink-2)' }}>
+                          Product name
+                        </label>
+                        <input
+                          required
+                          value={prodName}
+                          onChange={(e) => setProdName(e.target.value)}
+                          placeholder="Single-Origin Honey (500ml)"
+                          className="coral-input mt-1.5"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium" style={{ color: 'var(--color-ink-2)' }}>
+                          Price (USDC)
+                        </label>
+                        <input
+                          required
+                          type="number"
+                          min="1"
+                          step="0.5"
+                          value={prodPrice}
+                          onChange={(e) => setProdPrice(e.target.value)}
+                          className="coral-input fig mt-1.5"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium" style={{ color: 'var(--color-ink-2)' }}>
+                          Category
+                        </label>
+                        <input
+                          value={prodCategory}
+                          onChange={(e) => setProdCategory(e.target.value)}
+                          placeholder={activeShop.category || 'Essentials'}
+                          className="coral-input mt-1.5"
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className="block text-xs font-medium" style={{ color: 'var(--color-ink-2)' }}>
+                          Short description
+                        </label>
+                        <input
+                          value={prodDesc}
+                          onChange={(e) => setProdDesc(e.target.value)}
+                          placeholder="Harvested fresh in Jos · same-day delivery"
+                          className="coral-input mt-1.5"
+                        />
+                      </div>
+                    </div>
+
+                    <ImageUploadDropzone
+                      label="Product photo"
+                      preview={prodImage}
+                      busy={prodImageBusy}
+                      onSelectFile={(f) => void handleSelectNewProductImage(f)}
+                      onClear={() => setProdImage(null)}
+                    />
+                  </div>
+
+                  <div
+                    className="flex items-center justify-end gap-2.5 border-t px-6 py-3.5"
+                    style={{ background: 'var(--color-paper)', borderColor: 'var(--color-rule)' }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setShowAddProduct(false)}
+                      className="coral-btn-card"
+                      style={{ minHeight: 36, padding: '0 14px', fontSize: '0.8125rem' }}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={savingProduct}
+                      className="coral-btn-ink"
+                      style={{ minHeight: 36, padding: '0 18px', fontSize: '0.8125rem' }}
+                    >
+                      {savingProduct ? 'Saving…' : 'Save product'}
+                    </button>
+                  </div>
+                </form>
+              ) : null}
+
+              {/* Clean Visual Product Catalog Grid */}
+              <section className="coral-stock p-6">
+                <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                  {activeShop.products.map((prod) => {
+                    const isUploading = uploadingProductId === prod.id;
+                    return (
+                      <article key={prod.id} className="group flex flex-col">
+                        <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-[#ebe5dc]">
+                          {prod.imageUrl ? (
+                            <img
+                              src={prod.imageUrl}
+                              alt={prod.name}
+                              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+                            />
+                          ) : (
+                            <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-[#7f7970]">
+                              <ImagePlus className="h-6 w-6 opacity-60" />
+                              <span className="text-[11px] font-medium">No photo yet</span>
+                            </div>
+                          )}
+
+                          <label
+                            className="absolute right-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-medium shadow-sm backdrop-blur transition-colors hover:bg-white cursor-pointer"
+                            style={{ color: 'var(--color-ink)' }}
+                          >
+                            {isUploading ? (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            ) : (
+                              <Camera className="h-3 w-3" />
+                            )}
+                            <span>{prod.imageUrl ? 'Change' : 'Upload'}</span>
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp"
+                              disabled={isUploading}
+                              className="hidden"
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                if (f) void handleReplaceProductPhoto(prod.id, f);
+                                e.target.value = '';
+                              }}
+                            />
+                          </label>
+                        </div>
+
+                        <div className="mt-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-[11px] font-medium" style={{ color: 'var(--color-muted)' }}>
+                              {prod.category || activeShop.category}
+                            </p>
+                            {activeShop.products.length > 1 ? (
+                              <button
+                                type="button"
+                                onClick={() => void handleDeleteProduct(prod.id)}
+                                aria-label={`Remove ${prod.name}`}
+                                title="Remove product"
+                                className="rounded-md p-1 opacity-60 transition-opacity hover:opacity-100 cursor-pointer"
+                                style={{ color: 'var(--color-muted)' }}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            ) : null}
+                          </div>
+                          <h3
+                            className="mt-0.5 text-sm font-semibold leading-snug"
+                            style={{ color: 'var(--color-ink)' }}
+                          >
+                            {prod.name}
+                          </h3>
+                        </div>
+
+                        <div className="mt-auto flex items-center justify-between gap-2 pt-3">
+                          <span className="fig text-sm font-bold" style={{ color: 'var(--color-ink)' }}>
+                            ${prod.priceUsdc.toFixed(2)}
+                          </span>
+
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => copyProductLink(prod)}
+                              className="coral-btn-card"
+                              style={{ minHeight: 30, padding: '0 10px', fontSize: '0.75rem' }}
+                            >
+                              {copiedProductId === prod.id ? (
+                                <Check className="h-3 w-3 text-emerald-600" />
+                              ) : (
+                                <Link2 className="h-3 w-3" />
+                              )}
+                              <span>{copiedProductId === prod.id ? 'Copied' : 'Link'}</span>
+                            </button>
+                            <Link
+                              href={`/pay/${activeShop.slug}?amount=${prod.priceUsdc}&item=${encodeURIComponent(prod.name)}`}
+                              className="coral-btn-card"
+                              style={{ minHeight: 30, padding: '0 10px', fontSize: '0.75rem' }}
+                            >
+                              <span>View</span>
+                              <ArrowUpRight className="h-3 w-3" />
+                            </Link>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              </section>
+            </div>
           ) : shopTab === 'till' ? (
             <section className="coral-stock p-6">
               <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-center">
@@ -629,7 +1036,7 @@ function ShopsStudioInner() {
                   </div>
 
                   <div
-                    className="rounded-xl border px-3.5 py-2.5 text-xs space-y-1"
+                    className="space-y-1 rounded-xl border px-3.5 py-2.5 text-xs"
                     style={{ background: 'var(--color-paper)', borderColor: 'var(--color-rule)' }}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -646,7 +1053,7 @@ function ShopsStudioInner() {
                     </div>
                   </div>
 
-                  <div className="no-print flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
+                  <div className="no-print flex flex-wrap items-center justify-center gap-2 pt-1 sm:justify-start">
                     <button
                       type="button"
                       onClick={() => window.print()}
@@ -678,7 +1085,7 @@ function ShopsStudioInner() {
               </div>
             </section>
           ) : (
-            <section className="coral-stock p-6 space-y-4">
+            <section className="coral-stock space-y-4 p-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h3 className="text-sm font-semibold" style={{ color: 'var(--color-ink)' }}>
@@ -732,7 +1139,7 @@ export default function ShopsStudioPage() {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto max-w-[820px] px-5 py-10 text-sm" style={{ color: 'var(--color-muted)' }}>
+        <div className="mx-auto max-w-5xl px-5 py-10 text-sm" style={{ color: 'var(--color-muted)' }}>
           Loading shops…
         </div>
       }

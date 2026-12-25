@@ -17,8 +17,10 @@ export interface StoredHandle {
 export interface MerchantProduct {
   id: string;
   name: string;
+  category?: string;
   priceUsdc: number;
   description: string;
+  imageUrl?: string;
 }
 
 export interface MerchantShop {
@@ -170,20 +172,26 @@ function createSeedDatabase(): NogahDatabase {
           {
             id: 'prod-1',
             name: 'Weekly Pantry Box',
+            category: 'Pantry',
             priceUsdc: 18.5,
             description: 'Rice, garri, groundnut oil, and spices — same-day Lagos dispatch.',
+            imageUrl: '/shop/pantry-box.jpg',
           },
           {
             id: 'prod-2',
             name: 'Arabica Roast Beans (500g)',
+            category: 'Coffee',
             priceUsdc: 9.0,
             description: 'Freshly roasted single-origin highland coffee.',
+            imageUrl: '/shop/arabica-coffee.jpg',
           },
           {
             id: 'prod-3',
             name: 'Household Essentials Pack',
+            category: 'Essentials',
             priceUsdc: 12.0,
             description: 'Everyday staples packed for home or office delivery.',
+            imageUrl: '/shop/household-pack.jpg',
           },
         ],
       },
@@ -202,14 +210,18 @@ function createSeedDatabase(): NogahDatabase {
           {
             id: 'prod-4',
             name: 'Smoky Jollof & Grilled Chicken',
+            category: 'Meals',
             priceUsdc: 6.5,
             description: 'Served hot with fried plantain and coleslaw.',
+            imageUrl: '/shop/jollof-bowl.jpg',
           },
           {
             id: 'prod-5',
             name: 'Team Lunch Platter (5 pax)',
+            category: 'Catering',
             priceUsdc: 28.0,
             description: 'Office meal bundle with 60-minute buyer delivery protection.',
+            imageUrl: '/shop/lunch-platter.jpg',
           },
         ],
       },
@@ -228,14 +240,18 @@ function createSeedDatabase(): NogahDatabase {
           {
             id: 'prod-6',
             name: '65W GaN USB-C Charger',
+            category: 'Charging',
             priceUsdc: 22.0,
             description: 'Dual-port fast laptop & phone adapter with 6-month warranty.',
+            imageUrl: '/shop/gan-charger.jpg',
           },
           {
             id: 'prod-7',
             name: 'Monthly Fiber Top-Up',
+            category: 'Internet',
             priceUsdc: 15.0,
             description: 'Unlimited 50 Mbps broadband renewal — supports capped recurring pay.',
+            imageUrl: '/shop/fiber-router.jpg',
           },
         ],
       },
@@ -286,9 +302,29 @@ export function readDb(): NogahDatabase {
     );
   }
   const seed = createSeedDatabase();
+  const seedProductsById = new Map<string, MerchantProduct>();
+  for (const s of seed.shops) {
+    for (const p of s.products) seedProductsById.set(p.id, p);
+  }
+  const hydratedShops = Array.isArray(parsed.shops)
+    ? parsed.shops.map((shop) => ({
+        ...shop,
+        products: Array.isArray(shop.products)
+          ? shop.products.map((prod) => {
+              const fallback = seedProductsById.get(prod.id);
+              return {
+                ...prod,
+                category: prod.category || fallback?.category,
+                imageUrl: prod.imageUrl || fallback?.imageUrl,
+              };
+            })
+          : [],
+      }))
+    : seed.shops;
+
   return {
     handles: Array.isArray(parsed.handles) ? parsed.handles : seed.handles,
-    shops: Array.isArray(parsed.shops) ? parsed.shops : seed.shops,
+    shops: hydratedShops,
     orders: Array.isArray(parsed.orders) ? parsed.orders : seed.orders,
     processedWebhooks: Array.isArray(parsed.processedWebhooks) ? parsed.processedWebhooks : [],
     x402Payments: Array.isArray(parsed.x402Payments) ? parsed.x402Payments : [],
