@@ -271,6 +271,18 @@ export async function POST(req: NextRequest) {
         };
       }
 
+      // If this account already has an auto-created Personal handle, update it in place so
+      // reverse lookups (`type=id`) and email lookups reflect the user's new chosen @tag cleanly.
+      const ownPersonal = db.handles.find(
+        (h) => h.accountId === accountId && h.category.toLowerCase() === 'personal'
+      );
+      if (ownPersonal) {
+        ownPersonal.handle = handle;
+        ownPersonal.displayName = displayName;
+        if (validEmail && !ownPersonal.email) ownPersonal.email = validEmail;
+        return { status: 200 as const, record: ownPersonal };
+      }
+
       const record = {
         handle,
         displayName,

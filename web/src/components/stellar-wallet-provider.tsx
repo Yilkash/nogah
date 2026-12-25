@@ -80,6 +80,7 @@ interface StellarWalletContextValue {
   address: string | null;
   email: string | null;
   userHandle: string | null;
+  setUserHandle: (handle: string | null) => void;
   walletMode: WalletMode;
   privyConfigured: boolean;
   privyReady: boolean;
@@ -1080,6 +1081,7 @@ function CoreStellarWalletProvider({
       address,
       email,
       userHandle,
+      setUserHandle,
       walletMode,
       privyConfigured,
       privyReady,
@@ -1116,6 +1118,7 @@ function CoreStellarWalletProvider({
       address,
       email,
       userHandle,
+      setUserHandle,
       walletMode,
       privyConfigured,
       privyReady,

@@ -22,10 +22,12 @@ import {
   Loader2,
   LogOut,
   MessageCircle,
+  Pencil,
   PlusCircle,
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
+  SlidersHorizontal,
   Store,
   X,
 } from 'lucide-react';
@@ -178,6 +180,7 @@ function WalletAppInner() {
     address,
     email,
     userHandle,
+    setUserHandle,
     walletMode,
     privyAuthenticated,
     privyProvisioning,
@@ -238,7 +241,43 @@ function WalletAppInner() {
   const [exportKeyError, setExportKeyError] = useState<string | null>(null);
   const [hideBalances, setHideBalances] = useState(false);
   const [displayCurrency, setDisplayCurrency] = useState<'USD' | 'NGN'>('USD');
+  const [editingTag, setEditingTag] = useState(false);
+  const [claimBusy, setClaimBusy] = useState(false);
+  const [claimError, setClaimError] = useState<string | null>(null);
   const [showClaimTag, setShowClaimTag] = useState(false);
+
+  // Persist user display preferences cleanly in localStorage
+  useEffect(() => {
+    try {
+      const savedCurr = localStorage.getItem('nogah.currency.v1');
+      if (savedCurr === 'USD' || savedCurr === 'NGN') setDisplayCurrency(savedCurr);
+      const savedHide = localStorage.getItem('nogah.hide_balances.v1');
+      if (savedHide === '1') setHideBalances(true);
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const updateDisplayCurrency = useCallback((next: 'USD' | 'NGN') => {
+    setDisplayCurrency(next);
+    try {
+      localStorage.setItem('nogah.currency.v1', next);
+    } catch {
+      // Ignore
+    }
+  }, []);
+
+  const toggleHideBalances = useCallback((next?: boolean) => {
+    setHideBalances((prev) => {
+      const resolved = typeof next === 'boolean' ? next : !prev;
+      try {
+        localStorage.setItem('nogah.hide_balances.v1', resolved ? '1' : '0');
+      } catch {
+        // Ignore
+      }
+      return resolved;
+    });
+  }, []);
   const [showSecret, setShowSecret] = useState(false);
   const [friendbotMsg, setFriendbotMsg] = useState<string | null>(null);
   const [trustMsg, setTrustMsg] = useState<string | null>(null);
@@ -663,25 +702,35 @@ function WalletAppInner() {
       setConnectModalOpen(true);
       return;
     }
+    setClaimBusy(true);
     setClaimStatus(null);
-    const res = await fetch('/api/federation', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        handle: claimHandle,
-        displayName: claimName || claimHandle,
-        accountId: address,
-        email: email || undefined,
-        network,
-      }),
-    });
-    const data = await res.json();
-    if (data.ok) {
-      setClaimStatus(`Registered ${data.record.federationAddress}`);
-      setClaimHandle('');
-      setClaimName('');
-    } else {
-      setClaimStatus(data.error || 'Could not claim handle.');
+    setClaimError(null);
+    try {
+      const res = await fetch('/api/federation', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          handle: claimHandle,
+          displayName: claimName.trim() || claimHandle.trim(),
+          accountId: address,
+          email: email || undefined,
+          network,
+        }),
+      });
+      const data = await res.json();
+      if (data.ok && data.record?.handle) {
+        setUserHandle(String(data.record.handle));
+        setClaimStatus(`Tag updated to @${data.record.handle}`);
+        setClaimHandle('');
+        setClaimName('');
+        setEditingTag(false);
+      } else {
+        setClaimError(data.error || 'Could not update your tag.');
+      }
+    } catch {
+      setClaimError('Network error while saving tag.');
+    } finally {
+      setClaimBusy(false);
     }
   }
 
@@ -1200,7 +1249,7 @@ function WalletAppInner() {
                           key={curr}
                           type="button"
                           aria-pressed={active}
-                          onClick={() => setDisplayCurrency(curr)}
+                          onClick={() => updateDisplayCurrency(curr)}
                           className="rounded-full px-3 py-1 text-[11px] font-semibold transition-colors cursor-pointer"
                           style={{
                             background: active ? 'var(--color-cotton)' : 'transparent',
@@ -1216,7 +1265,7 @@ function WalletAppInner() {
 
                   <button
                     type="button"
-                    onClick={() => setHideBalances((v) => !v)}
+                    onClick={() => toggleHideBalances()}
                     aria-label="Toggle balance visibility"
                     className="inline-flex h-7 w-7 items-center justify-center rounded-full transition-colors hover:bg-[#f3f5f8] cursor-pointer"
                     style={{ color: 'var(--color-muted)' }}
@@ -3210,265 +3259,480 @@ function WalletAppInner() {
         </section>
       ) : null}
 
-      {/* TAB 4: SETTINGS — Account, Nogah Tag, Wallet Key Export & Preferences */}
+      {/* TAB 4: SETTINGS — Account, Tag Management, Wallet Recovery & Preferences */}
       {tab === 'settings' ? (
-        <div className="mt-4 space-y-4">
-          {/* Card 1: Account & Wallet Identity */}
+        <div className="mt-4 space-y-5">
+          {/* Card 1: Profile Summary + Receiving Details */}
           <section className="coral-stock overflow-hidden">
-            <div className="px-6 py-4 border-b" style={{ borderColor: 'var(--color-rule)' }}>
-              <h2 className="font-display text-[15px] font-semibold" style={{ color: 'var(--color-ink)' }}>
-                Account &amp; receiving details
-              </h2>
-              <p className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
-                Share your email, Nogah tag, or Stellar address so anyone can pay you.
-              </p>
-            </div>
-
             {!address ? (
-              <div className="p-6 flex flex-wrap items-center justify-between gap-3">
-                <p className="text-sm" style={{ color: 'var(--color-muted)' }}>
-                  Sign in to view your account details and manage your wallet.
-                </p>
+              <div className="flex flex-wrap items-center justify-between gap-4 p-6">
+                <div>
+                  <h2 className="font-display text-base font-semibold" style={{ color: 'var(--color-ink)' }}>
+                    Sign in to manage settings
+                  </h2>
+                  <p className="mt-1 text-xs" style={{ color: 'var(--color-muted)' }}>
+                    Access your Nogah tag, Stellar address, recovery key, and display preferences.
+                  </p>
+                </div>
                 <button
                   type="button"
                   onClick={() => setConnectModalOpen(true)}
-                  className="coral-btn-ink"
+                  className="coral-btn-ink shrink-0"
                 >
                   Sign in
                 </button>
               </div>
             ) : (
-              <dl className="divide-y text-sm" style={{ borderColor: 'var(--color-rule)' }}>
-                {email ? (
-                  <div className="flex items-center justify-between gap-4 px-6 py-3.5">
-                    <dt className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
-                      Email
-                    </dt>
-                    <dd className="flex items-center gap-2 font-medium" style={{ color: 'var(--color-ink)' }}>
-                      <span>{email}</span>
-                      <button
-                        type="button"
-                        onClick={() => copyValue('settings-email', email)}
-                        className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium cursor-pointer hover:bg-[#f2f4f7]"
-                        style={{ borderColor: 'var(--color-rule)', color: 'var(--color-ink-2)' }}
+              <>
+                {/* Profile Identity Header Band */}
+                <div
+                  className="flex flex-wrap items-center justify-between gap-4 border-b px-6 py-5"
+                  style={{ borderColor: 'var(--color-rule)' }}
+                >
+                  <div className="flex min-w-0 items-center gap-3.5">
+                    <span
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full font-display text-sm font-semibold uppercase"
+                      style={{ background: 'var(--color-cta)', color: 'var(--color-cta-ink)' }}
+                      aria-hidden="true"
+                    >
+                      {(userHandle || email || address).replace(/^@/, '').slice(0, 2)}
+                    </span>
+                    <div className="min-w-0">
+                      <h2
+                        className="truncate font-display text-base font-semibold leading-snug"
+                        style={{ color: 'var(--color-ink)' }}
                       >
-                        {copiedKey === 'settings-email' ? (
-                          <Check className="h-3 w-3 text-emerald-600" />
-                        ) : (
-                          <Copy className="h-3 w-3" />
-                        )}
-                        <span>{copiedKey === 'settings-email' ? 'Copied' : 'Copy'}</span>
-                      </button>
-                    </dd>
+                        {userHandle ? `@${userHandle}` : email || shortKey(address, 6, 4)}
+                      </h2>
+                      <p className="mt-0.5 truncate text-xs" style={{ color: 'var(--color-muted)' }}>
+                        {email ? email : 'Connected via Stellar wallet extension'}
+                      </p>
+                    </div>
                   </div>
-                ) : null}
 
-                <div className="px-6 py-3.5 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <dt className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
-                      Personal Nogah tag
-                    </dt>
-                    <dd className="flex items-center gap-2">
-                      {userHandle ? (
-                        <>
-                          <span className="fig font-semibold" style={{ color: 'var(--color-ink)' }}>
-                            @{userHandle}
-                          </span>
+                  {funded && balances.hasUsdcTrustline ? (
+                    <span className="coral-stamp shrink-0">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                      Wallet active
+                    </span>
+                  ) : activatingWallet ? (
+                    <span className="coral-outline-tag shrink-0">
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                      Activating…
+                    </span>
+                  ) : (
+                    <span className="coral-outline-tag shrink-0">Stellar Mainnet</span>
+                  )}
+                </div>
+
+                {/* Uniform Receiving Details Rows */}
+                <dl className="divide-y text-sm" style={{ borderColor: 'var(--color-rule)' }}>
+                  {/* Nogah Tag Row + Progressive Disclosure Edit Panel */}
+                  <div className="px-6 py-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <dt className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
+                          Nogah tag
+                        </dt>
+                        <dd className="fig mt-0.5 text-sm font-semibold" style={{ color: 'var(--color-ink)' }}>
+                          {userHandle ? `@${userHandle}` : 'Not claimed yet'}
+                        </dd>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {userHandle ? (
                           <button
                             type="button"
                             onClick={() => copyValue('settings-tag', `@${userHandle}`)}
-                            className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium cursor-pointer hover:bg-[#f2f4f7]"
-                            style={{ borderColor: 'var(--color-rule)', color: 'var(--color-ink-2)' }}
+                            className="inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors cursor-pointer hover:bg-[#f2f4f7]"
+                            style={{
+                              background: 'var(--color-cotton)',
+                              borderColor: 'var(--color-rule)',
+                              color: 'var(--color-ink-2)',
+                            }}
                           >
                             {copiedKey === 'settings-tag' ? (
-                              <Check className="h-3 w-3 text-emerald-600" />
+                              <Check className="h-3.5 w-3.5 text-emerald-600" />
                             ) : (
-                              <Copy className="h-3 w-3" />
+                              <Copy className="h-3.5 w-3.5" />
                             )}
                             <span>{copiedKey === 'settings-tag' ? 'Copied' : 'Copy'}</span>
                           </button>
-                        </>
-                      ) : (
-                        <span className="text-xs" style={{ color: 'var(--color-muted)' }}>
-                          Not claimed yet
-                        </span>
-                      )}
-                    </dd>
+                        ) : null}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingTag((prev) => {
+                              const next = !prev;
+                              if (next && userHandle) setClaimHandle(userHandle);
+                              return next;
+                            });
+                            setClaimStatus(null);
+                            setClaimError(null);
+                          }}
+                          className="inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors cursor-pointer hover:bg-[#f2f4f7]"
+                          style={{
+                            background: editingTag ? 'var(--color-paper-2)' : 'var(--color-cotton)',
+                            borderColor: editingTag ? 'var(--color-ink-2)' : 'var(--color-rule)',
+                            color: 'var(--color-ink)',
+                          }}
+                        >
+                          <Pencil className="h-3 w-3" />
+                          <span>{editingTag ? 'Close' : userHandle ? 'Edit' : 'Claim'}</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {editingTag ? (
+                      <form
+                        onSubmit={(e) => void handleClaimHandle(e)}
+                        className="mt-4 rounded-xl border p-4 space-y-3"
+                        style={{ background: 'var(--color-paper)', borderColor: 'var(--color-rule)' }}
+                      >
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <div>
+                            <label
+                              htmlFor="settings-tag-input"
+                              className="block text-xs font-medium"
+                              style={{ color: 'var(--color-ink-2)' }}
+                            >
+                              Username
+                            </label>
+                            <div className="relative mt-1">
+                              <span
+                                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-medium"
+                                style={{ color: 'var(--color-muted)' }}
+                              >
+                                @
+                              </span>
+                              <input
+                                id="settings-tag-input"
+                                type="text"
+                                value={claimHandle}
+                                onChange={(e) => {
+                                  setClaimHandle(e.target.value.replace(/^@+/, ''));
+                                  setClaimError(null);
+                                }}
+                                placeholder="dimka"
+                                className="coral-input fig"
+                                style={{ minHeight: 38, paddingLeft: 26, fontSize: '0.8125rem' }}
+                                required
+                              />
+                            </div>
+                          </div>
+                          <div>
+                            <label
+                              htmlFor="settings-name-input"
+                              className="block text-xs font-medium"
+                              style={{ color: 'var(--color-ink-2)' }}
+                            >
+                              Display name
+                            </label>
+                            <input
+                              id="settings-name-input"
+                              type="text"
+                              value={claimName}
+                              onChange={(e) => setClaimName(e.target.value)}
+                              placeholder="Your full name"
+                              className="coral-input mt-1"
+                              style={{ minHeight: 38, fontSize: '0.8125rem' }}
+                            />
+                          </div>
+                        </div>
+
+                        {claimError ? (
+                          <p className="text-xs font-medium" style={{ color: 'var(--color-error)' }}>
+                            {claimError}
+                          </p>
+                        ) : null}
+
+                        <div className="flex items-center justify-end gap-2 pt-0.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingTag(false);
+                              setClaimError(null);
+                            }}
+                            className="coral-btn-card"
+                            style={{ minHeight: 34, padding: '0 14px', fontSize: '0.8125rem' }}
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="submit"
+                            disabled={claimBusy || !claimHandle.trim()}
+                            className="coral-btn-ink"
+                            style={{ minHeight: 34, padding: '0 16px', fontSize: '0.8125rem' }}
+                          >
+                            {claimBusy ? (
+                              <>
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                <span>Saving…</span>
+                              </>
+                            ) : (
+                              'Save tag'
+                            )}
+                          </button>
+                        </div>
+                      </form>
+                    ) : null}
+
+                    {claimStatus ? (
+                      <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium" style={{ color: '#047857' }}>
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                        <span>{claimStatus}</span>
+                      </p>
+                    ) : null}
                   </div>
 
-                  <form
-                    onSubmit={(e) => void handleClaimHandle(e)}
-                    className="flex flex-wrap items-center gap-2 pt-1"
-                  >
-                    <input
-                      type="text"
-                      value={claimHandle}
-                      onChange={(e) => setClaimHandle(e.target.value)}
-                      placeholder="Claim custom @tag (e.g. dimka)"
-                      className="coral-input fig min-w-[170px] flex-1"
-                      style={{ minHeight: 38, fontSize: '0.8125rem' }}
-                    />
-                    <input
-                      type="text"
-                      value={claimName}
-                      onChange={(e) => setClaimName(e.target.value)}
-                      placeholder="Display name"
-                      className="coral-input min-w-[150px] flex-1"
-                      style={{ minHeight: 38, fontSize: '0.8125rem' }}
-                    />
-                    <button
-                      type="submit"
-                      className="coral-btn-card shrink-0"
-                      style={{ minHeight: 38, padding: '0 14px', fontSize: '0.8125rem' }}
-                    >
-                      Save tag
-                    </button>
-                  </form>
-                  {claimStatus ? (
-                    <p className="text-xs font-medium" style={{ color: '#047857' }}>
-                      {claimStatus}
-                    </p>
+                  {/* Email Row */}
+                  {email ? (
+                    <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
+                      <div className="min-w-0">
+                        <dt className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
+                          Email address
+                        </dt>
+                        <dd className="mt-0.5 truncate text-sm font-medium" style={{ color: 'var(--color-ink)' }}>
+                          {email}
+                        </dd>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => copyValue('settings-email', email)}
+                        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors cursor-pointer hover:bg-[#f2f4f7]"
+                        style={{
+                          background: 'var(--color-cotton)',
+                          borderColor: 'var(--color-rule)',
+                          color: 'var(--color-ink-2)',
+                        }}
+                      >
+                        {copiedKey === 'settings-email' ? (
+                          <Check className="h-3.5 w-3.5 text-emerald-600" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" />
+                        )}
+                        <span>{copiedKey === 'settings-email' ? 'Copied' : 'Copy'}</span>
+                      </button>
+                    </div>
                   ) : null}
-                </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-3.5">
-                  <dt className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
-                    Stellar address
-                  </dt>
-                  <dd className="flex items-center gap-2">
-                    <span className="fig text-xs font-medium" style={{ color: 'var(--color-ink)' }}>
-                      {shortKey(address, 8, 6)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => copyValue('settings-addr', address)}
-                      className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium cursor-pointer hover:bg-[#f2f4f7]"
-                      style={{ borderColor: 'var(--color-rule)', color: 'var(--color-ink-2)' }}
-                    >
-                      {copiedKey === 'settings-addr' ? (
-                        <Check className="h-3 w-3 text-emerald-600" />
-                      ) : (
-                        <Copy className="h-3 w-3" />
-                      )}
-                      <span>{copiedKey === 'settings-addr' ? 'Copied' : 'Copy'}</span>
-                    </button>
-                    <a
-                      href={explorerAccountUrl(address, network)}
-                      target="_blank"
-                      rel="noreferrer"
-                      aria-label="View on Stellar.Expert"
-                      className="inline-flex items-center rounded-full border p-1 hover:bg-[#f2f4f7]"
-                      style={{ borderColor: 'var(--color-rule)', color: 'var(--color-muted)' }}
-                    >
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
-                  </dd>
-                </div>
-              </dl>
+                  {/* Stellar Address Row */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
+                    <div className="min-w-0">
+                      <dt className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
+                        Stellar wallet address
+                      </dt>
+                      <dd className="fig mt-0.5 text-sm font-medium" style={{ color: 'var(--color-ink)' }}>
+                        {shortKey(address, 10, 8)}
+                      </dd>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => copyValue('settings-addr', address)}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors cursor-pointer hover:bg-[#f2f4f7]"
+                        style={{
+                          background: 'var(--color-cotton)',
+                          borderColor: 'var(--color-rule)',
+                          color: 'var(--color-ink-2)',
+                        }}
+                      >
+                        {copiedKey === 'settings-addr' ? (
+                          <Check className="h-3.5 w-3.5 text-emerald-600" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" />
+                        )}
+                        <span>{copiedKey === 'settings-addr' ? 'Copied' : 'Copy'}</span>
+                      </button>
+                      <a
+                        href={explorerAccountUrl(address, network)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors hover:bg-[#f2f4f7]"
+                        style={{
+                          background: 'var(--color-cotton)',
+                          borderColor: 'var(--color-rule)',
+                          color: 'var(--color-ink-2)',
+                        }}
+                      >
+                        <span>Explorer</span>
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    </div>
+                  </div>
+                </dl>
+              </>
             )}
           </section>
 
-          {/* Card 2: Wallet Security & Recovery Key Export */}
+          {/* Card 2: Wallet Security & Recovery */}
           {address ? (
             <section className="coral-stock overflow-hidden">
-              <div className="px-6 py-4 border-b" style={{ borderColor: 'var(--color-rule)' }}>
-                <h2 className="font-display text-[15px] font-semibold" style={{ color: 'var(--color-ink)' }}>
-                  Wallet security &amp; recovery
-                </h2>
-                <p className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
-                  Your Nogah wallet is self-custodial. Only you can access or export your private recovery key.
-                </p>
+              <div
+                className="flex items-center gap-3 border-b px-6 py-4"
+                style={{ borderColor: 'var(--color-rule)' }}
+              >
+                <span
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl"
+                  style={{ background: 'var(--color-paper-2)', color: 'var(--color-ink)' }}
+                  aria-hidden="true"
+                >
+                  <ShieldCheck className="h-4 w-4" />
+                </span>
+                <div>
+                  <h2 className="font-display text-[15px] font-semibold" style={{ color: 'var(--color-ink)' }}>
+                    Wallet &amp; security
+                  </h2>
+                  <p className="text-xs" style={{ color: 'var(--color-muted)' }}>
+                    Self-custodial protection, gas sponsorship, and key backup.
+                  </p>
+                </div>
               </div>
-              <div className="p-6 space-y-3">
-                {walletMode === 'privy' ? (
-                  <div className="flex flex-wrap items-center justify-between gap-4">
-                    <div className="space-y-0.5 max-w-md">
-                      <p className="text-sm font-medium" style={{ color: 'var(--color-ink)' }}>
-                        Export Stellar private key
-                      </p>
-                      <p className="text-xs" style={{ color: 'var(--color-muted)' }}>
-                        Back up your recovery key or import your wallet into Freighter or Lobstr anytime. Never share it with anyone.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={exportingKey}
-                      onClick={async () => {
-                        setExportingKey(true);
-                        setExportKeyError(null);
-                        try {
-                          await exportPrivyWallet();
-                        } catch (err) {
-                          setExportKeyError(
-                            err instanceof Error ? err.message : 'Could not open key export.'
-                          );
-                        } finally {
-                          setExportingKey(false);
-                        }
-                      }}
-                      className="coral-btn-card shrink-0"
-                    >
-                      <KeyRound className="h-4 w-4" />
-                      <span>{exportingKey ? 'Opening…' : 'Export wallet key'}</span>
-                    </button>
+
+              <div className="divide-y" style={{ borderColor: 'var(--color-rule)' }}>
+                {/* Zero-XLM Sponsorship Status */}
+                <div className="flex items-center justify-between gap-4 px-6 py-4">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium" style={{ color: 'var(--color-ink)' }}>
+                      Zero-XLM gas sponsorship
+                    </p>
+                    <p className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
+                      Stellar reserve and transaction fees are covered by Nogah so you only need USDC.
+                    </p>
                   </div>
-                ) : walletMode === 'embedded' ? (
-                  <div className="space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <p className="text-sm font-medium" style={{ color: 'var(--color-ink)' }}>
-                        Session recovery key
-                      </p>
+                  <span className={sponsorEnabled ? 'coral-stamp shrink-0' : 'coral-outline-tag shrink-0'}>
+                    {sponsorEnabled ? (
+                      <>
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                        Active
+                      </>
+                    ) : (
+                      'Standard'
+                    )}
+                  </span>
+                </div>
+
+                {/* AI Spend Guardrails */}
+                <div className="flex items-center justify-between gap-4 px-6 py-4">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium" style={{ color: 'var(--color-ink)' }}>
+                      AI spend guardrails
+                    </p>
+                    <p className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
+                      Set per-transaction caps, daily limits, and verified-payee checks for Ask Nogah.
+                    </p>
+                  </div>
+                  <Link
+                    href="/ai"
+                    className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border px-3 text-xs font-medium transition-colors hover:bg-[#f2f4f7]"
+                    style={{
+                      background: 'var(--color-cotton)',
+                      borderColor: 'var(--color-rule)',
+                      color: 'var(--color-ink)',
+                    }}
+                  >
+                    <span>Manage</span>
+                    <ChevronRight className="h-3.5 w-3.5" style={{ color: 'var(--color-muted)' }} />
+                  </Link>
+                </div>
+
+                {/* Private Key Export (Anchored Subtle Footer Band) */}
+                <div
+                  className="px-6 py-4 space-y-3"
+                  style={{ background: 'var(--color-paper)' }}
+                >
+                  {walletMode === 'privy' ? (
+                    <div className="flex flex-wrap items-center justify-between gap-4">
+                      <div className="min-w-0 flex-1 max-w-md space-y-0.5">
+                        <p className="text-sm font-medium" style={{ color: 'var(--color-ink)' }}>
+                          Recovery key
+                        </p>
+                        <p className="text-xs leading-relaxed" style={{ color: 'var(--color-muted)' }}>
+                          Export your Stellar private key to back it up or import into Freighter or Lobstr. Never share it with anyone.
+                        </p>
+                      </div>
                       <button
                         type="button"
-                        onClick={() => setShowSecret((v) => !v)}
+                        disabled={exportingKey}
+                        onClick={async () => {
+                          setExportingKey(true);
+                          setExportKeyError(null);
+                          try {
+                            await exportPrivyWallet();
+                          } catch (err) {
+                            setExportKeyError(
+                              err instanceof Error ? err.message : 'Could not open key export.'
+                            );
+                          } finally {
+                            setExportingKey(false);
+                          }
+                        }}
                         className="coral-btn-card shrink-0"
+                        style={{ minHeight: 38, padding: '0 16px', fontSize: '0.8125rem' }}
                       >
-                        <KeyRound className="h-4 w-4" />
-                        <span>{showSecret ? 'Hide wallet key' : 'Export wallet key'}</span>
+                        <KeyRound className="h-3.5 w-3.5" />
+                        <span>{exportingKey ? 'Opening…' : 'Export wallet key'}</span>
                       </button>
                     </div>
-                    {showSecret ? (
-                      <div
-                        className="fig rounded-xl border p-3.5 text-xs break-all"
-                        style={{
-                          background: 'var(--color-paper)',
-                          borderColor: 'var(--color-rule)',
-                          color: 'var(--color-ink)',
-                        }}
-                      >
-                        {exportEmbeddedSecret() || 'No active session key.'}
+                  ) : (
+                    <div className="flex items-center justify-between gap-4">
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <p className="text-sm font-medium" style={{ color: 'var(--color-ink)' }}>
+                          Recovery key
+                        </p>
+                        <p className="text-xs" style={{ color: 'var(--color-muted)' }}>
+                          Managed directly inside your Freighter wallet extension.
+                        </p>
                       </div>
-                    ) : null}
-                  </div>
-                ) : (
-                  <p className="text-xs" style={{ color: 'var(--color-muted)' }}>
-                    Connected via Freighter extension. Manage and back up your private keys directly inside Freighter.
-                  </p>
-                )}
+                      <span className="coral-outline-tag shrink-0">Freighter</span>
+                    </div>
+                  )}
 
-                {exportKeyError ? (
-                  <p className="text-xs font-medium" style={{ color: 'var(--color-error)' }}>
-                    {exportKeyError}
-                  </p>
-                ) : null}
+                  {exportKeyError ? (
+                    <p className="text-xs font-medium" style={{ color: 'var(--color-error)' }}>
+                      {exportKeyError}
+                    </p>
+                  ) : null}
+                </div>
               </div>
             </section>
           ) : null}
 
-          {/* Card 3: Display Preferences & Sign Out */}
+          {/* Card 3: Preferences & Session */}
           <section className="coral-stock overflow-hidden">
+            <div
+              className="flex items-center gap-3 border-b px-6 py-4"
+              style={{ borderColor: 'var(--color-rule)' }}
+            >
+              <span
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl"
+                style={{ background: 'var(--color-paper-2)', color: 'var(--color-ink)' }}
+                aria-hidden="true"
+              >
+                <SlidersHorizontal className="h-4 w-4" />
+              </span>
+              <div>
+                <h2 className="font-display text-[15px] font-semibold" style={{ color: 'var(--color-ink)' }}>
+                  Preferences
+                </h2>
+                <p className="text-xs" style={{ color: 'var(--color-muted)' }}>
+                  Display currency, balance privacy, and session controls.
+                </p>
+              </div>
+            </div>
+
             <div className="divide-y" style={{ borderColor: 'var(--color-rule)' }}>
-              <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
-                <div>
+              {/* Display Currency */}
+              <div className="flex items-center justify-between gap-4 px-6 py-4">
+                <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium" style={{ color: 'var(--color-ink)' }}>
                     Display currency
                   </p>
-                  <p className="text-xs" style={{ color: 'var(--color-muted)' }}>
-                    Choose how your dashboard balance is shown.
+                  <p className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
+                    Show your dashboard balance in US Dollars or Nigerian Naira.
                   </p>
                 </div>
                 <div
-                  className="flex items-center rounded-full p-0.5"
+                  className="flex shrink-0 items-center rounded-full p-0.5"
                   style={{ background: 'var(--color-paper-2)' }}
                   role="group"
                   aria-label="Settings display currency"
@@ -3480,7 +3744,7 @@ function WalletAppInner() {
                         key={curr}
                         type="button"
                         aria-pressed={active}
-                        onClick={() => setDisplayCurrency(curr)}
+                        onClick={() => updateDisplayCurrency(curr)}
                         className="rounded-full px-3.5 py-1 text-xs font-semibold transition-colors cursor-pointer"
                         style={{
                           background: active ? 'var(--color-cotton)' : 'transparent',
@@ -3495,14 +3759,49 @@ function WalletAppInner() {
                 </div>
               </div>
 
+              {/* Balance Privacy Switch */}
+              <div className="flex items-center justify-between gap-4 px-6 py-4">
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium" style={{ color: 'var(--color-ink)' }}>
+                    Hide balances
+                  </p>
+                  <p className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
+                    Mask your dollar and token balances on the Overview screen.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={hideBalances}
+                  aria-label="Hide balances"
+                  onClick={() => toggleHideBalances()}
+                  className="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 cursor-pointer"
+                  style={{
+                    background: hideBalances ? 'var(--color-cta)' : 'var(--color-rule-2)',
+                  }}
+                >
+                  <span
+                    className="inline-block h-4 w-4 rounded-full bg-white transition-transform duration-200"
+                    style={{
+                      transform: hideBalances ? 'translateX(24px)' : 'translateX(4px)',
+                      boxShadow: '0 1px 2px rgba(13, 17, 23, 0.18)',
+                    }}
+                  />
+                </button>
+              </div>
+
+              {/* Sign Out Row (Subtle Footer Separation) */}
               {address ? (
-                <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
-                  <div>
+                <div
+                  className="flex items-center justify-between gap-4 px-6 py-4"
+                  style={{ background: 'var(--color-paper)' }}
+                >
+                  <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium" style={{ color: 'var(--color-ink)' }}>
                       Sign out
                     </p>
-                    <p className="text-xs" style={{ color: 'var(--color-muted)' }}>
-                      Disconnect your current session on this browser.
+                    <p className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
+                      End your current session on this browser.
                     </p>
                   </div>
                   <button
@@ -3511,10 +3810,14 @@ function WalletAppInner() {
                       disconnect();
                       router.push('/');
                     }}
-                    className="coral-btn-card shrink-0"
-                    style={{ color: 'var(--color-error)', borderColor: '#fecaca' }}
+                    className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-4 text-xs font-semibold transition-colors cursor-pointer hover:bg-[#fef2f2]"
+                    style={{
+                      background: 'var(--color-cotton)',
+                      borderColor: '#fecaca',
+                      color: '#dc2626',
+                    }}
                   >
-                    <LogOut className="h-4 w-4" />
+                    <LogOut className="h-3.5 w-3.5" />
                     <span>Sign out</span>
                   </button>
                 </div>
