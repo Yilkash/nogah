@@ -1,7 +1,7 @@
 # Nogah (`nogah.xyz`)
 
-**Live Production App:** [https://nogah.up.railway.app](https://nogah.up.railway.app)  
-**On-Chain Proof Ledger:** [https://nogah.up.railway.app/proof](https://nogah.up.railway.app/proof)
+**Live Production App:** [https://nogah.xyz](https://nogah.xyz)  
+**On-Chain Proof Ledger:** [https://nogah.xyz/proof](https://nogah.xyz/proof)
 
 **Zero-XLM African Bank & Mobile Money Rails, Editorial Storefronts, and Guardrailed AI Payments on Stellar Mainnet.**
 
