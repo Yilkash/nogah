@@ -692,7 +692,14 @@ export function InlineDepositCard({
 }: {
   card: Extract<NogahChatCard, { type: 'deposit_ui' }>;
 }) {
-  const { address, setConnectModalOpen } = useStellarWallet();
+  const {
+    address,
+    network,
+    balances,
+    sponsorEnabled,
+    activateSponsoredWallet,
+    setConnectModalOpen,
+  } = useStellarWallet();
   const [country, setCountry] = useState(card.initialCountry || 'NG');
   const [asset, setAsset] = useState<'USDC' | 'XLM'>(card.initialAsset || 'USDC');
   const rail = CLIENT_RAILS.find((r) => r.code === country) || CLIENT_RAILS[0];
@@ -781,6 +788,9 @@ export function InlineDepositCard({
     setBusy(true);
     setError(null);
     try {
+      if (network === 'mainnet' && asset === 'USDC' && !balances.hasUsdcTrustline && sponsorEnabled) {
+        await activateSponsoredWallet();
+      }
       const res = await fetch('/api/switch/onramp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

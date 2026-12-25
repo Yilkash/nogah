@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
-  Keypair,
   Transaction,
   TransactionBuilder,
   Horizon,
   type Operation,
 } from '@stellar/stellar-sdk';
 import { STELLAR_NETWORKS, type StellarNetworkKey, explorerTxUrl } from '@/lib/stellar';
+import { getSponsorKeypair } from '@/lib/stellar-sponsor';
 
 // Per-operation baseFee cap (0.001 XLM/op => <= 0.006 XLM total for 5 ops).
 const MAX_TOTAL_FEE_STROOPS = 60_000;
@@ -59,19 +59,6 @@ function isAllowedOperation(op: Operation, network: StellarNetworkKey): boolean 
  */
 export async function POST(req: NextRequest) {
   try {
-    const sponsorSecret = process.env.STELLAR_SPONSOR_SECRET?.trim();
-    if (!sponsorSecret) {
-      return NextResponse.json(
-        {
-          ok: false,
-          sponsored: false,
-          error:
-            'Fee-bump sponsorship is not enabled on this server (set STELLAR_SPONSOR_SECRET). Submitting with your own wallet fee (~0.00001 XLM) works directly.',
-        },
-        { status: 503 }
-      );
-    }
-
     const allowedOrigins = (process.env.NOGAH_ALLOWED_ORIGINS || process.env.STELPAY_ALLOWED_ORIGINS || '')
       .split(',')
       .map((s) => s.trim())
@@ -100,6 +87,18 @@ export async function POST(req: NextRequest) {
       network?: StellarNetworkKey;
     };
     const network: StellarNetworkKey = body.network === 'testnet' ? 'testnet' : 'mainnet';
+    const sponsorKeypair = getSponsorKeypair(network);
+    if (!sponsorKeypair) {
+      return NextResponse.json(
+        {
+          ok: false,
+          sponsored: false,
+          error:
+            'Fee-bump sponsorship is not enabled on this server (set STELLAR_SPONSOR_SECRET). Submitting with your own wallet fee (~0.00001 XLM) works directly.',
+        },
+        { status: 503 }
+      );
+    }
     const xdr = (body.xdr || '').trim();
     if (!xdr || xdr.length > 16_384) {
       return NextResponse.json(
@@ -143,7 +142,6 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const sponsorKeypair = Keypair.fromSecret(sponsorSecret);
     // buildFeeBumpTransaction takes per-operation baseFee (total envelope fee = baseFee * (ops + 1))
     const perOpBaseFee = Math.min(
       MAX_PER_OP_BASE_FEE,

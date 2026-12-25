@@ -115,6 +115,9 @@ function WalletAppInner() {
     exportPrivyWallet,
     funded,
     accountLoaded,
+    sponsorEnabled,
+    activatingWallet,
+    activateSponsoredWallet,
     balances,
     transactions,
     loadingAccount,
@@ -622,6 +625,10 @@ function WalletAppInner() {
     setDepError(null);
     setDepMonitor({ state: 'idle', switchStatus: null, intentStatus: null });
     try {
+      // Zero-XLM onboarding: if CAP-33 sponsorship is enabled and USDC isn't active yet, activate silently first
+      if (network === 'mainnet' && depAsset === 'USDC' && !balances.hasUsdcTrustline && sponsorEnabled) {
+        await activateSponsoredWallet();
+      }
       const res = await fetch('/api/switch/onramp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -640,8 +647,12 @@ function WalletAppInner() {
       } else {
         setDepError(d.error || 'Could not generate deposit details.');
       }
-    } catch {
-      setDepError('Network error while requesting deposit instructions.');
+    } catch (err) {
+      setDepError(
+        err instanceof Error
+          ? err.message
+          : 'Network error while requesting deposit instructions.'
+      );
     } finally {
       setDepBusy(false);
     }
@@ -1118,7 +1129,15 @@ function WalletAppInner() {
                       </button>
                     ) : null}
 
-                    {address && funded && !balances.hasUsdcTrustline ? (
+                    {address && activatingWallet ? (
+                      <span
+                        className="inline-flex items-center gap-1 text-xs font-medium"
+                        style={{ color: 'var(--color-muted)' }}
+                      >
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                        <span>Activating USDC wallet…</span>
+                      </span>
+                    ) : address && !balances.hasUsdcTrustline && (funded || sponsorEnabled) ? (
                       <button
                         type="button"
                         disabled={actionBusy}
@@ -1126,7 +1145,7 @@ function WalletAppInner() {
                         className="inline-flex items-center gap-0.5 text-xs font-semibold hover:underline cursor-pointer"
                         style={{ color: 'var(--color-accent-deep)' }}
                       >
-                        <span>Enable USDC</span>
+                        <span>{sponsorEnabled && !funded ? 'Activate USDC wallet' : 'Enable USDC'}</span>
                         <ChevronRight className="h-3.5 w-3.5" />
                       </button>
                     ) : null}
@@ -1497,41 +1516,77 @@ function WalletAppInner() {
               ) : null}
 
               {address && accountLoaded && network === 'mainnet' && depAsset === 'USDC' && !balances.hasUsdcTrustline ? (
-                <div
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs"
-                  style={{
-                    background: 'var(--color-paper)',
-                    borderColor: 'var(--color-rule)',
-                    color: 'var(--color-ink-2)',
-                  }}
-                >
-                  <span>
-                    {funded
-                      ? 'Enable Circle USDC on your Stellar account first, or deposit directly as XLM.'
-                      : 'New Stellar wallet: deposit as XLM first to activate your account (1 XLM reserve), then enable USDC anytime.'}
-                  </span>
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    {funded ? (
+                activatingWallet ? (
+                  <div
+                    className="flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium"
+                    style={{
+                      background: 'var(--color-paper)',
+                      borderColor: 'var(--color-rule)',
+                      color: 'var(--color-ink-2)',
+                    }}
+                  >
+                    <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+                    <span>Activating your Stellar USDC wallet (sponsored, zero XLM needed)…</span>
+                  </div>
+                ) : sponsorEnabled ? (
+                  walletMode === 'privy' ? null : (
+                    <div
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs"
+                      style={{
+                        background: 'var(--color-paper)',
+                        borderColor: 'var(--color-rule)',
+                        color: 'var(--color-ink-2)',
+                      }}
+                    >
+                      <span>Activate Circle USDC on your Stellar wallet for free (reserve sponsored by Nogah).</span>
                       <button
                         type="button"
                         disabled={actionBusy}
                         onClick={() => void handleEnableUsdc()}
-                        className="coral-btn-ink"
+                        className="coral-btn-ink shrink-0"
                         style={{ minHeight: 28, padding: '0 12px', fontSize: '0.75rem' }}
                       >
-                        Enable USDC
+                        Activate USDC (free)
                       </button>
-                    ) : null}
-                    <button
-                      type="button"
-                      onClick={() => setDepAsset('XLM')}
-                      className="coral-btn-card"
-                      style={{ minHeight: 28, padding: '0 12px', fontSize: '0.75rem' }}
-                    >
-                      Use XLM
-                    </button>
+                    </div>
+                  )
+                ) : (
+                  <div
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs"
+                    style={{
+                      background: 'var(--color-paper)',
+                      borderColor: 'var(--color-rule)',
+                      color: 'var(--color-ink-2)',
+                    }}
+                  >
+                    <span>
+                      {funded
+                        ? 'Enable Circle USDC on your Stellar account first, or deposit directly as XLM.'
+                        : 'New Stellar wallet: deposit as XLM first to activate your account (1 XLM reserve), then enable USDC anytime.'}
+                    </span>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      {funded ? (
+                        <button
+                          type="button"
+                          disabled={actionBusy}
+                          onClick={() => void handleEnableUsdc()}
+                          className="coral-btn-ink"
+                          style={{ minHeight: 28, padding: '0 12px', fontSize: '0.75rem' }}
+                        >
+                          Enable USDC
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        onClick={() => setDepAsset('XLM')}
+                        className="coral-btn-card"
+                        style={{ minHeight: 28, padding: '0 12px', fontSize: '0.75rem' }}
+                      >
+                        Use XLM
+                      </button>
+                    </div>
                   </div>
-                </div>
+                )
               ) : null}
 
               {trustMsg || friendbotMsg ? (

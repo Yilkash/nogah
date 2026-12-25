@@ -22,6 +22,7 @@ import {
   Keypair,
   Memo,
   Operation,
+  Transaction,
   TransactionBuilder,
 } from '@stellar/stellar-sdk';
 import {
@@ -86,6 +87,10 @@ interface StellarWalletContextValue {
   retryPrivyWallet: () => void;
   funded: boolean;
   accountLoaded: boolean;
+  sponsorEnabled: boolean;
+  activatingWallet: boolean;
+  activationError: string | null;
+  activateSponsoredWallet: () => Promise<SendPaymentResult | null>;
   balances: AccountBalances;
   transactions: AccountTx[];
   loadingAccount: boolean;
@@ -321,6 +326,13 @@ function CoreStellarWalletProvider({
 
   const [funded, setFunded] = useState(false);
   const [accountLoaded, setAccountLoaded] = useState(false);
+  const [sponsorConfig, setSponsorConfig] = useState<{ mainnet: boolean; testnet: boolean }>({
+    mainnet: false,
+    testnet: false,
+  });
+  const [activatingWallet, setActivatingWallet] = useState(false);
+  const [activationError, setActivationError] = useState<string | null>(null);
+  const autoActivateAttemptedRef = useRef<Set<string>>(new Set());
   const [balances, setBalances] = useState<AccountBalances>(EMPTY_BALANCES);
   const [transactions, setTransactions] = useState<AccountTx[]>([]);
   const [loadingAccount, setLoadingAccount] = useState(false);
@@ -372,6 +384,26 @@ function CoreStellarWalletProvider({
       ? privyAddress
       : null;
   const email: string | null = walletMode === 'privy' ? privyEmail : null;
+
+  // Check whether server-side CAP-33 Reserve & Fee-Bump Sponsorship is enabled
+  useEffect(() => {
+    let active = true;
+    fetch('/api/config', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((d: { sponsorEnabled?: { mainnet?: boolean; testnet?: boolean } }) => {
+        if (!active || !d?.sponsorEnabled) return;
+        setSponsorConfig({
+          mainnet: Boolean(d.sponsorEnabled.mainnet),
+          testnet: Boolean(d.sponsorEnabled.testnet),
+        });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const sponsorEnabled = sponsorConfig[network];
 
   // Close connect modal & enter /app immediately after Privy sign-in completes
   // (including full-page Google OAuth redirects where sessionStorage or privy_oauth_ persists the flow).
@@ -802,8 +834,133 @@ function CoreStellarWalletProvider({
     [address, network, privySignRawHash, refreshAccount, walletMode]
   );
 
+  const activateSponsoredWallet = useCallback(async (): Promise<SendPaymentResult | null> => {
+    if (!address) throw new Error('Sign in to activate your Stellar wallet.');
+    if (walletMode === 'embedded' && network === 'mainnet') {
+      throw new Error('Sign in with Privy or connect Freighter for Stellar Mainnet.');
+    }
+
+    setActivatingWallet(true);
+    setActivationError(null);
+    try {
+      const res = await fetch('/api/stellar/activate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ account: address, network }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        const msg = data.error || 'Sponsored wallet activation failed.';
+        setActivationError(msg);
+        throw new Error(msg);
+      }
+      if (data.alreadyActive) {
+        await refreshAccount();
+        return null;
+      }
+
+      const net = STELLAR_NETWORKS[network];
+      const parsed = TransactionBuilder.fromXDR(String(data.xdr), net.networkPassphrase);
+      if (!(parsed instanceof Transaction)) {
+        throw new Error('Unexpected activation transaction envelope.');
+      }
+
+      let signedXdr: string;
+      if (walletMode === 'privy') {
+        if (!privySignRawHash) {
+          throw new Error('Privy Stellar signer is still initializing. Try again in a moment.');
+        }
+        const txHashHex = bytesToHex(parsed.hash());
+        const rawSigHex = await privySignRawHash(address, txHashHex);
+        parsed.addSignature(address, hexToBase64(rawSigHex));
+        signedXdr = parsed.toXDR();
+      } else if (walletMode === 'freighter') {
+        const freighter = await import('@stellar/freighter-api');
+        const signed = await freighter.signTransaction(parsed.toXDR(), {
+          networkPassphrase: net.networkPassphrase,
+        });
+        if (signed.error || !signed.signedTxXdr) {
+          throw new Error(
+            extractWalletError(signed.error, 'Activation signing was cancelled by your wallet.')
+          );
+        }
+        signedXdr = signed.signedTxXdr;
+      } else if (walletMode === 'embedded' && embeddedSecretRef.current) {
+        const kp = Keypair.fromSecret(embeddedSecretRef.current);
+        parsed.sign(kp);
+        signedXdr = parsed.toXDR();
+      } else {
+        throw new Error('Sign in before activating your Stellar wallet.');
+      }
+
+      const server = new Horizon.Server(net.horizonUrl);
+      const finalTx = TransactionBuilder.fromXDR(signedXdr, net.networkPassphrase);
+      const submitted = await server.submitTransaction(finalTx);
+      await refreshAccount();
+      return {
+        txHash: submitted.hash,
+        explorerUrl: explorerTxUrl(submitted.hash, network),
+        sponsored: true,
+        network,
+      };
+    } catch (err) {
+      const msg = extractWalletError(err, 'Wallet activation failed.');
+      setActivationError(msg);
+      throw new Error(msg);
+    } finally {
+      setActivatingWallet(false);
+    }
+  }, [address, network, privySignRawHash, refreshAccount, walletMode]);
+
+  // Auto-activate brand-new Privy wallets silently via CAP-33 sponsored reserves (zero XLM required!)
+  useEffect(() => {
+    if (
+      walletMode !== 'privy' ||
+      !address ||
+      !accountLoaded ||
+      !sponsorEnabled ||
+      !privySignRawHash ||
+      activatingWallet
+    ) {
+      return;
+    }
+    if (funded && balances.hasUsdcTrustline) {
+      setActivationError(null);
+      return;
+    }
+
+    const key = `${network}:${address}`;
+    if (autoActivateAttemptedRef.current.has(key)) return;
+    autoActivateAttemptedRef.current.add(key);
+
+    void activateSponsoredWallet().catch(() => {
+      // Error surfaced cleanly via activationError; user can still retry or use XLM
+    });
+  }, [
+    walletMode,
+    address,
+    accountLoaded,
+    sponsorEnabled,
+    privySignRawHash,
+    activatingWallet,
+    funded,
+    balances.hasUsdcTrustline,
+    network,
+    activateSponsoredWallet,
+  ]);
+
   const ensureUsdcTrustline = useCallback(async (): Promise<SendPaymentResult> => {
-    if (!address) throw new Error('Connect a wallet first.');
+    if (!address) throw new Error('Sign in first.');
+    if (sponsorEnabled) {
+      const sponsoredRes = await activateSponsoredWallet();
+      if (sponsoredRes) return sponsoredRes;
+      return {
+        txHash: 'already-active',
+        explorerUrl: explorerTxUrl('', network),
+        sponsored: true,
+        network,
+      };
+    }
     const net = STELLAR_NETWORKS[network];
     const server = new Horizon.Server(net.horizonUrl);
     const source = await server.loadAccount(address);
@@ -819,11 +976,11 @@ function CoreStellarWalletProvider({
       .build();
 
     return signAndSubmitTx(tx, false);
-  }, [address, network, signAndSubmitTx]);
+  }, [address, network, sponsorEnabled, activateSponsoredWallet, signAndSubmitTx]);
 
   const sendPayment = useCallback(
     async (input: SendPaymentInput): Promise<SendPaymentResult> => {
-      if (!address) throw new Error('Connect a wallet first.');
+      if (!address) throw new Error('Sign in first.');
       const formattedAmount = parsePositiveAmount(input.amount);
       const net = STELLAR_NETWORKS[network];
       const server = new Horizon.Server(net.horizonUrl);
@@ -871,9 +1028,13 @@ function CoreStellarWalletProvider({
       }
 
       const tx = builder.setTimeout(60).build();
-      return signAndSubmitTx(tx, Boolean(input.tryFeeBumpSponsor));
+      // Automatically use gasless fee-bump sponsorship for zero-XLM / low-XLM sponsored wallets
+      const shouldSponsorFee =
+        Boolean(input.tryFeeBumpSponsor) ||
+        (sponsorEnabled && Number(balances.xlm || '0') < 0.25);
+      return signAndSubmitTx(tx, shouldSponsorFee);
     },
-    [address, network, signAndSubmitTx]
+    [address, balances.xlm, network, signAndSubmitTx, sponsorEnabled]
   );
 
   const value = useMemo<StellarWalletContextValue>(
@@ -891,6 +1052,10 @@ function CoreStellarWalletProvider({
       retryPrivyWallet,
       funded,
       accountLoaded,
+      sponsorEnabled,
+      activatingWallet,
+      activationError,
+      activateSponsoredWallet,
       balances,
       transactions,
       loadingAccount,
@@ -922,6 +1087,10 @@ function CoreStellarWalletProvider({
       retryPrivyWallet,
       funded,
       accountLoaded,
+      sponsorEnabled,
+      activatingWallet,
+      activationError,
+      activateSponsoredWallet,
       balances,
       transactions,
       loadingAccount,
