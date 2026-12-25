@@ -272,6 +272,7 @@ function WalletAppInner() {
       const resolved = typeof next === 'boolean' ? next : !prev;
       try {
         localStorage.setItem('nogah.hide_balances.v1', resolved ? '1' : '0');
+        window.dispatchEvent(new Event('nogah:prefs'));
       } catch {
         // Ignore
       }

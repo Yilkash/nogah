@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import {
   ArrowUpRight,
@@ -91,6 +91,7 @@ function shopInitials(raw: string): string {
 
 function ShopsStudioInner() {
   const { address, network } = useStellarWallet();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const queryTab = searchParams.get('tab');
 
@@ -105,6 +106,12 @@ function ShopsStudioInner() {
     else if (queryTab === 'embed') setShopTab('embed');
     else setShopTab('products');
   }, [queryTab]);
+
+  function selectShopTab(next: 'products' | 'till' | 'embed') {
+    setShopTab(next);
+    const targetUrl = next === 'products' ? '/shops' : `/shops?tab=${next}`;
+    router.replace(targetUrl, { scroll: false });
+  }
   const [catalogPage, setCatalogPage] = useState(1);
   const [copiedShopLink, setCopiedShopLink] = useState(false);
   const [copiedProductId, setCopiedProductId] = useState<string | null>(null);
@@ -495,15 +502,15 @@ function ShopsStudioInner() {
           </section>
 
           {/* Block 2: Clean Full-Pill Section Tabs */}
-          <div className="no-print flex items-center justify-between gap-3">
-            <div className="coral-groove" role="tablist" aria-label="Shop management tabs">
+          <div className="no-print flex items-center justify-between gap-3 overflow-x-auto pb-0.5">
+            <div className="coral-groove shrink-0" role="tablist" aria-label="Shop management tabs">
               <button
                 type="button"
                 role="tab"
                 aria-selected={shopTab === 'products'}
                 data-active={shopTab === 'products'}
-                onClick={() => setShopTab('products')}
-                className="coral-groove-item inline-flex items-center gap-1.5"
+                onClick={() => selectShopTab('products')}
+                className="coral-groove-item inline-flex items-center gap-1.5 whitespace-nowrap"
               >
                 <ShoppingBag className="h-3.5 w-3.5" />
                 <span>Products ({activeShop.products.length})</span>
@@ -513,22 +520,22 @@ function ShopsStudioInner() {
                 role="tab"
                 aria-selected={shopTab === 'till'}
                 data-active={shopTab === 'till'}
-                onClick={() => setShopTab('till')}
-                className="coral-groove-item inline-flex items-center gap-1.5"
+                onClick={() => selectShopTab('till')}
+                className="coral-groove-item inline-flex items-center gap-1.5 whitespace-nowrap"
               >
                 <QrCode className="h-3.5 w-3.5" />
-                <span>Counter QR till</span>
+                <span>QR Till</span>
               </button>
               <button
                 type="button"
                 role="tab"
                 aria-selected={shopTab === 'embed'}
                 data-active={shopTab === 'embed'}
-                onClick={() => setShopTab('embed')}
-                className="coral-groove-item inline-flex items-center gap-1.5"
+                onClick={() => selectShopTab('embed')}
+                className="coral-groove-item inline-flex items-center gap-1.5 whitespace-nowrap"
               >
                 <Code2 className="h-3.5 w-3.5" />
-                <span>Embed button</span>
+                <span>Embed</span>
               </button>
             </div>
           </div>
@@ -536,25 +543,25 @@ function ShopsStudioInner() {
           {/* Block 3: Focused Active Tab Surface (Zero Box-in-Box Crowding) */}
           {shopTab === 'products' ? (
             <section className="coral-stock overflow-hidden">
-              <div className="divide-y px-6" style={{ borderColor: 'var(--color-rule)' }}>
+              <div className="divide-y px-5 sm:px-6" style={{ borderColor: 'var(--color-rule)' }}>
                 {activeShop.products
                   .slice((catalogPage - 1) * CATALOG_PAGE_SIZE, catalogPage * CATALOG_PAGE_SIZE)
                   .map((prod) => (
                     <div
                       key={prod.id}
-                      className="flex flex-wrap items-center justify-between gap-4 py-3.5"
+                      className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:py-3.5"
                       style={{ borderColor: 'var(--color-rule)' }}
                     >
                       <div className="min-w-0 flex-1">
                         <div className="text-sm font-semibold" style={{ color: 'var(--color-ink)' }}>
                           {prod.name}
                         </div>
-                        <div className="mt-0.5 text-xs truncate" style={{ color: 'var(--color-muted)' }}>
+                        <div className="mt-0.5 text-xs sm:truncate" style={{ color: 'var(--color-muted)' }}>
                           {prod.description}
                         </div>
                       </div>
 
-                      <div className="flex shrink-0 items-center gap-2">
+                      <div className="flex shrink-0 items-center justify-between gap-2 sm:justify-end">
                         <span
                           className="fig text-sm font-semibold mr-1"
                           style={{ color: 'var(--color-ink)' }}

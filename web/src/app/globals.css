@@ -5,7 +5,6 @@
 @import "./tokens.css";
 
 @theme inline {
-  --font-display: var(--font-display);
   --font-sans: var(--font-body);
   --font-mono: var(--font-outlier);
 }

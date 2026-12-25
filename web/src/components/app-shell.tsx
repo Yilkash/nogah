@@ -2,14 +2,15 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   Building2,
   Check,
+  ChevronRight,
   Copy,
+  FileCheck2,
   Home,
-  KeyRound,
   Loader2,
   LogOut,
   Mail,
@@ -21,6 +22,7 @@ import {
   Settings,
   ShieldCheck,
   Store,
+  User,
   X,
 } from 'lucide-react';
 import { useStellarWallet } from './stellar-wallet-provider';
@@ -30,24 +32,18 @@ type SidebarNavItem = {
   id: string;
   href: string;
   label: string;
+  description?: string;
   icon: typeof Home;
   match: (pathname: string, tab: string) => boolean;
 };
 
-const PRIMARY_WORKSPACE_NAV: SidebarNavItem[] = [
+const MONEY_WORKSPACE_NAV: SidebarNavItem[] = [
   {
     id: 'overview',
     href: '/app',
     label: 'Overview',
     icon: Home,
     match: (p, t) => p === '/app' && (t === '' || t === 'overview' || t === 'activity'),
-  },
-  {
-    id: 'ai',
-    href: '/ai',
-    label: 'Ask Nogah',
-    icon: MessageCircle,
-    match: (p) => p === '/ai' || p.startsWith('/ai/'),
   },
   {
     id: 'deposit',
@@ -72,11 +68,20 @@ const PRIMARY_WORKSPACE_NAV: SidebarNavItem[] = [
   },
 ];
 
-const MERCHANT_WORKSPACE_NAV: SidebarNavItem[] = [
+const TOOLS_BUSINESS_NAV: SidebarNavItem[] = [
+  {
+    id: 'ai',
+    href: '/ai',
+    label: 'Ask Nogah',
+    description: 'AI payment assistant with spend guardrails',
+    icon: MessageCircle,
+    match: (p) => p === '/ai' || p.startsWith('/ai/'),
+  },
   {
     id: 'shops',
     href: '/shops',
     label: 'My Shops',
+    description: 'Storefronts, products, and guest checkout links',
     icon: Store,
     match: (p, t) => (p === '/shops' || p.startsWith('/shops/')) && t !== 'till',
   },
@@ -84,18 +89,27 @@ const MERCHANT_WORKSPACE_NAV: SidebarNavItem[] = [
     id: 'till',
     href: '/shops?tab=till',
     label: 'QR Till',
+    description: 'Printable counter QR for walk-in USDC payments',
     icon: QrCode,
     match: (p, t) => p === '/shops' && t === 'till',
   },
 ];
 
-const ACCOUNT_WORKSPACE_NAV: SidebarNavItem[] = [
+const UTILITY_WORKSPACE_NAV: SidebarNavItem[] = [
   {
     id: 'settings',
     href: '/app?tab=settings',
     label: 'Settings',
     icon: Settings,
     match: (p, t) => p === '/app' && t === 'settings',
+  },
+  {
+    id: 'proof',
+    href: '/proof',
+    label: 'Proof ledger',
+    description: 'Verify live Stellar Mainnet settlements and contracts',
+    icon: FileCheck2,
+    match: (p) => p === '/proof' || p.startsWith('/proof/'),
   },
 ];
 
@@ -117,6 +131,54 @@ function NogahMark() {
   );
 }
 
+function WorkspaceNavLink({
+  item,
+  active,
+  mobile = false,
+}: {
+  item: SidebarNavItem;
+  active: boolean;
+  mobile?: boolean;
+}) {
+  const Icon = item.icon;
+  return (
+    <Link
+      href={item.href}
+      aria-current={active ? 'page' : undefined}
+      title={item.description}
+      className={`group relative flex items-center gap-2.5 rounded-xl border px-3 text-[13.5px] transition-colors ${
+        mobile ? 'min-h-[44px] py-2.5' : 'py-2'
+      } ${
+        active
+          ? ''
+          : 'border-transparent hover:bg-[var(--color-paper)] hover:text-[var(--color-ink)]'
+      }`}
+      style={{
+        background: active ? 'var(--color-paper-2)' : undefined,
+        borderColor: active ? 'var(--color-rule-2)' : 'transparent',
+        color: active ? 'var(--color-ink)' : 'var(--color-muted)',
+        fontWeight: active ? 600 : 500,
+        boxShadow: active ? '0 1px 2px rgba(15, 23, 42, 0.04)' : undefined,
+      }}
+    >
+      {active ? (
+        <span
+          aria-hidden="true"
+          className="absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-r-full"
+          style={{ background: 'var(--color-ink)' }}
+        />
+      ) : null}
+      <Icon
+        className={`h-4 w-4 shrink-0 transition-colors ${
+          active ? '' : 'group-hover:text-[var(--color-ink)]'
+        }`}
+        style={{ color: active ? 'var(--color-ink)' : 'var(--color-muted)' }}
+      />
+      <span className="truncate">{item.label}</span>
+    </Link>
+  );
+}
+
 function AppShellInner({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -125,9 +187,9 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
 
   const {
     network,
-    setNetwork,
     address,
     email,
+    userHandle,
     walletMode,
     privyConfigured,
     privyReady,
@@ -135,38 +197,110 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
     privyProvisioning,
     privyError,
     retryPrivyWallet,
+    accountLoaded,
+    loadingAccount,
+    activatingWallet,
     balances,
     connectModalOpen,
     setConnectModalOpen,
     connectPrivy,
     connectFreighter,
-    createEmbeddedWallet,
-    importEmbeddedWallet,
     disconnect,
   } = useStellarWallet();
 
-  // Public marketing & proof shell (Proof ledger stays on public landing side, not inside logged-in sidebar)
+  // Public marketing & proof shell (Proof ledger uses public header; workspace sidebar links cleanly to it)
   const isPublicPage = pathname === '/' || pathname === '/proof' || pathname.startsWith('/proof/');
   const isCheckout = pathname.startsWith('/pay/');
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [copiedKey, setCopiedKey] = useState(false);
+  const [copyNotice, setCopyNotice] = useState('');
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const [hideBalances, setHideBalances] = useState(false);
 
   // Connect modal state
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [importSecret, setImportSecret] = useState('');
-  const [showImport, setShowImport] = useState(false);
+
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mobileMenuBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  const readHideBalancesPref = useCallback(() => {
+    try {
+      setHideBalances(localStorage.getItem('nogah.hide_balances.v1') === '1');
+    } catch {
+      // Ignore storage access failures
+    }
+  }, []);
+
+  useEffect(() => {
+    readHideBalancesPref();
+    const onPrefsChange = () => readHideBalancesPref();
+    window.addEventListener('storage', onPrefsChange);
+    window.addEventListener('nogah:prefs', onPrefsChange);
+    return () => {
+      window.removeEventListener('storage', onPrefsChange);
+      window.removeEventListener('nogah:prefs', onPrefsChange);
+    };
+  }, [readHideBalancesPref]);
 
   useEffect(() => {
     setMobileNavOpen(false);
+    setConfirmSignOut(false);
   }, [pathname, activeTabParam]);
 
-  function copyAddress() {
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  // Close mobile drawer or connect modal on Escape; lock body scroll while mobile drawer is open
+  useEffect(() => {
+    if (!mobileNavOpen && !connectModalOpen) return;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (connectModalOpen) {
+        setConnectModalOpen(false);
+        return;
+      }
+      if (mobileNavOpen) {
+        setMobileNavOpen(false);
+        mobileMenuBtnRef.current?.focus();
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileNavOpen, connectModalOpen, setConnectModalOpen]);
+
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [mobileNavOpen]);
+
+  async function copyAddress() {
     if (!address) return;
-    navigator.clipboard.writeText(address).catch(() => {});
-    setCopiedKey(true);
-    setTimeout(() => setCopiedKey(false), 1600);
+    try {
+      await navigator.clipboard.writeText(address);
+      setCopiedKey(true);
+      setCopyNotice('Wallet address copied to clipboard');
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => {
+        setCopiedKey(false);
+        setCopyNotice('');
+      }, 1800);
+    } catch {
+      setCopiedKey(false);
+      setCopyNotice('Could not copy wallet address');
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopyNotice(''), 2200);
+    }
   }
 
   async function handleFreighter() {
@@ -181,51 +315,268 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
     }
   }
 
-  async function handleCreateEmbedded() {
-    setBusy(true);
-    setError(null);
-    try {
-      await createEmbeddedWallet(true);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Wallet creation failed.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleImport(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      await importEmbeddedWallet(importSecret);
-      setImportSecret('');
-      setShowImport(false);
-    } catch {
-      setError('Invalid Stellar secret key (must start with S…).');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function handleDisconnect() {
+  function handleConfirmDisconnect() {
+    setConfirmSignOut(false);
+    setMobileNavOpen(false);
     disconnect();
     if (!isPublicPage && !isCheckout) {
       router.push('/');
     }
   }
 
-  const allMobileNav = [
-    ...PRIMARY_WORKSPACE_NAV,
-    ...MERCHANT_WORKSPACE_NAV,
-    ...ACCOUNT_WORKSPACE_NAV,
-  ];
+  const emailLocalPart = email ? email.split('@')[0] : null;
+  const displayIdentity = userHandle
+    ? `@${userHandle}`
+    : emailLocalPart || (walletMode === 'freighter' ? 'Freighter wallet' : 'Personal wallet');
+  const avatarInitial = (userHandle?.[0] || emailLocalPart?.[0] || '').toUpperCase();
+  const hasVisibleXlm = Number.isFinite(Number(balances.xlm)) && Number(balances.xlm) > 0.001;
+
+  function renderBalanceSubtitle() {
+    if (activatingWallet) {
+      return (
+        <span
+          className="inline-flex items-center gap-1.5 text-xs leading-tight"
+          style={{ color: 'var(--color-muted)' }}
+        >
+          <Loader2 className="h-3 w-3 animate-spin shrink-0" />
+          <span>Activating wallet…</span>
+        </span>
+      );
+    }
+    if (!accountLoaded && loadingAccount) {
+      return (
+        <span
+          aria-label="Loading balance"
+          className="mt-1 block h-3 w-20 animate-pulse rounded"
+          style={{ background: 'var(--color-paper-3)' }}
+        />
+      );
+    }
+    if (hideBalances) {
+      return (
+        <span className="fig block truncate text-xs leading-tight" style={{ color: 'var(--color-muted)' }}>
+          •••• USDC
+        </span>
+      );
+    }
+    return (
+      <span className="fig block truncate text-xs font-medium leading-tight" style={{ color: 'var(--color-ink-2)' }}>
+        ${balances.usdc} USDC{hasVisibleXlm ? ` · ${balances.xlm} XLM` : ''}
+      </span>
+    );
+  }
+
+  function renderSignOutControl(mobile = false) {
+    if (confirmSignOut) {
+      return (
+        <div
+          className="flex items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5"
+          style={{ background: 'var(--color-paper)', borderColor: 'var(--color-rule-2)' }}
+        >
+          <span className="text-xs font-medium" style={{ color: 'var(--color-ink)' }}>
+            Sign out?
+          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setConfirmSignOut(false)}
+              className={`rounded-lg px-2.5 text-xs font-medium transition-colors hover:bg-[var(--color-paper-2)] cursor-pointer ${
+                mobile ? 'min-h-[36px]' : 'min-h-[28px]'
+              }`}
+              style={{ color: 'var(--color-muted)' }}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmDisconnect}
+              className={`rounded-lg px-2.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 cursor-pointer ${
+                mobile ? 'min-h-[36px]' : 'min-h-[28px]'
+              }`}
+              style={{ background: 'var(--color-cta)' }}
+            >
+              Confirm
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <button
+        type="button"
+        onClick={() => setConfirmSignOut(true)}
+        className={`flex w-full items-center gap-2 rounded-xl px-2.5 text-xs font-medium transition-colors hover:bg-[var(--color-paper)] hover:text-[var(--color-ink)] cursor-pointer ${
+          mobile ? 'min-h-[44px]' : 'min-h-[34px]'
+        }`}
+        style={{ color: 'var(--color-muted)' }}
+      >
+        <LogOut className="h-3.5 w-3.5 shrink-0" />
+        <span>Sign out</span>
+      </button>
+    );
+  }
+
+  function renderAccountFooter(mobile = false) {
+    if (address) {
+      return (
+        <div className="space-y-2">
+          <div
+            className="overflow-hidden rounded-2xl border"
+            style={{ background: 'var(--color-paper)', borderColor: 'var(--color-rule)' }}
+          >
+            <Link
+              href="/app?tab=settings"
+              className={`group flex items-center justify-between gap-2.5 px-3 transition-colors hover:bg-[var(--color-paper-2)] ${
+                mobile ? 'min-h-[56px] py-2.5' : 'py-2.5'
+              }`}
+              title={email ? `${displayIdentity} (${email})` : displayIdentity}
+            >
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span
+                  aria-hidden="true"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+                  style={{ background: 'var(--color-cta)', color: 'var(--color-cta-ink)' }}
+                >
+                  {avatarInitial || <User className="h-3.5 w-3.5" />}
+                </span>
+                <div className="min-w-0">
+                  <p
+                    className="truncate text-[13px] font-semibold leading-snug"
+                    style={{ color: 'var(--color-ink)' }}
+                  >
+                    {displayIdentity}
+                  </p>
+                  {renderBalanceSubtitle()}
+                </div>
+              </div>
+              <ChevronRight
+                aria-hidden="true"
+                className="h-3.5 w-3.5 shrink-0 transition-transform group-hover:translate-x-0.5"
+                style={{ color: 'var(--color-muted)' }}
+              />
+            </Link>
+
+            <div className="border-t" style={{ borderColor: 'var(--color-rule)' }}>
+              <button
+                type="button"
+                onClick={() => void copyAddress()}
+                aria-label="Copy Stellar wallet address"
+                className={`flex w-full items-center justify-between gap-2 px-3 text-xs transition-colors hover:bg-[var(--color-paper-2)] cursor-pointer ${
+                  mobile ? 'min-h-[44px]' : 'min-h-[34px]'
+                }`}
+              >
+                <span className="font-mono font-medium" style={{ color: 'var(--color-ink-2)' }}>
+                  {shortKey(address, 5, 4)}
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1 font-medium ${
+                    copiedKey ? 'text-emerald-700' : ''
+                  }`}
+                  style={copiedKey ? undefined : { color: 'var(--color-muted)' }}
+                >
+                  {copiedKey ? (
+                    <>
+                      <Check className="h-3.5 w-3.5" />
+                      <span>Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" />
+                      <span>Copy</span>
+                    </>
+                  )}
+                </span>
+              </button>
+            </div>
+          </div>
+
+          {renderSignOutControl(mobile)}
+        </div>
+      );
+    }
+
+    if (privyProvisioning) {
+      return (
+        <div
+          className="flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-medium"
+          style={{
+            background: 'var(--color-paper)',
+            borderColor: 'var(--color-rule)',
+            color: 'var(--color-ink-2)',
+          }}
+        >
+          <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+          <span>Creating Stellar wallet…</span>
+        </div>
+      );
+    }
+
+    if (privyAuthenticated) {
+      return (
+        <div className="space-y-2">
+          <div
+            className="space-y-2.5 rounded-2xl border p-3"
+            style={{ background: 'var(--color-paper)', borderColor: 'var(--color-rule)' }}
+          >
+            <p
+              className="truncate text-xs font-semibold"
+              style={{ color: 'var(--color-ink)' }}
+              title={email || undefined}
+            >
+              {displayIdentity}
+            </p>
+            {privyError ? (
+              <p className="text-xs leading-snug text-rose-700" role="alert">
+                {privyError}
+              </p>
+            ) : null}
+            <button
+              type="button"
+              onClick={retryPrivyWallet}
+              className="coral-btn-card w-full"
+              style={{ minHeight: mobile ? 44 : 36, fontSize: '0.8125rem' }}
+            >
+              Setup Stellar wallet
+            </button>
+          </div>
+          {renderSignOutControl(mobile)}
+        </div>
+      );
+    }
+
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          setError(null);
+          setMobileNavOpen(false);
+          setConnectModalOpen(true);
+        }}
+        className="coral-btn-ink w-full"
+        style={{ minHeight: mobile ? 44 : 40, fontSize: '0.875rem' }}
+      >
+        Sign in
+      </button>
+    );
+  }
 
   return (
     <>
+      <span className="sr-only" role="status" aria-live="polite">
+        {copyNotice}
+      </span>
+
       {isPublicPage ? (
         /* PUBLIC MARKETING + PROOF LEDGER SHELL (/, /proof) */
         <div className="flex min-h-screen flex-col">
+          <a
+            href="#main-content"
+            className="fixed left-4 top-4 z-[500] -translate-y-24 rounded-xl px-4 py-2 text-sm font-semibold transition-transform focus:translate-y-0"
+            style={{ background: 'var(--color-cta)', color: 'var(--color-cta-ink)' }}
+          >
+            Skip to main content
+          </a>
           <header
             className="no-print sticky top-0 z-[300] border-b"
             style={{
@@ -250,7 +601,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                 {[
                   { href: '/#how-it-works', label: 'How it settles' },
                   { href: '/ai', label: 'Ask Nogah' },
-                  { href: '/shops', label: 'Merchants' },
+                  { href: '/shops', label: 'My Shops' },
                   { href: '/proof', label: 'Proof ledger' },
                 ].map((link) => {
                   const active = link.href === '/proof' && pathname.startsWith('/proof');
@@ -258,7 +609,8 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                     <Link
                       key={link.href}
                       href={link.href}
-                      className="rounded-full px-3.5 py-1.5 text-[0.875rem] font-medium transition-colors hover:bg-[#f8f9fb]"
+                      aria-current={active ? 'page' : undefined}
+                      className="rounded-full px-3.5 py-1.5 text-[0.875rem] font-medium transition-colors hover:bg-[var(--color-paper)]"
                       style={{
                         background: active ? 'var(--color-paper-2)' : undefined,
                         color: active ? 'var(--color-ink)' : 'var(--color-muted)',
@@ -297,7 +649,9 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
             </div>
           </header>
 
-          <main className="flex-1">{children}</main>
+          <main id="main-content" className="flex-1">
+            {children}
+          </main>
         </div>
       ) : isCheckout ? (
         /* FOCUSED GUEST CHECKOUT SHELL (/pay/[id]) */
@@ -320,9 +674,9 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                   <Link
                     href="/app"
                     className="coral-btn-card fig"
-                    style={{ minHeight: 36, padding: '0 14px', fontSize: '0.75rem' }}
+                    style={{ minHeight: 38, padding: '0 14px', fontSize: '0.75rem' }}
                   >
-                    {shortKey(address, 5, 4)}
+                    {userHandle ? `@${userHandle}` : shortKey(address, 5, 4)}
                   </Link>
                 ) : (
                   <button
@@ -332,7 +686,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                       setConnectModalOpen(true);
                     }}
                     className="coral-btn-ink"
-                    style={{ minHeight: 36, padding: '0 16px', fontSize: '0.8125rem' }}
+                    style={{ minHeight: 38, padding: '0 16px', fontSize: '0.8125rem' }}
                   >
                     Sign in
                   </button>
@@ -340,293 +694,169 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
               </div>
             </div>
           </header>
-          <main className="flex-1">{children}</main>
+          <main id="main-content" className="flex-1">
+            {children}
+          </main>
         </div>
       ) : (
-        /* CONSUMER BANKING WORKSPACE SHELL (/app, /ai, /shops) — Clean TekPay-style Sidebar */
+        /* CONSUMER BANKING WORKSPACE SHELL (/app, /ai, /shops) */
         <div className="flex min-h-screen" style={{ background: 'var(--color-paper)' }}>
+          <a
+            href="#main-content"
+            className="fixed left-4 top-4 z-[500] -translate-y-24 rounded-xl px-4 py-2 text-sm font-semibold transition-transform focus:translate-y-0"
+            style={{ background: 'var(--color-cta)', color: 'var(--color-cta-ink)' }}
+          >
+            Skip to main content
+          </a>
+
           {/* Desktop Docked Left Sidebar */}
           <aside
-            className="no-print sticky top-0 hidden h-screen w-[236px] shrink-0 flex-col justify-between border-r px-3.5 py-5 lg:flex"
+            aria-label="Workspace sidebar"
+            className="no-print sticky top-0 hidden h-dvh max-h-dvh w-[244px] shrink-0 flex-col border-r lg:flex"
             style={{
               background: 'var(--color-cotton)',
               borderColor: 'var(--color-rule)',
             }}
           >
-            <div>
-              <Link
-                href="/"
-                aria-label="Nogah home"
-                className="inline-flex items-center gap-2 px-3 font-display text-[1.15rem] font-semibold"
-                style={{ color: 'var(--color-ink)' }}
-              >
-                <NogahMark />
-                <span>Nogah</span>
-              </Link>
-
-              <nav aria-label="Primary actions" className="mt-6 space-y-1">
-                {PRIMARY_WORKSPACE_NAV.map((item) => {
-                  const Icon = item.icon;
-                  const active = item.match(pathname, activeTabParam);
-                  return (
-                    <Link
-                      key={item.id}
-                      href={item.href}
-                      className={`flex items-center gap-3 rounded-full px-3.5 py-2 text-[13.5px] transition-colors ${
-                        active ? '' : 'hover:bg-[#f8f9fb]'
-                      }`}
-                      style={{
-                        background: active ? 'var(--color-paper-2)' : undefined,
-                        color: active ? 'var(--color-ink)' : 'var(--color-muted)',
-                        fontWeight: active ? 600 : 500,
-                      }}
-                    >
-                      <Icon
-                        className="h-4 w-4 shrink-0"
-                        style={{ color: active ? 'var(--color-ink)' : 'var(--color-muted)' }}
-                      />
-                      <span>{item.label}</span>
-                    </Link>
-                  );
-                })}
-              </nav>
-
-              <div className="mt-5 border-t pt-4" style={{ borderColor: 'var(--color-rule)' }}>
-                <div
-                  className="px-3.5 pb-1.5 text-[11px] font-medium"
-                  style={{ color: 'var(--color-muted)' }}
+            {/* Brand Header — Plumb-aligned with nav icons via px-3 */}
+            <div className="shrink-0 px-3.5 pt-5 pb-3">
+              <div className="flex items-center justify-between gap-2 px-3">
+                <Link
+                  href="/app"
+                  aria-label="Nogah overview"
+                  className="inline-flex items-center gap-2.5 font-display text-[1.15rem] font-semibold tracking-tight"
+                  style={{ color: 'var(--color-ink)' }}
                 >
-                  Business
-                </div>
-                <div className="space-y-1">
-                  {MERCHANT_WORKSPACE_NAV.map((item) => {
-                    const Icon = item.icon;
-                    const active = item.match(pathname, activeTabParam);
-                    return (
-                      <Link
-                        key={item.id}
-                        href={item.href}
-                        className={`flex items-center gap-3 rounded-full px-3.5 py-2 text-[13.5px] transition-colors ${
-                          active ? '' : 'hover:bg-[#f8f9fb]'
-                        }`}
-                        style={{
-                          background: active ? 'var(--color-paper-2)' : undefined,
-                          color: active ? 'var(--color-ink)' : 'var(--color-muted)',
-                          fontWeight: active ? 600 : 500,
-                        }}
-                      >
-                        <Icon
-                          className="h-4 w-4 shrink-0"
-                          style={{ color: active ? 'var(--color-ink)' : 'var(--color-muted)' }}
-                        />
-                        <span>{item.label}</span>
-                      </Link>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="mt-5 border-t pt-4" style={{ borderColor: 'var(--color-rule)' }}>
-                <div
-                  className="px-3.5 pb-1.5 text-[11px] font-medium"
-                  style={{ color: 'var(--color-muted)' }}
-                >
-                  Account
-                </div>
-                <div className="space-y-1">
-                  {ACCOUNT_WORKSPACE_NAV.map((item) => {
-                    const Icon = item.icon;
-                    const active = item.match(pathname, activeTabParam);
-                    return (
-                      <Link
-                        key={item.id}
-                        href={item.href}
-                        className={`flex items-center gap-3 rounded-full px-3.5 py-2 text-[13.5px] transition-colors ${
-                          active ? '' : 'hover:bg-[#f8f9fb]'
-                        }`}
-                        style={{
-                          background: active ? 'var(--color-paper-2)' : undefined,
-                          color: active ? 'var(--color-ink)' : 'var(--color-muted)',
-                          fontWeight: active ? 600 : 500,
-                        }}
-                      >
-                        <Icon
-                          className="h-4 w-4 shrink-0"
-                          style={{ color: active ? 'var(--color-ink)' : 'var(--color-muted)' }}
-                        />
-                        <span>{item.label}</span>
-                      </Link>
-                    );
-                  })}
-                </div>
+                  <NogahMark />
+                  <span>Nogah</span>
+                </Link>
+                {network === 'testnet' ? (
+                  <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                    Testnet
+                  </span>
+                ) : null}
               </div>
             </div>
 
-            {/* Sidebar Account Footer — Clean TekPay Minimal Profile Row */}
-            <div className="border-t pt-4" style={{ borderColor: 'var(--color-rule)' }}>
-              {address ? (
-                <div className="space-y-2.5 px-1">
-                  <div className="flex items-center justify-between gap-2 text-[11px]">
-                    <span style={{ color: 'var(--color-muted)' }}>Wallet</span>
-                    <button
-                      type="button"
-                      onClick={copyAddress}
-                      className="font-mono inline-flex items-center gap-1 font-medium transition-opacity hover:opacity-75 cursor-pointer"
-                      style={{ color: 'var(--color-ink-2)' }}
-                    >
-                      <span>{shortKey(address, 5, 4)}</span>
-                      {copiedKey ? (
-                        <Check className="h-3 w-3 text-emerald-600" />
-                      ) : (
-                        <Copy className="h-3 w-3" style={{ color: 'var(--color-muted)' }} />
-                      )}
-                    </button>
-                  </div>
+            {/* Scrollable Workspace Navigation */}
+            <nav
+              aria-label="Workspace navigation"
+              className="min-h-0 flex-1 overflow-y-auto px-3.5 py-2"
+            >
+              <ul className="space-y-1">
+                {MONEY_WORKSPACE_NAV.map((item) => (
+                  <li key={item.id}>
+                    <WorkspaceNavLink item={item} active={item.match(pathname, activeTabParam)} />
+                  </li>
+                ))}
+              </ul>
 
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span
-                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold uppercase"
-                        style={{ background: 'var(--color-cta)', color: 'var(--color-cta-ink)' }}
-                      >
-                        {walletMode === 'privy'
-                          ? (email?.[0] || 'P')
-                          : walletMode === 'freighter'
-                            ? 'F'
-                            : 'T'}
-                      </span>
-                      <div className="min-w-0">
-                        <p
-                          className="truncate text-xs font-semibold leading-tight"
-                          style={{ color: 'var(--color-ink)' }}
-                          title={email || undefined}
-                        >
-                          {walletMode === 'privy'
-                            ? email || 'Privy wallet'
-                            : walletMode === 'freighter'
-                              ? 'Freighter'
-                              : 'Testnet session'}
-                        </p>
-                        <p
-                          className="fig truncate text-[11px] leading-tight"
-                          style={{ color: 'var(--color-muted)' }}
-                        >
-                          ${balances.usdc} USDC
-                        </p>
-                      </div>
-                    </div>
+              <div
+                className="mt-5 border-t pt-4"
+                style={{ borderColor: 'var(--color-rule)' }}
+              >
+                <p
+                  id="desktop-nav-tools-label"
+                  className="px-3 pb-2 text-xs font-medium"
+                  style={{ color: 'var(--color-muted)' }}
+                >
+                  Tools &amp; shops
+                </p>
+                <ul aria-labelledby="desktop-nav-tools-label" className="space-y-1">
+                  {TOOLS_BUSINESS_NAV.map((item) => (
+                    <li key={item.id}>
+                      <WorkspaceNavLink
+                        item={item}
+                        active={item.match(pathname, activeTabParam)}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </nav>
 
-                    <button
-                      type="button"
-                      onClick={handleDisconnect}
-                      aria-label="Sign out"
-                      title="Sign out"
-                      className="rounded-full p-1.5 transition-colors hover:bg-[#f2f4f7] cursor-pointer"
-                      style={{ color: 'var(--color-muted)' }}
-                    >
-                      <LogOut className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
-              ) : privyProvisioning ? (
-                <div
-                  className="flex items-center justify-center gap-2 rounded-full border px-3 py-2.5 text-xs font-medium"
-                  style={{
-                    background: 'var(--color-paper)',
-                    borderColor: 'var(--color-rule)',
-                    color: 'var(--color-ink-2)',
-                  }}
-                >
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  <span>Creating Stellar wallet…</span>
-                </div>
-              ) : privyAuthenticated ? (
-                <div className="space-y-2 px-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <p
-                      className="truncate text-xs font-semibold"
-                      style={{ color: 'var(--color-ink)' }}
-                      title={email || undefined}
-                    >
-                      {email || 'Signed in'}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={handleDisconnect}
-                      aria-label="Sign out"
-                      title="Sign out"
-                      className="rounded-full p-1.5 transition-colors hover:bg-[#f2f4f7] cursor-pointer"
-                      style={{ color: 'var(--color-muted)' }}
-                    >
-                      <LogOut className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                  {privyError ? (
-                    <p className="text-[11px] leading-snug text-rose-700">{privyError}</p>
-                  ) : null}
-                  <button
-                    type="button"
-                    onClick={retryPrivyWallet}
-                    className="coral-btn-card w-full"
-                    style={{ minHeight: 36, fontSize: '0.8125rem' }}
-                  >
-                    Setup Stellar wallet
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setError(null);
-                    setConnectModalOpen(true);
-                  }}
-                  className="coral-btn-ink w-full"
-                  style={{ minHeight: 40, fontSize: '0.875rem' }}
-                >
-                  Sign in
-                </button>
-              )}
+            {/* Bottom Utility Links + Human-First Account Footer */}
+            <div
+              className="shrink-0 space-y-3 border-t px-3.5 pt-3 pb-4"
+              style={{ borderColor: 'var(--color-rule)' }}
+            >
+              <nav aria-label="Account and verification">
+                <ul className="space-y-0.5">
+                  {UTILITY_WORKSPACE_NAV.map((item) => (
+                    <li key={item.id}>
+                      <WorkspaceNavLink
+                        item={item}
+                        active={item.match(pathname, activeTabParam)}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+
+              <div className="border-t pt-3" style={{ borderColor: 'var(--color-rule)' }}>
+                {renderAccountFooter(false)}
+              </div>
             </div>
           </aside>
 
           {/* Main Dashboard Column */}
           <div className="flex min-w-0 flex-1 flex-col">
-            {/* Mobile Header */}
+            {/* Mobile Sticky Header */}
             <header
-              className="no-print sticky top-0 z-[200] flex h-15 items-center justify-between border-b px-4 lg:hidden"
+              className="no-print sticky top-0 z-[200] flex h-[60px] items-center justify-between border-b px-4 lg:hidden"
               style={{
                 background: 'var(--color-cotton)',
                 borderColor: 'var(--color-rule)',
               }}
             >
-              <Link
-                href="/"
-                className="inline-flex items-center gap-2 font-display text-lg font-semibold"
-                style={{ color: 'var(--color-ink)' }}
-              >
-                <NogahMark />
-                <span>Nogah</span>
-              </Link>
+              <div className="flex items-center gap-2">
+                <Link
+                  href="/app"
+                  aria-label="Nogah overview"
+                  className="inline-flex items-center gap-2 font-display text-lg font-semibold"
+                  style={{ color: 'var(--color-ink)' }}
+                >
+                  <NogahMark />
+                  <span>Nogah</span>
+                </Link>
+                {network === 'testnet' ? (
+                  <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                    Testnet
+                  </span>
+                ) : null}
+              </div>
+
               <div className="flex items-center gap-2">
                 {address ? (
                   <button
                     type="button"
-                    onClick={copyAddress}
-                    className="coral-btn-card fig"
-                    style={{ minHeight: 34, padding: '0 12px', fontSize: '0.75rem' }}
+                    onClick={() => void copyAddress()}
+                    aria-label="Copy Stellar wallet address"
+                    className="coral-btn-card fig inline-flex items-center gap-1.5"
+                    style={{ minHeight: 40, padding: '0 12px', fontSize: '0.75rem' }}
                   >
-                    {shortKey(address, 4, 4)}
+                    {copiedKey ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-emerald-600" />
+                        <span className="text-emerald-700">Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>{shortKey(address, 4, 4)}</span>
+                        <Copy className="h-3.5 w-3.5" style={{ color: 'var(--color-muted)' }} />
+                      </>
+                    )}
                   </button>
                 ) : privyProvisioning ? (
                   <span
-                    className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium"
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-3 text-xs font-medium"
                     style={{
                       background: 'var(--color-paper)',
                       borderColor: 'var(--color-rule)',
                       color: 'var(--color-ink-2)',
                     }}
                   >
-                    <Loader2 className="h-3 w-3 animate-spin" />
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     Setting up…
                   </span>
                 ) : privyAuthenticated ? (
@@ -634,7 +864,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                     type="button"
                     onClick={retryPrivyWallet}
                     className="coral-btn-card"
-                    style={{ minHeight: 34, padding: '0 12px', fontSize: '0.75rem' }}
+                    style={{ minHeight: 40, padding: '0 12px', fontSize: '0.75rem' }}
                   >
                     Setup wallet
                   </button>
@@ -646,16 +876,20 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                       setConnectModalOpen(true);
                     }}
                     className="coral-btn-ink"
-                    style={{ minHeight: 34, padding: '0 14px', fontSize: '0.8125rem' }}
+                    style={{ minHeight: 40, padding: '0 14px', fontSize: '0.8125rem' }}
                   >
                     Sign in
                   </button>
                 )}
+
                 <button
+                  ref={mobileMenuBtnRef}
                   type="button"
-                  aria-label="Toggle navigation menu"
+                  aria-label={mobileNavOpen ? 'Close navigation menu' : 'Open navigation menu'}
+                  aria-expanded={mobileNavOpen}
+                  aria-controls="mobile-workspace-nav"
                   onClick={() => setMobileNavOpen((v) => !v)}
-                  className="rounded-md p-2"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-xl transition-colors hover:bg-[var(--color-paper)]"
                   style={{ color: 'var(--color-ink)' }}
                 >
                   {mobileNavOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -663,33 +897,85 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
               </div>
             </header>
 
+            {/* Fixed Mobile Drawer Overlay — Always reachable regardless of scroll depth */}
             {mobileNavOpen ? (
-              <div
-                className="no-print border-b px-4 py-3 lg:hidden"
-                style={{ background: 'var(--color-cotton)', borderColor: 'var(--color-rule)' }}
-              >
-                <div className="flex flex-col gap-1">
-                  {allMobileNav.map((item) => {
-                    const active = item.match(pathname, activeTabParam);
-                    return (
-                      <Link
-                        key={item.id}
-                        href={item.href}
-                        className="rounded-xl px-3 py-2 text-sm font-medium"
-                        style={{
-                          background: active ? 'var(--color-paper-2)' : 'transparent',
-                          color: active ? 'var(--color-ink)' : 'var(--color-muted)',
-                        }}
+              <>
+                <div
+                  aria-hidden="true"
+                  onClick={() => setMobileNavOpen(false)}
+                  className="no-print fixed inset-0 top-[60px] z-[185] lg:hidden"
+                  style={{
+                    background: 'color-mix(in oklab, var(--color-ink) 28%, transparent)',
+                    backdropFilter: 'blur(2px)',
+                  }}
+                />
+                <div
+                  id="mobile-workspace-nav"
+                  className="no-print fixed inset-x-0 top-[60px] z-[190] max-h-[calc(100dvh-60px)] overflow-y-auto border-b px-4 py-4 shadow-lg lg:hidden"
+                  style={{
+                    background: 'var(--color-cotton)',
+                    borderColor: 'var(--color-rule)',
+                  }}
+                >
+                  <nav aria-label="Mobile workspace navigation" className="space-y-4">
+                    <ul className="space-y-1">
+                      {MONEY_WORKSPACE_NAV.map((item) => (
+                        <li key={item.id}>
+                          <WorkspaceNavLink
+                            item={item}
+                            active={item.match(pathname, activeTabParam)}
+                            mobile
+                          />
+                        </li>
+                      ))}
+                    </ul>
+
+                    <div className="border-t pt-3" style={{ borderColor: 'var(--color-rule)' }}>
+                      <p
+                        id="mobile-nav-tools-label"
+                        className="px-3 pb-1.5 text-xs font-medium"
+                        style={{ color: 'var(--color-muted)' }}
                       >
-                        {item.label}
-                      </Link>
-                    );
-                  })}
+                        Tools &amp; shops
+                      </p>
+                      <ul aria-labelledby="mobile-nav-tools-label" className="space-y-1">
+                        {TOOLS_BUSINESS_NAV.map((item) => (
+                          <li key={item.id}>
+                            <WorkspaceNavLink
+                              item={item}
+                              active={item.match(pathname, activeTabParam)}
+                              mobile
+                            />
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <div className="border-t pt-3" style={{ borderColor: 'var(--color-rule)' }}>
+                      <ul className="space-y-1">
+                        {UTILITY_WORKSPACE_NAV.map((item) => (
+                          <li key={item.id}>
+                            <WorkspaceNavLink
+                              item={item}
+                              active={item.match(pathname, activeTabParam)}
+                              mobile
+                            />
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </nav>
+
+                  <div className="mt-4 border-t pt-4" style={{ borderColor: 'var(--color-rule)' }}>
+                    {renderAccountFooter(true)}
+                  </div>
                 </div>
-              </div>
+              </>
             ) : null}
 
-            <main className="flex-1">{children}</main>
+            <main id="main-content" className="flex-1">
+              {children}
+            </main>
           </div>
         </div>
       )}
@@ -700,13 +986,17 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
           role="dialog"
           aria-modal="true"
           aria-labelledby="connect-modal-title"
+          onClick={() => setConnectModalOpen(false)}
           className="fixed inset-0 z-[400] flex items-center justify-center p-4"
           style={{
             background: 'color-mix(in oklab, var(--color-ink) 40%, transparent)',
             backdropFilter: 'blur(4px)',
           }}
         >
-          <div className="coral-stock w-full max-w-md p-6 sm:p-7">
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="coral-stock w-full max-w-md p-6 sm:p-7"
+          >
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h2
@@ -724,7 +1014,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                 type="button"
                 onClick={() => setConnectModalOpen(false)}
                 aria-label="Close modal"
-                className="rounded-md p-1.5"
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors hover:bg-[var(--color-paper)]"
                 style={{ color: 'var(--color-muted)' }}
               >
                 <X className="h-5 w-5" />
@@ -733,6 +1023,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
 
             {error || privyError ? (
               <div
+                role="alert"
                 className="mt-4 rounded-xl border px-3.5 py-2.5 text-sm"
                 style={{
                   borderColor: 'var(--color-paid)',
