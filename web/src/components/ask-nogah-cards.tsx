@@ -226,7 +226,7 @@ export function PendingAttachmentBar({
             : !state.reading
               ? 'Reading invoice & checking for hidden text…'
               : state.reading.hiddenText.length > 0
-                ? 'Hidden text detected — Nogah Protect will inspect it.'
+                ? 'Hidden text detected. Nogah Protect will inspect it.'
                 : 'Invoice scanned and ready to send.'}
         </p>
       </div>

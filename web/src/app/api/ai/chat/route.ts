@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
   askOpenServChat,
+  cleanNaturalText,
   getOpenServConfig,
   hasSuspiciousPaymentLanguage,
   runOpenServProtect,
@@ -253,14 +254,14 @@ function buildFallbackDecision(
     )
   ) {
     return empty(
-      'Hey! I am Ask Nogah — pick any action below or tell me what you want to pay.',
+      'Hey! Pick any option below or tell me what you want to pay.',
       'capabilities'
     );
   }
 
   if (/^(thanks|thank\s*you|ok|okay|alright|cool|nice|great|done)[!.? ]*$/i.test(lower)) {
     return empty(
-      'You are welcome! If there is a payment ready above, approve it when you are ready — or tell me what to do next.'
+      'You are welcome! If there is a payment ready above, approve it when you are ready, or tell me what to do next.'
     );
   }
 
@@ -269,14 +270,14 @@ function buildFallbackDecision(
     (/^help[!.? ]*$/.test(lower))
   ) {
     return empty(
-      'Here is everything you can do right here in Nogah — tap any option below to begin.',
+      'Here is everything you can do right here in Nogah. Tap any option below to begin.',
       'capabilities'
     );
   }
 
   if (/\b(x402|http\s*402)\b/.test(lower)) {
     return empty(
-      'Opened the Cross-Chain x402 v2 payout drawer — test live HTTP 402 bank payouts from Stellar, Arbitrum, Base, Solana, or NEAR.',
+      'Opened the Cross-Chain x402 v2 payout drawer so you can test live HTTP 402 bank payouts from Stellar, Arbitrum, Base, Solana, or NEAR.',
       'x402'
     );
   }
@@ -398,7 +399,7 @@ function buildFallbackDecision(
   ) {
     return empty(
       parsed.blockedByScamCheck
-        ? 'I stopped this payment before signing — review the safety details below.'
+        ? 'I stopped this payment before signing. Review the safety details below.'
         : 'Please check the verified payee and safety details below before approving.',
       'payment_proposal',
       {
@@ -420,7 +421,7 @@ function buildFallbackDecision(
 
   if (/\b(send|pay|transfer)\b/.test(lower)) {
     return empty(
-      'Choose a verified recipient and amount below — I will check their tag before anything moves.',
+      'Choose a verified recipient and amount below. I will check their tag before anything moves.',
       'quick_send',
       {
         recipient,
@@ -571,7 +572,7 @@ function matchInstantFastPath(
   }
 
   if (/^(thanks|thank\s*you|ok|okay|alright|cool|nice|great|done)[!.? ]*$/i.test(lower)) {
-    return base('You are welcome — let me know what you want to pay or check next.', 'none');
+    return base('You are welcome! Let me know what you want to pay or check next.', 'none');
   }
 
   return null;
@@ -841,7 +842,7 @@ export async function POST(req: NextRequest) {
             floor,
           });
           if (protect.verdict === 'block') {
-            reply = `I stopped this bank payout for your safety — **Nogah Protect** flagged clear manipulation below. Nothing left your wallet.`;
+            reply = `I stopped this bank payout for your safety. **Nogah Protect** flagged clear manipulation below, and nothing left your wallet.`;
           }
         }
 
@@ -1085,7 +1086,7 @@ export async function POST(req: NextRequest) {
         const ngnEquivalent = Math.round(usdVal * ngnPerUsd);
 
         if (violations.length > 0 || protect.verdict === 'block') {
-          reply = `I stopped this payment before signing — **nothing left your wallet**. Review the protection details below.`;
+          reply = `I stopped this payment before signing, so **nothing left your wallet**. Review the protection details below.`;
         } else if (protect.verdict === 'ask') {
           reply = `Please review the safety warning below before approving **${amount} ${asset}** to **${payeeObj.handle ? `@${payeeObj.handle}` : payeeObj.displayName}**.`;
         } else if (!reply) {
@@ -1147,7 +1148,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       ok: true,
-      reply,
+      reply: cleanNaturalText(reply),
       card,
       openX402,
       engine,

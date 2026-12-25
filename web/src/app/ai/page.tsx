@@ -436,7 +436,7 @@ export default function AiGuardPage() {
         ? {
             id: `a_${Date.now().toString(36)}`,
             role: 'assistant',
-            text: data.reply || 'Done — check the details below.',
+            text: data.reply || 'Done. Check the details below.',
             card: (data.card as NogahChatCard | null) || null,
             engine: data.engine,
             model: data.model,
@@ -458,7 +458,7 @@ export default function AiGuardPage() {
       const errMsg: ChatMessage = {
         id: `a_${Date.now().toString(36)}`,
         role: 'assistant',
-        text: 'Connection issue right now. Nothing left your wallet — please try again.',
+        text: 'Connection issue right now. Nothing left your wallet, please try again.',
       };
       const finalMsgs = [...nextWithUser, errMsg];
       setMessages(finalMsgs);
@@ -602,7 +602,7 @@ export default function AiGuardPage() {
             type="button"
             onClick={() => filePickerRef.current?.click()}
             disabled={busy}
-            title="Attach an invoice photo or PDF — Ask Nogah reads it and checks for hidden scam text"
+            title="Attach an invoice photo or PDF to scan and check for hidden scam text"
             aria-label="Attach an invoice photo or PDF"
             className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-[#f2f4f7] cursor-pointer disabled:opacity-40"
             style={{ color: 'var(--color-muted)' }}
@@ -729,7 +729,7 @@ export default function AiGuardPage() {
             What would you like to do?
           </h1>
           <p className="mt-2 text-sm" style={{ color: 'var(--color-muted)' }}>
-            Type it the way you would say it — or attach an invoice photo or PDF.
+            Type it the way you would say it, or attach an invoice photo or PDF.
           </p>
 
           {/* Floating Pill Composer */}
