@@ -301,20 +301,6 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                 <span>Nogah checkout</span>
               </Link>
               <div className="flex items-center gap-3">
-                <div className="coral-groove" role="group" aria-label="Network switcher">
-                  {(['mainnet', 'testnet'] as const).map((netKey) => (
-                    <button
-                      key={netKey}
-                      type="button"
-                      data-active={network === netKey}
-                      onClick={() => setNetwork(netKey)}
-                      className="coral-groove-item capitalize"
-                      style={{ minHeight: 30, padding: '0 12px', fontSize: '0.75rem' }}
-                    >
-                      {netKey}
-                    </button>
-                  ))}
-                </div>
                 {address ? (
                   <Link
                     href="/app"
@@ -681,8 +667,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                   Connect to Nogah
                 </h2>
                 <p className="mt-1.5 text-sm" style={{ color: 'var(--color-muted)' }}>
-                  Non-custodial signing on Stellar Mainnet or Testnet. Connecting opens your
-                  dashboard directly.
+                  Sign in with email or connect your Stellar wallet to open your dashboard.
                 </p>
               </div>
               <button
@@ -756,7 +741,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                       className={`block text-xs ${privyConfigured ? '' : 'opacity-75'}`}
                       style={privyConfigured ? { color: 'var(--color-muted)' } : undefined}
                     >
-                      Stellar Mainnet & Testnet extension
+                      Stellar wallet extension
                     </span>
                   </span>
                 </span>
@@ -767,76 +752,6 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                   Connect
                 </span>
               </button>
-
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void handleCreateEmbedded()}
-                className="coral-btn-card flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left"
-                style={{ minHeight: 62, borderRadius: 16 }}
-              >
-                <span className="flex min-w-0 items-center gap-3">
-                  <KeyRound className="h-5 w-5 shrink-0" style={{ color: 'var(--color-accent)' }} />
-                  <span className="min-w-0">
-                    <span className="block text-sm font-medium" style={{ color: 'var(--color-ink)' }}>
-                      Testnet demo wallet (+10,000 XLM)
-                    </span>
-                    <span className="block text-xs" style={{ color: 'var(--color-muted)' }}>
-                      Session key auto-funded by Friendbot
-                    </span>
-                  </span>
-                </span>
-                <span
-                  className="shrink-0 whitespace-nowrap text-xs font-medium"
-                  style={{ color: 'var(--color-accent)' }}
-                >
-                  {busy ? 'Creating…' : 'Start'}
-                </span>
-              </button>
-            </div>
-
-            <div className="mt-4 border-t pt-4" style={{ borderColor: 'var(--color-rule)' }}>
-              {!showImport ? (
-                <button
-                  type="button"
-                  onClick={() => setShowImport(true)}
-                  className="text-xs underline underline-offset-4"
-                  style={{ color: 'var(--color-muted)' }}
-                >
-                  Import a Testnet secret key (session only)
-                </button>
-              ) : (
-                <form onSubmit={(e) => void handleImport(e)} className="space-y-2.5">
-                  <label className="block text-xs font-medium" style={{ color: 'var(--color-ink-2)' }}>
-                    Testnet secret key (S…)
-                  </label>
-                  <input
-                    type="password"
-                    value={importSecret}
-                    onChange={(e) => setImportSecret(e.target.value)}
-                    placeholder="S…"
-                    className="coral-input fig text-xs"
-                  />
-                  <div className="flex justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setShowImport(false)}
-                      className="px-3 py-1.5 text-xs"
-                      style={{ color: 'var(--color-muted)' }}
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={busy || !importSecret.trim()}
-                      className="coral-btn-ink"
-                      style={{ minHeight: 36, padding: '0 14px', fontSize: '0.8125rem' }}
-                    >
-                      Import
-                    </button>
-                  </div>
-                </form>
-              )}
             </div>
           </div>
         </div>

@@ -173,8 +173,9 @@ function WalletAppInner() {
   const searchParams = useSearchParams();
   const {
     network,
-    setNetwork,
     address,
+    email,
+    userHandle,
     walletMode,
     privyAuthenticated,
     privyProvisioning,
@@ -269,16 +270,20 @@ function WalletAppInner() {
   const [depBusy, setDepBusy] = useState(false);
 
   // Send + Horizon DEX Path Payment
-  const [recipientInput, setRecipientInput] = useState('kola_shop');
+  const [recipientInput, setRecipientInput] = useState('');
   const [resolvedPayee, setResolvedPayee] = useState<{
     displayName: string;
     stellarAddress: string;
     accountId: string;
     verified: boolean;
+    kind: 'person' | 'shop' | 'wallet';
+    email?: string;
   } | null>(null);
-  const [sendAsset, setSendAsset] = useState<'XLM' | 'USDC'>('XLM');
-  const [sendAmount, setSendAmount] = useState('5');
-  const [sendMemo, setSendMemo] = useState('Nogah Transfer');
+  const [payeeSearching, setPayeeSearching] = useState(false);
+  const [payeeNotFound, setPayeeNotFound] = useState(false);
+  const [sendAsset, setSendAsset] = useState<'XLM' | 'USDC'>('USDC');
+  const [sendAmount, setSendAmount] = useState('1');
+  const [sendMemo, setSendMemo] = useState('');
   const [usePathAutoFx, setUsePathAutoFx] = useState(false);
   const [pathQuote, setPathQuote] = useState<{
     available: boolean;
@@ -433,41 +438,71 @@ function WalletAppInner() {
     };
   }, [depCountry]);
 
-  // Live SEP-2 Payee Resolution
+  // Live SEP-2 Payee Resolution (supports @tags, Nogah emails, and direct Stellar G… addresses)
   useEffect(() => {
     const q = recipientInput.trim();
     if (!q) {
       setResolvedPayee(null);
+      setPayeeSearching(false);
+      setPayeeNotFound(false);
       return;
     }
     if (/^G[A-Z2-7]{55}$/.test(q)) {
       setResolvedPayee({
-        displayName: 'Direct Stellar Address',
+        displayName: 'Stellar Wallet',
         stellarAddress: shortKey(q, 8, 6),
         accountId: q,
-        verified: false,
+        verified: true,
+        kind: 'wallet',
       });
+      setPayeeSearching(false);
+      setPayeeNotFound(false);
+      return;
+    }
+    if (q.length < 2) {
+      setResolvedPayee(null);
+      setPayeeSearching(false);
+      setPayeeNotFound(false);
       return;
     }
     let active = true;
-    fetch(`/api/federation?q=${encodeURIComponent(q)}`)
-      .then(async (r) => {
-        const d = await r.json();
-        if (!active) return;
-        if (r.ok && d.account_id) {
-          setResolvedPayee({
-            displayName: d.display_name || q,
-            stellarAddress: d.stellar_address,
-            accountId: d.account_id,
-            verified: Boolean(d.verified),
-          });
-        } else {
-          setResolvedPayee(null);
-        }
-      })
-      .catch(() => {});
+    setPayeeSearching(true);
+    setPayeeNotFound(false);
+    const timer = window.setTimeout(() => {
+      fetch(`/api/federation?q=${encodeURIComponent(q)}`)
+        .then(async (r) => {
+          const d = await r.json();
+          if (!active) return;
+          if (r.ok && d.account_id) {
+            const isPersonal =
+              String(d.category || '').toLowerCase() === 'personal' || Boolean(d.email);
+            setResolvedPayee({
+              displayName: d.display_name || q,
+              stellarAddress: d.stellar_address,
+              accountId: d.account_id,
+              verified: Boolean(d.verified),
+              kind: isPersonal ? 'person' : 'shop',
+              email: d.email || undefined,
+            });
+            setPayeeNotFound(false);
+          } else {
+            setResolvedPayee(null);
+            setPayeeNotFound(true);
+          }
+        })
+        .catch(() => {
+          if (active) {
+            setResolvedPayee(null);
+            setPayeeNotFound(false);
+          }
+        })
+        .finally(() => {
+          if (active) setPayeeSearching(false);
+        });
+    }, 220);
     return () => {
       active = false;
+      window.clearTimeout(timer);
     };
   }, [recipientInput]);
 
@@ -625,6 +660,7 @@ function WalletAppInner() {
         handle: claimHandle,
         displayName: claimName || claimHandle,
         accountId: address,
+        email: email || undefined,
         network,
       }),
     });
@@ -828,7 +864,23 @@ function WalletAppInner() {
     if (!resolvedPayee) {
       setSendFeedback({
         ok: false,
-        error: 'Enter a registered @handle or valid Stellar G… address.',
+        error: 'Enter a Nogah @tag, email address, or valid Stellar G… wallet.',
+      });
+      return;
+    }
+    const amtNum = Number(sendAmount);
+    if (!Number.isFinite(amtNum) || amtNum <= 0) {
+      setSendFeedback({
+        ok: false,
+        error: 'Enter an amount greater than zero.',
+      });
+      return;
+    }
+    const maxAvail = sendAsset === 'USDC' ? (usePathAutoFx ? Infinity : usdcBalanceNum) : spendableXlm;
+    if (amtNum > maxAvail + 1e-6) {
+      setSendFeedback({
+        ok: false,
+        error: `Insufficient ${sendAsset} balance (available: ${sendAsset === 'USDC' ? `$${balances.usdc}` : `${spendableXlm} XLM`}).`,
       });
       return;
     }
@@ -1104,7 +1156,6 @@ function WalletAppInner() {
                 <span style={{ color: 'var(--color-muted)' }}>XLM </span>
                 <strong style={{ color: 'var(--color-ink)' }}>{balances.xlm}</strong>
               </span>
-              <span className="coral-outline-tag capitalize">{network}</span>
             </div>
           ) : null}
         </div>
@@ -1122,48 +1173,9 @@ function WalletAppInner() {
                 </p>
 
                 <div className="flex items-center gap-2">
-                  {/* Live / Testnet switcher */}
-                  <div
-                    className="flex items-center rounded-full p-0.5"
-                    style={{ background: 'var(--color-paper-2)' }}
-                    role="group"
-                    aria-label="Network balance view"
-                  >
-                    {(
-                      [
-                        { id: 'mainnet' as const, label: 'Live' },
-                        { id: 'testnet' as const, label: 'Testnet' },
-                      ]
-                    ).map((net) => {
-                      const active = network === net.id;
-                      return (
-                        <button
-                          key={net.id}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => setNetwork(net.id)}
-                          className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold transition-colors cursor-pointer"
-                          style={{
-                            background: active ? 'var(--color-cotton)' : 'transparent',
-                            color: active ? 'var(--color-ink)' : 'var(--color-muted)',
-                            boxShadow: active ? 'var(--shadow-key)' : 'none',
-                          }}
-                        >
-                          {net.id === 'mainnet' && active ? (
-                            <span
-                              className="h-1.5 w-1.5 rounded-full bg-emerald-500"
-                              aria-hidden="true"
-                            />
-                          ) : null}
-                          <span>{net.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
                   {/* USD / NGN display switcher */}
                   <div
-                    className="hidden sm:flex items-center rounded-full p-0.5"
+                    className="flex items-center rounded-full p-0.5"
                     style={{ background: 'var(--color-paper-2)' }}
                     role="group"
                     aria-label="Display currency"
@@ -1244,16 +1256,16 @@ function WalletAppInner() {
                 ) : null}
               </div>
 
-              <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] tabular-nums">
+              <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] tabular-nums">
                 {hideBalances ? (
                   <span style={{ color: 'var(--color-muted)' }}>
-                    Stellar {network === 'mainnet' ? 'Mainnet' : 'Testnet'} · •••• USDC · •••• XLM
+                    Stellar · •••• USDC · •••• XLM
                   </span>
                 ) : (
                   <>
                     <span className="font-medium" style={{ color: 'var(--color-ink)' }}>
                       <span className="font-normal" style={{ color: 'var(--color-muted)' }}>
-                        Stellar {network === 'mainnet' ? 'Mainnet' : 'Testnet'} ·{' '}
+                        Stellar ·{' '}
                       </span>
                       {address
                         ? `${balances.usdc} USDC · ${balances.xlm} XLM`
@@ -1262,16 +1274,24 @@ function WalletAppInner() {
                           : 'Sign in to view live balance'}
                     </span>
 
-                    {address && network === 'testnet' && !funded ? (
+                    {address && userHandle ? (
                       <button
                         type="button"
-                        disabled={actionBusy}
-                        onClick={() => void handleFriendbot()}
-                        className="inline-flex items-center gap-0.5 text-xs font-semibold hover:underline cursor-pointer"
-                        style={{ color: 'var(--color-accent-deep)' }}
+                        onClick={() => copyValue('my-tag', `@${userHandle}`)}
+                        title="Copy your Nogah tag to receive payments"
+                        className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors cursor-pointer hover:bg-[#f2f4f7]"
+                        style={{
+                          background: 'var(--color-paper)',
+                          borderColor: 'var(--color-rule)',
+                          color: 'var(--color-ink-2)',
+                        }}
                       >
-                        <span>Claim 10,000 test XLM</span>
-                        <ChevronRight className="h-3.5 w-3.5" />
+                        <span className="fig">@{userHandle}</span>
+                        {copiedKey === 'my-tag' ? (
+                          <Check className="h-3 w-3 text-emerald-600" />
+                        ) : (
+                          <Copy className="h-3 w-3 opacity-60" />
+                        )}
                       </button>
                     ) : null}
 
@@ -1941,62 +1961,7 @@ function WalletAppInner() {
                 <h2 className="font-display text-base font-semibold" style={{ color: 'var(--color-ink)' }}>
                   Bank &amp; Mobile Money
                 </h2>
-                <div className="coral-groove" role="group" aria-label="Network mode">
-                  {(
-                    [
-                      { id: 'mainnet' as const, label: 'Live' },
-                      { id: 'testnet' as const, label: 'Testnet' },
-                    ]
-                  ).map((net) => (
-                    <button
-                      key={net.id}
-                      type="button"
-                      data-active={network === net.id}
-                      onClick={() => {
-                        setNetwork(net.id);
-                        setDepResult(null);
-                        setDepError(null);
-                      }}
-                      className="coral-groove-item"
-                      style={{ minHeight: 28, padding: '0 14px', fontSize: '0.75rem' }}
-                    >
-                      {net.label}
-                    </button>
-                  ))}
-                </div>
               </div>
-
-              {address && network === 'testnet' ? (
-                <div
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs"
-                  style={{
-                    background: 'var(--color-paper)',
-                    borderColor: 'var(--color-rule)',
-                    color: 'var(--color-ink-2)',
-                  }}
-                >
-                  <span>Testnet mode active — claim free test XLM or switch to Live for real bank transfers.</span>
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <button
-                      type="button"
-                      disabled={actionBusy}
-                      onClick={() => void handleFriendbot()}
-                      className="coral-btn-ink"
-                      style={{ minHeight: 28, padding: '0 12px', fontSize: '0.75rem' }}
-                    >
-                      Claim 10,000 test XLM
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setNetwork('mainnet')}
-                      className="coral-btn-card"
-                      style={{ minHeight: 28, padding: '0 12px', fontSize: '0.75rem' }}
-                    >
-                      Switch to Live
-                    </button>
-                  </div>
-                </div>
-              ) : null}
 
               {address && accountLoaded && network === 'mainnet' && depAsset === 'USDC' && !balances.hasUsdcTrustline ? (
                 activatingWallet ? (
@@ -2395,34 +2360,13 @@ function WalletAppInner() {
         <section className="coral-stock mt-4 overflow-hidden">
           <form onSubmit={(e) => void handleSendSubmit(e)}>
             <div className="p-5 sm:p-6 space-y-4">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h2 className="font-display text-lg font-semibold" style={{ color: 'var(--color-ink)' }}>
-                    Send money
-                  </h2>
-                  <p className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
-                    Pay any Nogah tag with instant Confirmation of Payee, or auto-swap XLM to USDC.
-                  </p>
-                </div>
-                <div className="coral-groove" role="group" aria-label="Network mode">
-                  {(
-                    [
-                      { id: 'mainnet' as const, label: 'Live' },
-                      { id: 'testnet' as const, label: 'Testnet' },
-                    ]
-                  ).map((net) => (
-                    <button
-                      key={net.id}
-                      type="button"
-                      data-active={network === net.id}
-                      onClick={() => setNetwork(net.id)}
-                      className="coral-groove-item"
-                      style={{ minHeight: 28, padding: '0 14px', fontSize: '0.75rem' }}
-                    >
-                      {net.label}
-                    </button>
-                  ))}
-                </div>
+              <div>
+                <h2 className="font-display text-lg font-semibold" style={{ color: 'var(--color-ink)' }}>
+                  Send money
+                </h2>
+                <p className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
+                  Send USDC or XLM to any person (email, @tag, or Stellar wallet) or verified shop.
+                </p>
               </div>
 
               {/* Recipient + Confirmation of Payee */}
@@ -2432,45 +2376,65 @@ function WalletAppInner() {
                   className="block text-xs font-medium"
                   style={{ color: 'var(--color-ink-2)' }}
                 >
-                  Recipient tag or Stellar address
+                  Send to (person or shop)
                 </label>
                 <input
                   id="send-to"
                   type="text"
                   value={recipientInput}
-                  onChange={(e) => setRecipientInput(e.target.value)}
-                  placeholder="kola_shop or G…"
+                  onChange={(e) => {
+                    setRecipientInput(e.target.value);
+                    setSendFeedback(null);
+                  }}
+                  placeholder="@username, email, or Stellar address (G…)"
                   className="coral-input fig mt-1.5 text-sm"
                 />
-                {resolvedPayee ? (
+                {payeeSearching ? (
+                  <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs" style={{ color: 'var(--color-muted)' }}>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <span>Looking up recipient…</span>
+                  </p>
+                ) : resolvedPayee ? (
                   <div
-                    className="mt-2 flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-xs"
+                    className="mt-2 flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-xs"
                     style={{
                       background: resolvedPayee.verified ? '#ecfdf5' : '#fef2f2',
                       borderColor: resolvedPayee.verified ? '#a7f3d0' : '#fecaca',
                       color: resolvedPayee.verified ? '#065f46' : '#dc2626',
                     }}
                   >
-                    <span className="flex items-center gap-2">
+                    <span className="flex min-w-0 items-center gap-2">
                       {resolvedPayee.verified ? (
                         <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
                       ) : (
                         <ShieldAlert className="h-4 w-4 shrink-0" />
                       )}
-                      <span>
+                      <span className="truncate">
                         <strong>{resolvedPayee.displayName}</strong>{' '}
                         <span className="fig opacity-80">
-                          {shortKey(resolvedPayee.accountId, 6, 4)}
+                          {resolvedPayee.email
+                            ? `${resolvedPayee.email} · ${shortKey(resolvedPayee.accountId, 5, 4)}`
+                            : shortKey(resolvedPayee.accountId, 6, 4)}
                         </span>
                       </span>
                     </span>
                     <span
-                      className={resolvedPayee.verified ? 'coral-stamp' : 'coral-stamp-error'}
+                      className={`shrink-0 ${resolvedPayee.verified ? 'coral-stamp' : 'coral-stamp-error'}`}
                       style={resolvedPayee.verified ? { background: '#ffffff' } : undefined}
                     >
-                      {resolvedPayee.verified ? 'Verified payee' : 'Unverified'}
+                      {resolvedPayee.kind === 'wallet'
+                        ? 'Stellar wallet'
+                        : resolvedPayee.kind === 'person'
+                          ? 'Verified person'
+                          : resolvedPayee.verified
+                            ? 'Verified shop'
+                            : 'Unverified'}
                     </span>
                   </div>
+                ) : payeeNotFound ? (
+                  <p className="mt-1.5 text-xs" style={{ color: 'var(--color-muted)' }}>
+                    No Nogah account found for &ldquo;{recipientInput.trim()}&rdquo;. Try their Nogah email, @tag, or paste any Stellar G… wallet address.
+                  </p>
                 ) : null}
               </div>
 
@@ -2492,36 +2456,52 @@ function WalletAppInner() {
                           sendAsset === 'USDC' ? String(usdcBalanceNum) : String(spendableXlm)
                         )
                       }
-                      className="fig text-xs font-medium hover:underline"
+                      className="fig text-xs font-medium hover:underline cursor-pointer"
                       style={{ color: 'var(--color-accent)' }}
                     >
                       Available: {sendAsset === 'USDC' ? `$${balances.usdc} USDC` : `${spendableXlm} XLM`} · Use max
                     </button>
                   ) : null}
                 </div>
-                <div className="nogah-amount-well mt-1.5">
+                <div
+                  className="nogah-amount-well mt-1.5"
+                  style={
+                    address &&
+                    !usePathAutoFx &&
+                    Number(sendAmount) >
+                      (sendAsset === 'USDC' ? usdcBalanceNum : spendableXlm) + 1e-6
+                      ? { borderColor: 'var(--color-error)' }
+                      : undefined
+                  }
+                >
                   <input
                     id="send-amt"
                     type="number"
                     step="any"
                     min="0.01"
                     value={sendAmount}
-                    onChange={(e) => setSendAmount(e.target.value)}
+                    onChange={(e) => {
+                      setSendAmount(e.target.value);
+                      setSendFeedback(null);
+                    }}
                     className="fig w-full min-w-0 bg-transparent text-2xl font-bold focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                     style={{ color: 'var(--color-ink)' }}
                   />
                   <div className="coral-groove shrink-0" role="group" aria-label="Send asset">
                     {(
                       [
-                        { id: 'XLM' as const, label: 'XLM' },
                         { id: 'USDC' as const, label: 'USDC' },
+                        { id: 'XLM' as const, label: 'XLM' },
                       ]
                     ).map((opt) => (
                       <button
                         key={opt.id}
                         type="button"
                         data-active={sendAsset === opt.id}
-                        onClick={() => setSendAsset(opt.id)}
+                        onClick={() => {
+                          setSendAsset(opt.id);
+                          setSendFeedback(null);
+                        }}
                         className="coral-groove-item"
                         style={{ minHeight: 26, padding: '0 10px', fontSize: '0.72rem' }}
                       >
@@ -2530,14 +2510,26 @@ function WalletAppInner() {
                     ))}
                   </div>
                 </div>
+                {address &&
+                !usePathAutoFx &&
+                Number(sendAmount) >
+                  (sendAsset === 'USDC' ? usdcBalanceNum : spendableXlm) + 1e-6 ? (
+                  <p className="fig mt-1.5 text-xs font-medium" style={{ color: 'var(--color-error)' }}>
+                    Insufficient {sendAsset} balance (available:{' '}
+                    {sendAsset === 'USDC' ? `$${balances.usdc}` : `${spendableXlm} XLM`}).
+                  </p>
+                ) : null}
                 <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                  {(sendAsset === 'USDC' ? ['5', '10', '25', '50'] : ['5', '10', '25', '50']).map((val) => {
+                  {(sendAsset === 'USDC' ? ['1', '5', '10', '25'] : ['5', '10', '25', '50']).map((val) => {
                     const active = sendAmount === val;
                     return (
                       <button
                         key={val}
                         type="button"
-                        onClick={() => setSendAmount(val)}
+                        onClick={() => {
+                          setSendAmount(val);
+                          setSendFeedback(null);
+                        }}
                         className="fig rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer"
                         style={{
                           background: active ? 'var(--color-paper-2)' : 'var(--color-cotton)',
@@ -2552,7 +2544,7 @@ function WalletAppInner() {
                 </div>
               </div>
 
-              {sendAsset === 'USDC' ? (
+              {sendAsset === 'USDC' && spendableXlm > 0 ? (
                 <div
                   className="rounded-xl border px-3.5 py-2.5"
                   style={{ background: 'var(--color-paper)', borderColor: 'var(--color-rule)' }}
@@ -2640,12 +2632,22 @@ function WalletAppInner() {
             >
               <span className="inline-flex items-center gap-1.5 text-xs" style={{ color: 'var(--color-muted)' }}>
                 <ShieldCheck className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--color-accent)' }} />
-                <span>~5s finality · Non-custodial Freighter / Stellar signature</span>
+                <span>Instant ~5s settlement on Stellar</span>
               </span>
 
               <button
                 type="submit"
-                disabled={sendBusy || (usePathAutoFx && sendAsset === 'USDC' && !pathQuote?.available)}
+                disabled={
+                  sendBusy ||
+                  (Boolean(address) &&
+                    (!resolvedPayee ||
+                      !Number.isFinite(Number(sendAmount)) ||
+                      Number(sendAmount) <= 0 ||
+                      (!usePathAutoFx &&
+                        Number(sendAmount) >
+                          (sendAsset === 'USDC' ? usdcBalanceNum : spendableXlm) + 1e-6))) ||
+                  (usePathAutoFx && sendAsset === 'USDC' && !pathQuote?.available)
+                }
                 className="coral-btn-ink shrink-0"
               >
                 {sendBusy ? (
@@ -2655,7 +2657,7 @@ function WalletAppInner() {
                   </>
                 ) : address ? (
                   <>
-                    <span>Send {sendAmount} {sendAsset}</span>
+                    <span>Send {sendAmount || '0'} {sendAsset}</span>
                     <ArrowRight className="h-4 w-4" />
                   </>
                 ) : (
@@ -2854,7 +2856,7 @@ function WalletAppInner() {
                   </div>
                 </div>
 
-                {network !== 'mainnet' || !canSignMainnet ? (
+                {!canSignMainnet ? (
                   <div
                     className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs"
                     style={{
@@ -2864,27 +2866,16 @@ function WalletAppInner() {
                     }}
                   >
                     <span>
-                      Real NGN bank payouts require <strong>Stellar Mainnet</strong> with a Privy or Freighter wallet.
+                      Sign in to withdraw directly to any verified Nigerian bank account.
                     </span>
-                    {canSignMainnet ? (
-                      <button
-                        type="button"
-                        onClick={() => setNetwork('mainnet')}
-                        className="coral-btn-card shrink-0"
-                        style={{ minHeight: 28, padding: '0 10px', fontSize: '0.75rem' }}
-                      >
-                        Switch to Mainnet
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setConnectModalOpen(true)}
-                        className="coral-btn-card shrink-0"
-                        style={{ minHeight: 28, padding: '0 10px', fontSize: '0.75rem' }}
-                      >
-                        Sign in
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => setConnectModalOpen(true)}
+                      className="coral-btn-card shrink-0"
+                      style={{ minHeight: 28, padding: '0 10px', fontSize: '0.75rem' }}
+                    >
+                      Sign in
+                    </button>
                   </div>
                 ) : null}
 

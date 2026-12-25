@@ -63,6 +63,28 @@ export async function GET(req: NextRequest) {
   }
 
   if (type === 'name') {
+    const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (emailRe.test(q)) {
+      const lowerEmail = q.toLowerCase();
+      const foundByEmail = db.handles.find((h) => h.email?.toLowerCase() === lowerEmail);
+      if (!foundByEmail) {
+        return NextResponse.json(
+          { detail: `No Nogah account found for ${lowerEmail}.` },
+          { status: 404 }
+        );
+      }
+      return NextResponse.json({
+        stellar_address: `${foundByEmail.handle}*${STELLAR_FEDERATION_DOMAIN}`,
+        account_id: foundByEmail.accountId,
+        memo_type: 'text',
+        memo: foundByEmail.handle,
+        display_name: foundByEmail.displayName,
+        category: foundByEmail.category,
+        email: foundByEmail.email,
+        verified: foundByEmail.verified,
+      });
+    }
+
     const norm = normalizeHandle(q);
     if (!norm) {
       return NextResponse.json({ detail: 'Invalid Stellar federation handle.' }, { status: 400 });
@@ -117,10 +139,89 @@ export async function POST(req: NextRequest) {
       displayName?: string;
       category?: string;
       accountId?: string;
+      email?: string;
+      autoRegister?: boolean;
       network?: 'mainnet' | 'testnet';
       timestamp?: number;
       signature?: string;
     };
+    const accountId = (body.accountId || '').trim();
+    if (!isStellarPublicKey(accountId)) {
+      return NextResponse.json(
+        { ok: false, error: 'A valid Stellar G… public key is required.' },
+        { status: 400 }
+      );
+    }
+
+    const emailClean = (body.email || '').trim().toLowerCase();
+    const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailClean) ? emailClean : undefined;
+
+    // Seamless personal tag + email auto-registration for signed-in Privy users
+    if (body.autoRegister && validEmail) {
+      const outcome = await mutateDb((db) => {
+        const byAccount = db.handles.find((h) => h.accountId === accountId);
+        if (byAccount) {
+          if (!byAccount.email && !db.handles.some((h) => h.email?.toLowerCase() === validEmail)) {
+            byAccount.email = validEmail;
+          }
+          return { status: 200 as const, record: byAccount };
+        }
+        const byEmail = db.handles.find((h) => h.email?.toLowerCase() === validEmail);
+        if (byEmail) {
+          return { status: 200 as const, record: byEmail };
+        }
+        if (db.handles.length >= 2_000) {
+          return {
+            status: 429 as const,
+            error: 'Handle directory capacity reached on this instance.',
+          };
+        }
+
+        const localPart = validEmail.split('@')[0] || 'user';
+        const base =
+          localPart
+            .toLowerCase()
+            .replace(/[^a-z0-9_-]+/g, '_')
+            .replace(/^[_-]+|[_-]+$/g, '')
+            .slice(0, 22) || 'user';
+        const baseNorm = base.length >= 2 ? base : `user_${accountId.slice(-4).toLowerCase()}`;
+        let candidate = baseNorm;
+        if (db.handles.some((h) => h.handle === candidate)) {
+          candidate = `${baseNorm.slice(0, 24)}_${accountId.slice(-4).toLowerCase()}`;
+        }
+        const prettyName = localPart
+          .split(/[._-]+/)
+          .filter(Boolean)
+          .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+          .join(' ')
+          .slice(0, 48);
+
+        const record = {
+          handle: candidate,
+          displayName: prettyName.length >= 2 ? prettyName : `@${candidate}`,
+          category: 'Personal',
+          accountId,
+          email: validEmail,
+          verified: true,
+          network: 'mainnet' as const,
+          createdAt: new Date().toISOString(),
+        };
+        db.handles.push(record);
+        return { status: 200 as const, record };
+      });
+
+      if (outcome.status !== 200) {
+        return NextResponse.json({ ok: false, error: outcome.error }, { status: outcome.status });
+      }
+      return NextResponse.json({
+        ok: true,
+        record: {
+          ...outcome.record,
+          federationAddress: formatFederationAddress(outcome.record.handle),
+        },
+      });
+    }
+
     const handle = normalizeHandle(body.handle || '');
     if (!handle) {
       return NextResponse.json(
@@ -135,13 +236,6 @@ export async function POST(req: NextRequest) {
     if (displayName.length < 2 || displayName.length > 64) {
       return NextResponse.json(
         { ok: false, error: 'Display name must be 2–64 characters.' },
-        { status: 400 }
-      );
-    }
-    const accountId = (body.accountId || '').trim();
-    if (!isStellarPublicKey(accountId)) {
-      return NextResponse.json(
-        { ok: false, error: 'A valid Stellar G… public key is required.' },
         { status: 400 }
       );
     }
@@ -166,6 +260,7 @@ export async function POST(req: NextRequest) {
         }
         existing.displayName = displayName;
         existing.category = (body.category || existing.category).trim().slice(0, 32) || 'Personal';
+        if (validEmail && !existing.email) existing.email = validEmail;
         return { status: 200 as const, record: existing };
       }
 
@@ -181,7 +276,8 @@ export async function POST(req: NextRequest) {
         displayName,
         category: (body.category || 'Personal').trim().slice(0, 32) || 'Personal',
         accountId,
-        verified: false,
+        ...(validEmail ? { email: validEmail } : {}),
+        verified: true,
         network: (body.network === 'testnet' ? 'testnet' : 'mainnet') as 'mainnet' | 'testnet',
         createdAt: new Date().toISOString(),
       };

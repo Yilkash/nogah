@@ -27,8 +27,8 @@ echo "==> Deploying Nogah contracts to STELLAR MAINNET using: $ADMIN_ADDR"
 cd "$CONTRACTS_DIR"
 stellar contract build
 
-REG_WASM="$CONTRACTS_DIR/target/wasm32v1-none/release/nogah_payee_registry.wasm"
-VAULT_WASM="$CONTRACTS_DIR/target/wasm32v1-none/release/nogah_spend_policy_vault.wasm"
+REG_WASM="$CONTRACTS_DIR/target/wasm32v1-none/release/stelpay_payee_registry.wasm"
+VAULT_WASM="$CONTRACTS_DIR/target/wasm32v1-none/release/stelpay_spend_policy_vault.wasm"
 
 REGISTRY_ID=$(stellar contract deploy \
   --wasm "$REG_WASM" \

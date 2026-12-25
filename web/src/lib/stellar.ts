@@ -18,8 +18,9 @@ export interface StellarNetworkSpec {
 
 export const STELLAR_FEDERATION_DOMAIN = 'nogah.xyz';
 
-// Deployed Stellar Testnet Soroban contracts (verified on Stellar.Expert);
-// Mainnet contracts are configured via NEXT_PUBLIC_MAINNET_* env vars after scripts/deploy-mainnet.sh.
+// Live deployed Soroban contracts:
+// - Mainnet PayeeRegistry deployed & initialized (CAGW…NZQK); SpendPolicyVault via NEXT_PUBLIC_MAINNET_VAULT_CONTRACT
+// - Testnet PayeeRegistry & SpendPolicyVault verified on Stellar.Expert
 const DEFAULT_TESTNET_REGISTRY =
   process.env.NEXT_PUBLIC_TESTNET_REGISTRY_CONTRACT?.trim() ||
   'CB36TAAHRX6E32LWSXY2H54F5JTVEPDBM3KIIK7Z5N4NLKZMRLQ3SQ37';
@@ -27,7 +28,8 @@ const DEFAULT_TESTNET_VAULT =
   process.env.NEXT_PUBLIC_TESTNET_VAULT_CONTRACT?.trim() ||
   'CDFE4P6TZ6UZDOOB5LM5FZQVFK6MREBVNQEAD4ZAQQDO64S2AD76XQWZ';
 const DEFAULT_MAINNET_REGISTRY =
-  process.env.NEXT_PUBLIC_MAINNET_REGISTRY_CONTRACT?.trim() || '';
+  process.env.NEXT_PUBLIC_MAINNET_REGISTRY_CONTRACT?.trim() ||
+  'CAGWGTZZ6O4JOFUVQ5C6SYHAAEBIQWHE3T4SUFFUFOYBN4RHCOWANZQK';
 const DEFAULT_MAINNET_VAULT =
   process.env.NEXT_PUBLIC_MAINNET_VAULT_CONTRACT?.trim() || '';
 

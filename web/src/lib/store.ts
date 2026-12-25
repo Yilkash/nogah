@@ -8,6 +8,7 @@ export interface StoredHandle {
   displayName: string;
   category: string;
   accountId: string;
+  email?: string;
   verified: boolean;
   network: 'mainnet' | 'testnet';
   createdAt: string;

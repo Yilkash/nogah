@@ -859,7 +859,7 @@ export default function HomePage() {
                 Verifiable on Stellar.
               </h2>
               <p className="mt-2 text-base" style={{ color: 'var(--color-muted)' }}>
-                Mainnet Circle USDC settlement paired with live Soroban Testnet contract proofs.
+                Live Stellar Mainnet Circle USDC settlement, CAP-33 sponsored wallets, and verified Soroban contracts.
               </p>
             </div>
             <Link
@@ -908,14 +908,14 @@ export default function HomePage() {
                     PayeeRegistry
                   </td>
                   <td className="py-4 pr-4" style={{ color: 'var(--color-ink-2)' }}>
-                    Stellar Testnet
+                    Stellar Mainnet
                   </td>
                   <td className="fig py-4 pr-4 text-xs" style={{ color: 'var(--color-muted)' }}>
-                    {shortKey(STELLAR_NETWORKS.testnet.registryContractId, 10, 8)}
+                    {shortKey(STELLAR_NETWORKS.mainnet.registryContractId, 10, 8)}
                   </td>
                   <td className="py-4 text-right">
                     <a
-                      href={explorerContractUrl(STELLAR_NETWORKS.testnet.registryContractId, 'testnet')}
+                      href={explorerContractUrl(STELLAR_NETWORKS.mainnet.registryContractId, 'mainnet')}
                       target="_blank"
                       rel="noreferrer"
                       className="inline-flex items-center gap-1 text-sm font-medium underline underline-offset-4"
@@ -934,14 +934,23 @@ export default function HomePage() {
                     SpendPolicyVault
                   </td>
                   <td className="py-4 pr-4" style={{ color: 'var(--color-ink-2)' }}>
-                    Stellar Testnet
+                    {STELLAR_NETWORKS.mainnet.vaultContractId ? 'Stellar Mainnet' : 'Stellar Testnet'}
                   </td>
                   <td className="fig py-4 pr-4 text-xs" style={{ color: 'var(--color-muted)' }}>
-                    {shortKey(STELLAR_NETWORKS.testnet.vaultContractId, 10, 8)}
+                    {shortKey(
+                      STELLAR_NETWORKS.mainnet.vaultContractId ||
+                        STELLAR_NETWORKS.testnet.vaultContractId,
+                      10,
+                      8
+                    )}
                   </td>
                   <td className="py-4 text-right">
                     <a
-                      href={explorerContractUrl(STELLAR_NETWORKS.testnet.vaultContractId, 'testnet')}
+                      href={explorerContractUrl(
+                        STELLAR_NETWORKS.mainnet.vaultContractId ||
+                          STELLAR_NETWORKS.testnet.vaultContractId,
+                        STELLAR_NETWORKS.mainnet.vaultContractId ? 'mainnet' : 'testnet'
+                      )}
                       target="_blank"
                       rel="noreferrer"
                       className="inline-flex items-center gap-1 text-sm font-medium underline underline-offset-4"
@@ -957,16 +966,16 @@ export default function HomePage() {
                 </tr>
                 <tr style={{ borderColor: 'var(--color-rule)' }}>
                   <td className="py-4 pr-4 font-medium" style={{ color: 'var(--color-ink)' }}>
-                    Fee-Bump gas sponsorship
+                    Zero-XLM sponsorship (CAP-33 + CAP-15)
                   </td>
                   <td className="py-4 pr-4" style={{ color: 'var(--color-ink-2)' }}>
-                    Mainnet and Testnet
+                    Stellar Mainnet
                   </td>
                   <td className="fig py-4 pr-4 text-xs" style={{ color: 'var(--color-muted)' }}>
-                    /api/stellar/sponsor
+                    /api/stellar/activate · /sponsor
                   </td>
-                  <td className="py-4 text-right text-sm" style={{ color: 'var(--color-ink-2)' }}>
-                    Allowlisted ops
+                  <td className="py-4 text-right text-sm font-medium" style={{ color: '#047857' }}>
+                    Live
                   </td>
                 </tr>
               </tbody>
@@ -991,7 +1000,7 @@ export default function HomePage() {
                 className="font-display text-3xl sm:text-4xl"
                 style={{ color: 'var(--color-ink)' }}
               >
-                Start with Freighter or Testnet XLM.
+                Start with email or Google. Zero XLM required.
               </h2>
               <p className="mt-2 text-base" style={{ color: 'var(--color-muted)' }}>
                 Non-custodial Stellar payments built for African commerce.

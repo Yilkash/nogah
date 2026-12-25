@@ -3,11 +3,47 @@ import { explorerContractUrl, explorerTxUrl, STELLAR_NETWORKS } from './stellar'
 export interface VerifiedProofTx {
   id: string;
   label: string;
-  contract: 'PayeeRegistry' | 'SpendPolicyVault';
+  contract: 'PayeeRegistry' | 'SpendPolicyVault' | 'Stellar CAP-33' | 'Stellar CAP-15';
   hash: string;
   detail: string;
   explorerUrl: string;
 }
+
+const RAW_MAINNET_TXS: Array<Omit<VerifiedProofTx, 'explorerUrl'>> = [
+  {
+    id: 'mainnet-deploy-registry',
+    label: 'Deploy PayeeRegistry on Mainnet',
+    contract: 'PayeeRegistry',
+    hash: '27ca68c9890a153a7014990943aaaed7a153b5a13c2b6afeb97586a0f9c4f937',
+    detail: '8,992-byte optimized Soroban WASM deployed to CAGW…NZQK on Stellar Mainnet',
+  },
+  {
+    id: 'mainnet-init-registry',
+    label: 'Initialize Mainnet PayeeRegistry',
+    contract: 'PayeeRegistry',
+    hash: 'a984d65a80722f193767200703f0341875e34738396657faef3cc9321385c344',
+    detail: 'Admin initialized on Stellar Mainnet PayeeRegistry (CAGW…NZQK)',
+  },
+  {
+    id: 'mainnet-cap33-sponsor',
+    label: 'CAP-33 Zero-XLM Account + Circle USDC Activation',
+    contract: 'Stellar CAP-33',
+    hash: '7717b720e9acc7ea18e2be414391d6c7a9b0da70e4687b29821768beea49d44b',
+    detail: 'Atomic sponsored createAccount(0 XLM) + Circle USDC trustline for Privy user',
+  },
+  {
+    id: 'mainnet-cap15-withdraw',
+    label: 'CAP-15 Gasless USDC → Nigerian Bank Payout',
+    contract: 'Stellar CAP-15',
+    hash: '5a1d6f5e03bb0077748cba5e898a0cd38b2109e267bbd94e76c67a74425b8ee4',
+    detail: 'Fee-bumped 1.0431442 Circle USDC withdrawal from 0-XLM wallet → ₦1,514 delivered to Opay',
+  },
+];
+
+export const VERIFIED_MAINNET_PROOFS: VerifiedProofTx[] = RAW_MAINNET_TXS.map((tx) => ({
+  ...tx,
+  explorerUrl: explorerTxUrl(tx.hash, 'mainnet'),
+}));
 
 const RAW_TESTNET_TXS: Array<Omit<VerifiedProofTx, 'explorerUrl'>> = [
   {

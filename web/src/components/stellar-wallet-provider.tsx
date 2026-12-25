@@ -78,6 +78,7 @@ interface StellarWalletContextValue {
   setNetwork: (net: StellarNetworkKey) => void;
   address: string | null;
   email: string | null;
+  userHandle: string | null;
   walletMode: WalletMode;
   privyConfigured: boolean;
   privyReady: boolean;
@@ -333,6 +334,8 @@ function CoreStellarWalletProvider({
   const [activatingWallet, setActivatingWallet] = useState(false);
   const [activationError, setActivationError] = useState<string | null>(null);
   const autoActivateAttemptedRef = useRef<Set<string>>(new Set());
+  const autoHandleRegisteredRef = useRef<Set<string>>(new Set());
+  const [userHandle, setUserHandle] = useState<string | null>(null);
   const [balances, setBalances] = useState<AccountBalances>(EMPTY_BALANCES);
   const [transactions, setTransactions] = useState<AccountTx[]>([]);
   const [loadingAccount, setLoadingAccount] = useState(false);
@@ -343,26 +346,18 @@ function CoreStellarWalletProvider({
     typeof window !== 'undefined' && window.location.search.includes('privy_oauth_')
   );
 
-  // Restore saved session on mount (ephemeral browser wallet uses sessionStorage only)
+  // Restore saved session on mount (always live Stellar Mainnet in production consumer UX)
   useEffect(() => {
     try {
       localStorage.removeItem('stelpay.embedded.secret.v1');
+      localStorage.setItem(STORAGE_NET_KEY, 'mainnet');
+      setNetworkState('mainnet');
 
-      const savedNet = localStorage.getItem(STORAGE_NET_KEY);
-      if (savedNet === 'mainnet' || savedNet === 'testnet') {
-        setNetworkState(savedNet);
-      }
       const savedMode =
         sessionStorage.getItem(STORAGE_MODE_KEY) || localStorage.getItem(STORAGE_MODE_KEY);
-      const savedSecret = sessionStorage.getItem(SESSION_SECRET_KEY);
       const savedAddr = localStorage.getItem(STORAGE_ADDR_KEY);
 
-      if (savedMode === 'embedded' && savedSecret) {
-        const kp = Keypair.fromSecret(savedSecret);
-        embeddedSecretRef.current = savedSecret;
-        setLocalAddress(kp.publicKey());
-        setLocalMode('embedded');
-      } else if (savedMode === 'freighter' && savedAddr) {
+      if (savedMode === 'freighter' && savedAddr) {
         setLocalAddress(savedAddr);
         setLocalMode('freighter');
       }
@@ -384,6 +379,46 @@ function CoreStellarWalletProvider({
       ? privyAddress
       : null;
   const email: string | null = walletMode === 'privy' ? privyEmail : null;
+
+  // Auto-link every signed-in user's email & personal @tag so friends can send directly by email or @handle
+  useEffect(() => {
+    if (!address) {
+      setUserHandle(null);
+      return;
+    }
+    let active = true;
+    const key = `${address}:${email || ''}`;
+    if (email && !autoHandleRegisteredRef.current.has(key)) {
+      autoHandleRegisteredRef.current.add(key);
+      fetch('/api/federation', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ accountId: address, email, autoRegister: true }),
+      })
+        .then((r) => r.json())
+        .then((d) => {
+          if (active && d?.ok && d.record?.handle) {
+            setUserHandle(String(d.record.handle));
+          }
+        })
+        .catch(() => {});
+      return () => {
+        active = false;
+      };
+    }
+
+    fetch(`/api/federation?type=id&q=${encodeURIComponent(address)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (active && d?.stellar_address) {
+          setUserHandle(String(d.stellar_address).split('*')[0] || null);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [address, email]);
 
   // Check whether server-side CAP-33 Reserve & Fee-Bump Sponsorship is enabled
   useEffect(() => {
@@ -1043,6 +1078,7 @@ function CoreStellarWalletProvider({
       setNetwork,
       address,
       email,
+      userHandle,
       walletMode,
       privyConfigured,
       privyReady,
@@ -1078,6 +1114,7 @@ function CoreStellarWalletProvider({
       setNetwork,
       address,
       email,
+      userHandle,
       walletMode,
       privyConfigured,
       privyReady,

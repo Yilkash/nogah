@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server';
 import { STELLAR_NETWORKS, explorerContractUrl } from '@/lib/stellar';
-import { TESTNET_CONTRACTS_SUMMARY, VERIFIED_TESTNET_PROOFS } from '@/lib/testnet-proofs';
+import {
+  TESTNET_CONTRACTS_SUMMARY,
+  VERIFIED_MAINNET_PROOFS,
+  VERIFIED_TESTNET_PROOFS,
+} from '@/lib/testnet-proofs';
 import { isSwitchConfigured } from '@/lib/switch-rails';
 
 async function fetchRpcLedger(
@@ -81,7 +85,7 @@ export async function GET() {
       usdcSacId: STELLAR_NETWORKS.mainnet.usdcSacId,
       switchFiatRailsLive: isSwitchConfigured(),
       feeBumpSponsorLive: Boolean(process.env.STELLAR_SPONSOR_SECRET?.trim()),
-      contractsDeployed: Boolean(mainnetRegistry && mainnetVault),
+      contractsDeployed: Boolean(mainnetRegistry),
       contracts: {
         payeeRegistry: mainnetRegistry
           ? { id: mainnetRegistry, explorerUrl: explorerContractUrl(mainnetRegistry, 'mainnet') }
@@ -90,6 +94,7 @@ export async function GET() {
           ? { id: mainnetVault, explorerUrl: explorerContractUrl(mainnetVault, 'mainnet') }
           : null,
       },
+      proofTransactions: VERIFIED_MAINNET_PROOFS,
     },
     testnet: {
       networkPassphrase: STELLAR_NETWORKS.testnet.networkPassphrase,

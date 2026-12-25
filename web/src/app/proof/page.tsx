@@ -3,8 +3,13 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2, ExternalLink, RefreshCw, Search } from 'lucide-react';
 import { PaginationBar } from '@/components/pagination-bar';
-import { STELLAR_NETWORKS, shortKey } from '@/lib/stellar';
-import { TESTNET_CONTRACTS_SUMMARY, VERIFIED_TESTNET_PROOFS } from '@/lib/testnet-proofs';
+import { STELLAR_NETWORKS, explorerContractUrl, shortKey } from '@/lib/stellar';
+import {
+  TESTNET_CONTRACTS_SUMMARY,
+  VERIFIED_MAINNET_PROOFS,
+  VERIFIED_TESTNET_PROOFS,
+  type VerifiedProofTx,
+} from '@/lib/testnet-proofs';
 
 interface ProofPayload {
   ok: boolean;
@@ -13,6 +18,11 @@ interface ProofPayload {
     rpc: { reachable: boolean; latestLedger: number | null; protocolVersion: number | null };
     usdcSacId: string;
     contractsDeployed: boolean;
+    contracts?: {
+      payeeRegistry: { id: string; explorerUrl: string } | null;
+      spendPolicyVault: { id: string; explorerUrl: string } | null;
+    };
+    proofTransactions?: VerifiedProofTx[];
   };
   testnet: {
     rpc: { reachable: boolean; latestLedger: number | null; protocolVersion: number | null };
@@ -20,14 +30,7 @@ interface ProofPayload {
       payeeRegistry: { id: string; wasmSizeBytes: number; explorerUrl: string };
       spendPolicyVault: { id: string; wasmSizeBytes: number; explorerUrl: string };
     };
-    proofTransactions: Array<{
-      id: string;
-      label: string;
-      contract: string;
-      hash: string;
-      detail: string;
-      explorerUrl: string;
-    }>;
+    proofTransactions: VerifiedProofTx[];
   };
 }
 
@@ -37,9 +40,22 @@ const INITIAL_PROOF: ProofPayload = {
   mainnet: {
     rpc: { reachable: false, latestLedger: null, protocolVersion: null },
     usdcSacId: STELLAR_NETWORKS.mainnet.usdcSacId,
-    contractsDeployed: Boolean(
-      STELLAR_NETWORKS.mainnet.registryContractId && STELLAR_NETWORKS.mainnet.vaultContractId
-    ),
+    contractsDeployed: Boolean(STELLAR_NETWORKS.mainnet.registryContractId),
+    contracts: {
+      payeeRegistry: STELLAR_NETWORKS.mainnet.registryContractId
+        ? {
+            id: STELLAR_NETWORKS.mainnet.registryContractId,
+            explorerUrl: explorerContractUrl(STELLAR_NETWORKS.mainnet.registryContractId, 'mainnet'),
+          }
+        : null,
+      spendPolicyVault: STELLAR_NETWORKS.mainnet.vaultContractId
+        ? {
+            id: STELLAR_NETWORKS.mainnet.vaultContractId,
+            explorerUrl: explorerContractUrl(STELLAR_NETWORKS.mainnet.vaultContractId, 'mainnet'),
+          }
+        : null,
+    },
+    proofTransactions: VERIFIED_MAINNET_PROOFS,
   },
   testnet: {
     rpc: { reachable: false, latestLedger: null, protocolVersion: null },
@@ -79,6 +95,17 @@ export default function ProofPage() {
     void lookupFederation('kola_shop*nogah.xyz');
   }, []);
 
+  const allProofTxs = [
+    ...(data.mainnet.proofTransactions ?? VERIFIED_MAINNET_PROOFS).map((tx) => ({
+      ...tx,
+      netLabel: 'Mainnet' as const,
+    })),
+    ...data.testnet.proofTransactions.map((tx) => ({
+      ...tx,
+      netLabel: 'Testnet' as const,
+    })),
+  ];
+
   return (
     <div className="coral-container py-6 sm:py-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -110,7 +137,7 @@ export default function ProofPage() {
               { id: 'networks', label: 'Networks & contracts' },
               {
                 id: 'executions',
-                label: `Verified executions (${data.testnet.proofTransactions.length})`,
+                label: `Verified executions (${allProofTxs.length})`,
               },
               { id: 'federation', label: 'SEP-2 inspector' },
             ] as const
@@ -159,15 +186,45 @@ export default function ProofPage() {
                   </dd>
                 </div>
                 <div className="flex justify-between py-2.5" style={{ borderColor: 'var(--color-rule)' }}>
-                  <dt style={{ color: 'var(--color-muted)' }}>Horizon DEX quotes</dt>
-                  <dd className="font-medium" style={{ color: 'var(--color-print)' }}>
-                    Live
+                  <dt style={{ color: 'var(--color-muted)' }}>PayeeRegistry</dt>
+                  <dd>
+                    {data.mainnet.contracts?.payeeRegistry ? (
+                      <a
+                        href={data.mainnet.contracts.payeeRegistry.explorerUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="fig inline-flex items-center gap-1 text-xs font-medium underline underline-offset-4"
+                        style={{ color: '#047857', textDecorationColor: '#a7f3d0' }}
+                      >
+                        {shortKey(data.mainnet.contracts.payeeRegistry.id, 10, 8)}
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                    ) : (
+                      <span className="fig text-xs" style={{ color: 'var(--color-muted)' }}>
+                        Pending
+                      </span>
+                    )}
                   </dd>
                 </div>
                 <div className="flex justify-between pt-2.5">
-                  <dt style={{ color: 'var(--color-muted)' }}>Soroban contracts</dt>
-                  <dd className="fig text-xs" style={{ color: 'var(--color-muted)' }}>
-                    {data.mainnet.contractsDeployed ? 'Deployed' : 'Ready via deploy-mainnet.sh'}
+                  <dt style={{ color: 'var(--color-muted)' }}>SpendPolicyVault</dt>
+                  <dd>
+                    {data.mainnet.contracts?.spendPolicyVault ? (
+                      <a
+                        href={data.mainnet.contracts.spendPolicyVault.explorerUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="fig inline-flex items-center gap-1 text-xs font-medium underline underline-offset-4"
+                        style={{ color: '#047857', textDecorationColor: '#a7f3d0' }}
+                      >
+                        {shortKey(data.mainnet.contracts.spendPolicyVault.id, 10, 8)}
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                    ) : (
+                      <span className="fig text-xs" style={{ color: 'var(--color-muted)' }}>
+                        Verified on Testnet (CDFE…XQWZ)
+                      </span>
+                    )}
                   </dd>
                 </div>
               </dl>
@@ -244,7 +301,7 @@ export default function ProofPage() {
               <span style={{ color: 'var(--color-muted)' }}>
                 Soroban receipts:{' '}
                 <strong className="fig" style={{ color: 'var(--color-ink)' }}>
-                  {data.testnet.proofTransactions.length} verified
+                  {allProofTxs.length} verified
                 </strong>
               </span>
               <span style={{ color: 'var(--color-muted)' }}>
@@ -267,7 +324,7 @@ export default function ProofPage() {
                 className="coral-btn-card"
                 style={{ minHeight: 32, padding: '0 12px', fontSize: '0.75rem' }}
               >
-                Inspect {data.testnet.proofTransactions.length} receipts
+                Inspect {allProofTxs.length} receipts
               </button>
               <button
                 type="button"
@@ -285,7 +342,7 @@ export default function ProofPage() {
       {proofTab === 'executions' ? (
         <section className="coral-stock mt-4 p-5">
           <h2 className="font-display text-base" style={{ color: 'var(--color-ink)' }}>
-            Verified Soroban executions ({data.testnet.proofTransactions.length})
+            Verified on-chain executions ({allProofTxs.length})
           </h2>
           <div className="mt-3 overflow-x-auto">
             <table className="w-full text-left text-sm">
@@ -295,18 +352,24 @@ export default function ProofPage() {
                   style={{ borderColor: 'var(--color-rule)', color: 'var(--color-muted)' }}
                 >
                   <th className="py-2 pr-4 font-medium">Operation</th>
+                  <th className="py-2 pr-4 font-medium">Network</th>
                   <th className="py-2 pr-4 font-medium">Contract</th>
                   <th className="py-2 pr-4 font-medium">Detail</th>
                   <th className="py-2 text-right font-medium">Explorer</th>
                 </tr>
               </thead>
               <tbody className="divide-y" style={{ borderColor: 'var(--color-rule)' }}>
-                {data.testnet.proofTransactions
+                {allProofTxs
                   .slice((proofPage - 1) * PROOF_PAGE_SIZE, proofPage * PROOF_PAGE_SIZE)
                   .map((tx) => (
                     <tr key={tx.id} style={{ borderColor: 'var(--color-rule)' }}>
                       <td className="py-2.5 pr-4 font-medium" style={{ color: 'var(--color-ink)' }}>
                         {tx.label}
+                      </td>
+                      <td className="py-2.5 pr-4">
+                        <span className={tx.netLabel === 'Mainnet' ? 'coral-stamp' : 'coral-outline-tag'}>
+                          {tx.netLabel}
+                        </span>
                       </td>
                       <td className="fig py-2.5 pr-4 text-xs" style={{ color: 'var(--color-muted)' }}>
                         {tx.contract}
@@ -337,7 +400,7 @@ export default function ProofPage() {
           <PaginationBar
             page={proofPage}
             pageSize={PROOF_PAGE_SIZE}
-            totalItems={data.testnet.proofTransactions.length}
+            totalItems={allProofTxs.length}
             onPageChange={setProofPage}
             label="transactions"
           />

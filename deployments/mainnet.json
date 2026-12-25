@@ -1,0 +1,54 @@
+{
+  "network": "mainnet",
+  "networkPassphrase": "Public Global Stellar Network ; September 2015",
+  "horizonUrl": "https://horizon.stellar.org",
+  "sorobanRpcUrl": "https://mainnet.sorobanrpc.com",
+  "explorerBaseUrl": "https://stellar.expert/explorer/public",
+  "deployedAt": "2026-12-25T13:13:20Z",
+  "admin": "GCOUUDANYMEJXLAFHWZ4EREBQPBDB3O6SHZDJOA5FMGMWOCLYXSDBB6V",
+  "tokens": {
+    "xlmSac": "CAS3J7GYLGXMF6TDJBBYYSE3HQ6BBSMLNUQ34T6TZMYMW2EVH34XOWMA",
+    "usdcSac": "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75"
+  },
+  "contracts": {
+    "payeeRegistry": {
+      "id": "CAGWGTZZ6O4JOFUVQ5C6SYHAAEBIQWHE3T4SUFFUFOYBN4RHCOWANZQK",
+      "wasmHash": "93b9d0a2b656c583cb13d4ebf1222ccef8413447d93a26b5d7783453e0e74037",
+      "wasmSizeBytes": 8992,
+      "uploadTx": "e596f4ad54e8ecf583a3d81e7eb15c004b5e690fd54ae9cc37171f1392b16d47",
+      "deployTx": "27ca68c9890a153a7014990943aaaed7a153b5a13c2b6afeb97586a0f9c4f937",
+      "initTx": "a984d65a80722f193767200703f0341875e34738396657faef3cc9321385c344"
+    },
+    "spendPolicyVault": null
+  },
+  "proofTransactions": [
+    {
+      "id": "mainnet-deploy-registry",
+      "label": "Deploy PayeeRegistry on Stellar Mainnet",
+      "contract": "PayeeRegistry",
+      "hash": "27ca68c9890a153a7014990943aaaed7a153b5a13c2b6afeb97586a0f9c4f937",
+      "detail": "Deployed 8,992-byte optimized Soroban WASM to CAGW…NZQK on Mainnet"
+    },
+    {
+      "id": "mainnet-init-registry",
+      "label": "Initialize Mainnet PayeeRegistry Admin",
+      "contract": "PayeeRegistry",
+      "hash": "a984d65a80722f193767200703f0341875e34738396657faef3cc9321385c344",
+      "detail": "Initialized CAGW…NZQK admin authority on Stellar Mainnet"
+    },
+    {
+      "id": "mainnet-cap33-sponsor",
+      "label": "CAP-33 Zero-XLM Sponsored Account + Circle USDC Trustline",
+      "contract": "Stellar CAP-33",
+      "hash": "7717b720e9acc7ea18e2be414391d6c7a9b0da70e4687b29821768beea49d44b",
+      "detail": "Activated brand-new Privy Mainnet wallet with Circle USDC trustline (0.0000 XLM user balance)"
+    },
+    {
+      "id": "mainnet-cap15-withdraw",
+      "label": "CAP-15 Gasless Mainnet USDC → Nigerian Bank Payout",
+      "contract": "Stellar CAP-15",
+      "hash": "5a1d6f5e03bb0077748cba5e898a0cd38b2109e267bbd94e76c67a74425b8ee4",
+      "detail": "Fee-bumped 1.0431442 Circle USDC transfer from 0-XLM wallet delivering ₦1,514 to Opay"
+    }
+  ]
+}
