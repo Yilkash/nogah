@@ -24,6 +24,7 @@ import {
   MessageCircle,
   Pencil,
   PlusCircle,
+  Printer,
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
@@ -31,7 +32,7 @@ import {
   Store,
   X,
 } from 'lucide-react';
-import { useStellarWallet } from '@/components/stellar-wallet-provider';
+import { type AccountTx, useStellarWallet } from '@/components/stellar-wallet-provider';
 import { PaginationBar } from '@/components/pagination-bar';
 import { CustomSelect } from '@/components/custom-select';
 import { explorerAccountUrl, shortKey } from '@/lib/stellar';
@@ -280,6 +281,23 @@ function WalletAppInner() {
     });
   }, []);
   const [showSecret, setShowSecret] = useState(false);
+  const [receiptTx, setReceiptTx] = useState<AccountTx | null>(null);
+  const [copiedReceiptField, setCopiedReceiptField] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!receiptTx) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setReceiptTx(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [receiptTx]);
+
+  function copyReceiptField(key: string, val: string) {
+    navigator.clipboard.writeText(val).catch(() => {});
+    setCopiedReceiptField(key);
+    setTimeout(() => setCopiedReceiptField(null), 1600);
+  }
   const [friendbotMsg, setFriendbotMsg] = useState<string | null>(null);
   const [trustMsg, setTrustMsg] = useState<string | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
@@ -1571,12 +1589,11 @@ function WalletAppInner() {
                           ? `${isIn ? 'From' : 'To'} ${shortKey(tx.counterparty, 5, 4)} · ${shortDate}`
                           : shortDate;
                       return (
-                        <a
+                        <button
                           key={tx.hash}
-                          href={tx.explorerUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="group -mx-3 flex items-center justify-between gap-3 rounded-xl px-3 py-3 transition-colors hover:bg-[#f8f9fb]"
+                          type="button"
+                          onClick={() => setReceiptTx(tx)}
+                          className="group -mx-3 flex w-[calc(100%+1.5rem)] items-center justify-between gap-3 rounded-xl px-3 py-3 text-left transition-colors hover:bg-[#f8f9fb] cursor-pointer"
                           style={{ borderColor: 'var(--color-rule)' }}
                         >
                           <div className="flex items-center gap-3 min-w-0">
@@ -1609,7 +1626,7 @@ function WalletAppInner() {
                             </div>
                           </div>
 
-                          <div className="flex shrink-0 items-center gap-2.5">
+                          <div className="flex shrink-0 items-center gap-3">
                             <div className="text-right">
                               {tx.amount ? (
                                 <p
@@ -1631,12 +1648,24 @@ function WalletAppInner() {
                                 {tx.successful ? 'Confirmed' : 'Failed'}
                               </p>
                             </div>
+
+                            <span
+                              className="hidden sm:inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11.5px] font-medium transition-colors group-hover:border-[var(--color-rule-2)] group-hover:bg-white"
+                              style={{
+                                borderColor: 'var(--color-rule)',
+                                background: 'var(--color-paper)',
+                                color: 'var(--color-ink-2)',
+                              }}
+                            >
+                              <span>View details</span>
+                              <ChevronRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
+                            </span>
                             <ChevronRight
-                              className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
+                              className="h-4 w-4 sm:hidden transition-transform group-hover:translate-x-0.5"
                               style={{ color: 'var(--color-muted)' }}
                             />
                           </div>
-                        </a>
+                        </button>
                       );
                     })}
                 </div>
@@ -3827,6 +3856,242 @@ function WalletAppInner() {
           </section>
         </div>
       ) : null}
+
+      {/* TRANSACTION RECEIPT MODAL */}
+      {receiptTx ? (() => {
+        const isIn = receiptTx.direction !== 'out';
+        const title =
+          receiptTx.title || receiptTx.memo || (isIn ? 'Received transfer' : 'Sent transfer');
+        const fullDate = new Date(receiptTx.createdAt).toLocaleString('en-US', {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+        const numericAmt = receiptTx.amount ? Number(receiptTx.amount.replace(/,/g, '')) : 0;
+        const ngnApprox =
+          receiptTx.asset === 'USDC' && Number.isFinite(numericAmt) && numericAmt > 0
+            ? Math.round(numericAmt * liveNgnRate)
+            : null;
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="tx-receipt-title"
+            onClick={() => setReceiptTx(null)}
+            className="fixed inset-0 z-[450] flex items-center justify-center p-4"
+            style={{
+              background: 'color-mix(in oklab, var(--color-ink) 40%, transparent)',
+              backdropFilter: 'blur(4px)',
+            }}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md overflow-hidden rounded-3xl border bg-white shadow-2xl"
+              style={{ borderColor: 'var(--color-rule)' }}
+            >
+              {/* Receipt Header */}
+              <div
+                className="flex items-center justify-between border-b px-6 py-4"
+                style={{ borderColor: 'var(--color-rule)' }}
+              >
+                <div className="flex items-center gap-2">
+                  <span
+                    className="flex h-6 w-6 items-center justify-center rounded-lg text-[11px] font-bold"
+                    style={{ background: 'var(--color-cta)', color: 'var(--color-cta-ink)' }}
+                  >
+                    ✦
+                  </span>
+                  <span
+                    id="tx-receipt-title"
+                    className="text-sm font-semibold"
+                    style={{ color: 'var(--color-ink)' }}
+                  >
+                    Transaction receipt
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setReceiptTx(null)}
+                  aria-label="Close receipt"
+                  className="no-print inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-[var(--color-paper-2)] cursor-pointer"
+                  style={{ color: 'var(--color-muted)' }}
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              {/* Hero Amount + Status */}
+              <div className="px-6 pt-6 pb-5 text-center">
+                <div className="flex justify-center">
+                  <span
+                    className={
+                      receiptTx.successful ? 'coral-stamp text-xs' : 'coral-stamp-error text-xs'
+                    }
+                  >
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        receiptTx.successful ? 'bg-emerald-500' : 'bg-rose-500'
+                      }`}
+                    />
+                    <span>{receiptTx.successful ? 'Confirmed' : 'Failed'}</span>
+                  </span>
+                </div>
+
+                <p
+                  className="fig mt-3 font-display text-3xl font-bold tracking-tight"
+                  style={{
+                    color: !receiptTx.amount
+                      ? '#059669'
+                      : isIn
+                        ? '#059669'
+                        : 'var(--color-ink)',
+                  }}
+                >
+                  {receiptTx.amount
+                    ? `${isIn ? '+' : '−'}${receiptTx.amount} ${receiptTx.asset || 'XLM'}`
+                    : 'Active'}
+                </p>
+
+                <p className="mt-1 text-sm font-medium" style={{ color: 'var(--color-ink)' }}>
+                  {title}
+                </p>
+                {ngnApprox ? (
+                  <p className="fig mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
+                    ≈ ₦{ngnApprox.toLocaleString()} NGN
+                  </p>
+                ) : null}
+              </div>
+
+              {/* Receipt Ledger Rows */}
+              <div className="px-6 pb-5">
+                <dl
+                  className="divide-y rounded-2xl border px-4 text-xs"
+                  style={{ background: 'var(--color-paper)', borderColor: 'var(--color-rule)' }}
+                >
+                  <div
+                    className="flex items-center justify-between gap-4 py-2.5"
+                    style={{ borderColor: 'var(--color-rule)' }}
+                  >
+                    <dt style={{ color: 'var(--color-muted)' }}>Date &amp; time</dt>
+                    <dd className="text-right font-medium" style={{ color: 'var(--color-ink)' }}>
+                      {fullDate}
+                    </dd>
+                  </div>
+
+                  {receiptTx.subtitle || receiptTx.memo ? (
+                    <div
+                      className="flex items-center justify-between gap-4 py-2.5"
+                      style={{ borderColor: 'var(--color-rule)' }}
+                    >
+                      <dt style={{ color: 'var(--color-muted)' }}>Reference</dt>
+                      <dd
+                        className="max-w-[210px] truncate text-right font-medium"
+                        style={{ color: 'var(--color-ink)' }}
+                        title={receiptTx.subtitle || receiptTx.memo}
+                      >
+                        {receiptTx.subtitle || receiptTx.memo}
+                      </dd>
+                    </div>
+                  ) : null}
+
+                  {receiptTx.counterparty ? (
+                    <div
+                      className="flex items-center justify-between gap-4 py-2.5"
+                      style={{ borderColor: 'var(--color-rule)' }}
+                    >
+                      <dt style={{ color: 'var(--color-muted)' }}>{isIn ? 'From' : 'To'}</dt>
+                      <dd>
+                        <button
+                          type="button"
+                          onClick={() => copyReceiptField('counterparty', receiptTx.counterparty!)}
+                          className="font-mono inline-flex items-center gap-1.5 font-medium cursor-pointer"
+                          style={{ color: 'var(--color-ink)' }}
+                        >
+                          <span>{shortKey(receiptTx.counterparty, 6, 5)}</span>
+                          {copiedReceiptField === 'counterparty' ? (
+                            <Check className="h-3 w-3 text-emerald-600" />
+                          ) : (
+                            <Copy className="h-3 w-3" style={{ color: 'var(--color-muted)' }} />
+                          )}
+                        </button>
+                      </dd>
+                    </div>
+                  ) : null}
+
+                  <div
+                    className="flex items-center justify-between gap-4 py-2.5"
+                    style={{ borderColor: 'var(--color-rule)' }}
+                  >
+                    <dt style={{ color: 'var(--color-muted)' }}>Network</dt>
+                    <dd className="text-right font-medium" style={{ color: 'var(--color-ink)' }}>
+                      Stellar Mainnet
+                    </dd>
+                  </div>
+
+                  {receiptTx.ledger ? (
+                    <div
+                      className="flex items-center justify-between gap-4 py-2.5"
+                      style={{ borderColor: 'var(--color-rule)' }}
+                    >
+                      <dt style={{ color: 'var(--color-muted)' }}>Ledger</dt>
+                      <dd className="fig text-right font-medium" style={{ color: 'var(--color-ink-2)' }}>
+                        #{receiptTx.ledger.toLocaleString()}
+                      </dd>
+                    </div>
+                  ) : null}
+
+                  <div className="flex items-center justify-between gap-4 py-2.5">
+                    <dt style={{ color: 'var(--color-muted)' }}>Transaction ID</dt>
+                    <dd>
+                      <button
+                        type="button"
+                        onClick={() => copyReceiptField('hash', receiptTx.hash)}
+                        className="font-mono inline-flex items-center gap-1.5 font-medium cursor-pointer"
+                        style={{ color: 'var(--color-ink)' }}
+                      >
+                        <span>{shortKey(receiptTx.hash, 7, 6)}</span>
+                        {copiedReceiptField === 'hash' ? (
+                          <Check className="h-3 w-3 text-emerald-600" />
+                        ) : (
+                          <Copy className="h-3 w-3" style={{ color: 'var(--color-muted)' }} />
+                        )}
+                      </button>
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+
+              {/* Footer Actions */}
+              <div
+                className="no-print flex items-center gap-2.5 border-t px-6 py-4"
+                style={{ background: 'var(--color-paper)', borderColor: 'var(--color-rule)' }}
+              >
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="coral-btn-card flex-1"
+                  style={{ minHeight: 40, fontSize: '0.8125rem' }}
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  <span>Print receipt</span>
+                </button>
+                <a
+                  href={receiptTx.explorerUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="coral-btn-ink flex-1"
+                  style={{ minHeight: 40, fontSize: '0.8125rem' }}
+                >
+                  <span>Explorer</span>
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              </div>
+            </div>
+          </div>
+        );
+      })() : null}
 
     </div>
   );
