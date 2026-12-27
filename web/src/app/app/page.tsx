@@ -35,6 +35,7 @@ import {
 import { type AccountTx, useStellarWallet } from '@/components/stellar-wallet-provider';
 import { PaginationBar } from '@/components/pagination-bar';
 import { CustomSelect } from '@/components/custom-select';
+import { MultichainDepositView } from '@/components/multichain-deposit-view';
 import { explorerAccountUrl, shortKey } from '@/lib/stellar';
 
 type WalletTab = 'overview' | 'deposit' | 'send' | 'withdraw' | 'settings';
@@ -281,6 +282,7 @@ function WalletAppInner() {
     });
   }, []);
   const [showSecret, setShowSecret] = useState(false);
+  const [depositRailMode, setDepositRailMode] = useState<'fiat' | 'crypto'>('fiat');
   const [receiptTx, setReceiptTx] = useState<AccountTx | null>(null);
   const [copiedReceiptField, setCopiedReceiptField] = useState<string | null>(null);
 
@@ -2021,13 +2023,59 @@ function WalletAppInner() {
                 </div>
               </div>
             )
+          ) : depositRailMode === 'crypto' ? (
+            <div className="p-6 sm:p-7 space-y-5">
+              <div className="coral-groove-full">
+                <button
+                  type="button"
+                  data-active={false}
+                  onClick={() => setDepositRailMode('fiat')}
+                  className="coral-groove-item"
+                  style={{ minHeight: 38, fontSize: '0.8125rem' }}
+                >
+                  Bank &amp; Mobile Money
+                </button>
+                <button
+                  type="button"
+                  data-active={true}
+                  onClick={() => setDepositRailMode('crypto')}
+                  className="coral-groove-item"
+                  style={{ minHeight: 38, fontSize: '0.8125rem' }}
+                >
+                  Crypto (Any Chain)
+                </button>
+              </div>
+
+              <MultichainDepositView
+                userStellarAddress={address}
+                onSettled={() => {
+                  void refreshAccount();
+                }}
+                onGoToDashboard={goToDashboardAfterDeposit}
+              />
+            </div>
           ) : (
           <form onSubmit={(e) => void handleCreateDeposit(e)}>
             <div className="p-6 sm:p-7 space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="font-display text-base font-semibold" style={{ color: 'var(--color-ink)' }}>
+              <div className="coral-groove-full">
+                <button
+                  type="button"
+                  data-active={true}
+                  onClick={() => setDepositRailMode('fiat')}
+                  className="coral-groove-item"
+                  style={{ minHeight: 38, fontSize: '0.8125rem' }}
+                >
                   Bank &amp; Mobile Money
-                </h2>
+                </button>
+                <button
+                  type="button"
+                  data-active={false}
+                  onClick={() => setDepositRailMode('crypto')}
+                  className="coral-groove-item"
+                  style={{ minHeight: 38, fontSize: '0.8125rem' }}
+                >
+                  Crypto (Any Chain)
+                </button>
               </div>
 
               {address && accountLoaded && network === 'mainnet' && depAsset === 'USDC' && !balances.hasUsdcTrustline ? (

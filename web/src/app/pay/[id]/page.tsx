@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { QrCodeBox } from '@/components/qr-code-box';
 import { CustomSelect } from '@/components/custom-select';
+import { MultichainDepositView } from '@/components/multichain-deposit-view';
 import { useStellarWallet } from '@/components/stellar-wallet-provider';
 import { buildSep7Uri, shortKey } from '@/lib/stellar';
 
@@ -78,7 +79,7 @@ interface BankInstructions {
   intentDepositAddress: string | null;
 }
 
-type PaymentMode = 'bank' | 'wallet';
+type PaymentMode = 'bank' | 'wallet' | 'anychain';
 type WalletAsset = 'USDC' | 'XLM';
 
 const DEFAULT_COUNTRY: CountryRail = {
@@ -1034,10 +1035,56 @@ function CheckoutInner() {
                     >
                       Stellar Wallet
                     </button>
+                    <button
+                      type="button"
+                      data-active={payMode === 'anychain'}
+                      onClick={() => {
+                        setPayMode('anychain');
+                        setError(null);
+                      }}
+                      className="coral-groove-item"
+                      style={{ minHeight: 36, fontSize: '0.8125rem' }}
+                    >
+                      Any Chain
+                    </button>
                   </div>
                 </div>
 
-                {payMode === 'bank' ? (
+                {payMode === 'anychain' ? (
+                  <div className="space-y-4">
+                    <div className="flex items-baseline justify-between gap-3 border-b pb-3" style={{ borderColor: 'var(--color-rule)' }}>
+                      <span className="text-sm font-medium" style={{ color: 'var(--color-ink-2)' }}>
+                        Total to pay
+                      </span>
+                      <div className="text-right">
+                        <p className="fig text-xl font-bold tracking-tight" style={{ color: 'var(--color-ink)' }}>
+                          {amountStr} USDC
+                        </p>
+                        <p className="fig text-xs" style={{ color: 'var(--color-muted)' }}>
+                          Any Chain · Direct to Stellar Mainnet
+                        </p>
+                      </div>
+                    </div>
+
+                    <MultichainDepositView
+                      lockedAmountUsd={checkoutUsd}
+                      lockedRecipient={shop.payoutAddress}
+                      onSettled={({ txHash, amountUsdc }) => {
+                        setReceipt({
+                          orderId: `ORD-${Date.now().toString(36).toUpperCase().slice(-6)}`,
+                          txHash,
+                          explorerUrl: txHash.length === 64
+                            ? `https://stellar.expert/explorer/public/tx/${txHash}`
+                            : `https://stellar.expert/explorer/public/account/${shop.payoutAddress}`,
+                          verifiedOnChain: true,
+                          itemLabel: orderSummaryLabel,
+                          amountPaid: amountUsdc.toFixed(2),
+                          assetPaid: 'USDC',
+                        });
+                      }}
+                    />
+                  </div>
+                ) : payMode === 'bank' ? (
                   <div className="space-y-3.5">
                     <div>
                       <label
@@ -1153,6 +1200,7 @@ function CheckoutInner() {
                 ) : null}
 
                 {/* Clean Total + Primary Pay CTA */}
+                {payMode !== 'anychain' ? (
                 <div className="border-t pt-4 space-y-4" style={{ borderColor: 'var(--color-rule)' }}>
                   <div className="flex items-baseline justify-between gap-3">
                     <span className="text-sm font-medium" style={{ color: 'var(--color-ink-2)' }}>
@@ -1228,6 +1276,7 @@ function CheckoutInner() {
                     </div>
                   )}
                 </div>
+                ) : null}
               </div>
             )}
           </div>
