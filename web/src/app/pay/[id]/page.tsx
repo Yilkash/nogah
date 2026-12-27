@@ -1070,17 +1070,41 @@ function CheckoutInner() {
                       lockedAmountUsd={checkoutUsd}
                       lockedRecipient={shop.payoutAddress}
                       onSettled={({ txHash, amountUsdc }) => {
-                        setReceipt({
-                          orderId: `ORD-${Date.now().toString(36).toUpperCase().slice(-6)}`,
-                          txHash,
-                          explorerUrl: txHash.length === 64
-                            ? `https://stellar.expert/explorer/public/tx/${txHash}`
-                            : `https://stellar.expert/explorer/public/account/${shop.payoutAddress}`,
-                          verifiedOnChain: true,
-                          itemLabel: orderSummaryLabel,
-                          amountPaid: amountUsdc.toFixed(2),
-                          assetPaid: 'USDC',
-                        });
+                        void (async () => {
+                          let persistedId = `ORD-${Date.now().toString(36).toUpperCase().slice(-6)}`;
+                          let verifiedOnChain = false;
+                          try {
+                            const orderRes = await fetch('/api/orders', {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({
+                                shopSlug: shop.slug,
+                                item: orderSummaryLabel,
+                                amountUsdc,
+                                txHash,
+                                payer: address || shop.payoutAddress,
+                              }),
+                            });
+                            const orderJson = (await orderRes.json()) as {
+                              order?: { id?: string; verifiedOnChain?: boolean };
+                            };
+                            if (orderJson.order?.id) persistedId = orderJson.order.id;
+                            verifiedOnChain = Boolean(orderJson.order?.verifiedOnChain);
+                          } catch {
+                            // Keep receipt visible even if order logging fails transiently
+                          }
+                          setReceipt({
+                            orderId: persistedId,
+                            txHash,
+                            explorerUrl: /^[a-f0-9]{64}$/i.test(txHash)
+                              ? `https://stellar.expert/explorer/public/tx/${txHash}`
+                              : `https://stellar.expert/explorer/public/account/${shop.payoutAddress}`,
+                            verifiedOnChain,
+                            itemLabel: orderSummaryLabel,
+                            amountPaid: amountUsdc.toFixed(2),
+                            assetPaid: 'USDC',
+                          });
+                        })();
                       }}
                     />
                   </div>

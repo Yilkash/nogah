@@ -67,6 +67,8 @@ export function MultichainDepositView({
   const [destInput, setDestInput] = useState<string>(
     lockedRecipient || userStellarAddress || ''
   );
+  const [refundInput, setRefundInput] = useState<string>('');
+  const [showRefundField, setShowRefundField] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [session, setSession] = useState<ActiveDepositSession | null>(null);
@@ -108,11 +110,15 @@ export function MultichainDepositView({
   }, [session]);
 
   const pollStatus = useCallback(
-    async (addr: string) => {
+    async (addr: string, expectedRecipient: string) => {
       setPolling(true);
       try {
+        const qs = new URLSearchParams({
+          depositAddress: addr,
+          expectedRecipient,
+        });
         const res = await fetch(
-          `/api/stellar/multichain-deposit?depositAddress=${encodeURIComponent(addr)}`,
+          `/api/stellar/multichain-deposit?${qs.toString()}`,
           { cache: 'no-store' }
         );
         const data = (await res.json()) as {
@@ -121,29 +127,33 @@ export function MultichainDepositView({
           destinationTxHash?: string | null;
           amountOutFormatted?: string | null;
           refundReason?: string | null;
+          recipientMatches?: boolean;
         };
         if (!res.ok || !data.ok || !data.normalized) return;
 
+        // For checkout, never mark completed if recipient/asset mismatched or Stellar tx hash is still pending
+        const hasRealStellarHash = Boolean(
+          data.destinationTxHash && /^[a-f0-9]{64}$/i.test(data.destinationTxHash)
+        );
+        const effectiveStatus: ActiveDepositSession['status'] =
+          data.normalized === 'completed' && data.recipientMatches === false
+            ? 'failed'
+            : data.normalized === 'completed' && isCheckout && !hasRealStellarHash
+              ? 'processing'
+              : data.normalized;
+
         setSession((prev) => {
           if (!prev || prev.depositAddress !== addr) return prev;
-          const next: ActiveDepositSession = {
+          return {
             ...prev,
-            status: data.normalized!,
+            status: effectiveStatus,
             destinationTxHash: data.destinationTxHash ?? prev.destinationTxHash,
             amountOutFormatted: data.amountOutFormatted ?? prev.amountOutFormatted,
-            refundReason: data.refundReason ?? prev.refundReason,
+            refundReason:
+              data.recipientMatches === false
+                ? 'Destination recipient mismatch — please start a fresh payment.'
+                : (data.refundReason ?? prev.refundReason),
           };
-          if (data.normalized === 'completed' && !settledRef.current) {
-            settledRef.current = true;
-            const outAmt = Number(data.amountOutFormatted || prev.expectedUsdc) || prev.expectedUsdc;
-            onSettled?.({
-              txHash: data.destinationTxHash || addr,
-              chain: prev.chain,
-              token: prev.token,
-              amountUsdc: outAmt,
-            });
-          }
-          return next;
         });
       } catch {
         // Ignore transient polling errors
@@ -151,15 +161,33 @@ export function MultichainDepositView({
         setPolling(false);
       }
     },
-    [onSettled]
+    [isCheckout]
   );
+
+  // Fire onSettled cleanly outside the React state updater
+  useEffect(() => {
+    if (!session || session.status !== 'completed' || settledRef.current) return;
+    if (isCheckout && (!session.destinationTxHash || !/^[a-f0-9]{64}$/i.test(session.destinationTxHash))) {
+      return;
+    }
+    settledRef.current = true;
+    const outAmt =
+      Number(session.amountOutFormatted || session.expectedUsdc) ||
+      session.expectedUsdc;
+    onSettled?.({
+      txHash: session.destinationTxHash || '',
+      chain: session.chain,
+      token: session.token,
+      amountUsdc: outAmt,
+    });
+  }, [session, isCheckout, onSettled]);
 
   useEffect(() => {
     if (!session) return;
     if (session.status === 'completed' || session.status === 'failed') return;
     const intervalMs = sentClicked || session.status === 'processing' ? 4000 : 8000;
     const id = window.setInterval(() => {
-      void pollStatus(session.depositAddress);
+      void pollStatus(session.depositAddress, session.recipient);
     }, intervalMs);
     return () => window.clearInterval(id);
   }, [session, sentClicked, pollStatus]);
@@ -196,6 +224,8 @@ export function MultichainDepositView({
           railId: activeRail.id,
           amount: Number(num.toFixed(2)),
           recipient: targetRecipient,
+          refundAddress: refundInput.trim() || undefined,
+          mode: isCheckout ? 'checkout' : 'deposit',
         }),
       });
       const data = (await res.json()) as {
@@ -512,7 +542,7 @@ export function MultichainDepositView({
                 disabled={polling}
                 onClick={() => {
                   setSentClicked(true);
-                  void pollStatus(session.depositAddress);
+                  void pollStatus(session.depositAddress, session.recipient);
                 }}
                 className="coral-btn-ink"
                 style={{ minHeight: 30, padding: '0 12px', fontSize: '0.75rem' }}
@@ -658,6 +688,42 @@ export function MultichainDepositView({
           </div>
         </div>
       ) : null}
+
+      <div>
+        <button
+          type="button"
+          onClick={() => setShowRefundField((v) => !v)}
+          className="text-[11px] font-medium hover:underline cursor-pointer"
+          style={{ color: 'var(--color-muted)' }}
+        >
+          {showRefundField
+            ? `Hide ${activeRail.chain} refund address`
+            : `+ Add ${activeRail.chain} refund address (recommended)`}
+        </button>
+        {showRefundField ? (
+          <input
+            type="text"
+            value={refundInput}
+            onChange={(e) => {
+              setRefundInput(e.target.value);
+              setError(null);
+            }}
+            placeholder={
+              activeRail.isEvm
+                ? '0x… (your address if swap refunds)'
+                : activeRail.chainShort === 'TRON'
+                  ? 'T… (your TRON address if swap refunds)'
+                  : 'Your Solana address if swap refunds'
+            }
+            className="mt-1.5 w-full rounded-xl border px-3 py-2 font-mono text-xs focus:outline-none"
+            style={{
+              borderColor: 'var(--color-rule)',
+              background: 'var(--color-cotton)',
+              color: 'var(--color-ink)',
+            }}
+          />
+        ) : null}
+      </div>
 
       {error ? (
         <div

@@ -14,6 +14,26 @@ const ONECLICK_BASE_URL = (
   process.env.ONECLICK_API_URL?.trim() || 'https://1click.chaindefuser.com'
 ).replace(/\/+$/, '');
 
+// Simple per-IP in-memory rate limiting for quote & status endpoints
+const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+function checkRateLimit(req: NextRequest, bucket: string, max: number, windowMs: number): boolean {
+  const ip =
+    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+    req.headers.get('x-real-ip')?.trim() ||
+    'unknown';
+  const key = `${bucket}:${ip}`;
+  const now = Date.now();
+  const cur = rateBuckets.get(key);
+  if (!cur || now >= cur.resetAt) {
+    rateBuckets.set(key, { count: 1, resetAt: now + windowMs });
+    return true;
+  }
+  if (cur.count >= max) return false;
+  cur.count += 1;
+  return true;
+}
+
 function toMinorUnits(amount: number, decimals: number): string {
   const fixed = amount.toFixed(Math.min(decimals, 8));
   const [whole, frac = ''] = fixed.split('.');
@@ -22,6 +42,44 @@ function toMinorUnits(amount: number, decimals: number): string {
   const minor = BigInt(whole || '0') * scale + BigInt(padded || '0');
   if (minor <= 0n) throw new Error('Amount must be greater than zero.');
   return minor.toString();
+}
+
+function isValidOriginRefundAddress(rail: StellarMultichainRail, addr: string): boolean {
+  const trimmed = addr.trim();
+  if (!trimmed) return false;
+  if (rail.isEvm) return /^0x[0-9a-fA-F]{40}$/.test(trimmed);
+  if (rail.chainShort === 'TRON') return /^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(trimmed);
+  if (rail.chainShort === 'SOL') return /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(trimmed);
+  return false;
+}
+
+function resolveRefundAddress(
+  rail: StellarMultichainRail,
+  userRefundAddress?: string
+): { address: string; isUserControlled: boolean } {
+  const cleaned = (userRefundAddress || '').trim();
+  if (cleaned) {
+    if (!isValidOriginRefundAddress(rail, cleaned)) {
+      throw new Error(`Enter a valid ${rail.chain} refund address, or leave it blank.`);
+    }
+    return { address: cleaned, isUserControlled: true };
+  }
+
+  const envCandidate = rail.isEvm
+    ? process.env.MULTICHAIN_REFUND_EVM_ADDRESS?.trim() ||
+      process.env.SWITCH_REFUND_BASE_ADDRESS?.trim() ||
+      ''
+    : rail.chainShort === 'TRON'
+      ? process.env.MULTICHAIN_REFUND_TRON_ADDRESS?.trim() || ''
+      : rail.chainShort === 'SOL'
+        ? process.env.MULTICHAIN_REFUND_SOL_ADDRESS?.trim() || ''
+        : '';
+
+  if (envCandidate && isValidOriginRefundAddress(rail, envCandidate)) {
+    return { address: envCandidate, isUserControlled: false };
+  }
+
+  return { address: rail.fallbackRefundAddress, isUserControlled: false };
 }
 
 async function checkStellarUsdcReady(address: string): Promise<{
@@ -39,8 +97,16 @@ async function checkStellarUsdcReady(address: string): Promise<{
         b.asset_issuer === STELLAR_NETWORKS.mainnet.usdcIssuer
     );
     return { funded: true, hasUsdcTrustline };
-  } catch {
-    return { funded: false, hasUsdcTrustline: false };
+  } catch (err) {
+    const status =
+      (err as { response?: { status?: number }; status?: number })?.response?.status ??
+      (err as { status?: number })?.status;
+    if (status === 404) {
+      return { funded: false, hasUsdcTrustline: false };
+    }
+    throw new Error(
+      'Could not reach Stellar Horizon to verify this wallet right now. Please try again in a moment.'
+    );
   }
 }
 
@@ -48,6 +114,8 @@ async function createDirectStellarQuote(params: {
   rail: StellarMultichainRail;
   amount: number;
   recipientStellarAddress: string;
+  refundAddress: string;
+  mode: 'deposit' | 'checkout';
 }) {
   const deadline = new Date(Date.now() + 60 * 60 * 1000).toISOString();
   const headers: Record<string, string> = {
@@ -57,12 +125,13 @@ async function createDirectStellarQuote(params: {
   const jwt = process.env.ONECLICK_JWT?.trim();
   if (jwt) headers.Authorization = `Bearer ${jwt}`;
 
-  const refundTo =
-    params.rail.isEvm &&
-    process.env.SWITCH_REFUND_BASE_ADDRESS &&
-    /^0x[0-9a-fA-F]{40}$/.test(process.env.SWITCH_REFUND_BASE_ADDRESS.trim())
-      ? process.env.SWITCH_REFUND_BASE_ADDRESS.trim()
-      : params.rail.fallbackRefundAddress;
+  // Checkout uses EXACT_OUTPUT (7-decimal Stellar USDC) so the merchant receives exact invoice USD.
+  // Deposit uses EXACT_INPUT (origin token decimals) so the user sends the exact round amount they typed.
+  const isCheckout = params.mode === 'checkout';
+  const swapType = isCheckout ? 'EXACT_OUTPUT' : 'EXACT_INPUT';
+  const amountMinor = isCheckout
+    ? toMinorUnits(params.amount, 7)
+    : toMinorUnits(params.amount, params.rail.decimals);
 
   const res = await fetch(`${ONECLICK_BASE_URL}/v0/quote`, {
     method: 'POST',
@@ -71,13 +140,13 @@ async function createDirectStellarQuote(params: {
     signal: AbortSignal.timeout(16_000),
     body: JSON.stringify({
       dry: false,
-      swapType: 'EXACT_INPUT',
+      swapType,
       slippageTolerance: 100,
       originAsset: params.rail.assetId,
       depositType: 'ORIGIN_CHAIN',
       destinationAsset: ONECLICK_ASSETS.STELLAR_USDC,
-      amount: toMinorUnits(params.amount, params.rail.decimals),
-      refundTo,
+      amount: amountMinor,
+      refundTo: params.refundAddress,
       refundType: 'ORIGIN_CHAIN',
       recipient: params.recipientStellarAddress,
       recipientType: 'DESTINATION_CHAIN',
@@ -122,11 +191,20 @@ async function createDirectStellarQuote(params: {
 }
 
 export async function POST(req: NextRequest) {
+  if (!checkRateLimit(req, 'mc-post', 12, 60_000)) {
+    return NextResponse.json(
+      { ok: false, error: 'Too many quote requests. Please wait a moment and try again.' },
+      { status: 429 }
+    );
+  }
+
   try {
     const body = (await req.json()) as {
       railId?: string;
       amount?: number;
       recipient?: string;
+      refundAddress?: string;
+      mode?: 'deposit' | 'checkout';
     };
 
     const rail = findStellarMultichainRail(body.railId);
@@ -142,7 +220,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           ok: false,
-          error: `Minimum deposit on ${rail.chain} (${rail.token}) is $${rail.minUsd}.`,
+          error: `Minimum on ${rail.chain} (${rail.token}) is $${rail.minUsd}.`,
         },
         { status: 400 }
       );
@@ -156,7 +234,24 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const acctStatus = await checkStellarUsdcReady(recipient);
+    const refund = resolveRefundAddress(rail, body.refundAddress);
+
+    let acctStatus: { funded: boolean; hasUsdcTrustline: boolean };
+    try {
+      acctStatus = await checkStellarUsdcReady(recipient);
+    } catch (horizonErr) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            horizonErr instanceof Error
+              ? horizonErr.message
+              : 'Could not reach Stellar Horizon right now. Please retry.',
+        },
+        { status: 502 }
+      );
+    }
+
     if (!acctStatus.funded || !acctStatus.hasUsdcTrustline) {
       return NextResponse.json(
         {
@@ -169,10 +264,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const mode: 'deposit' | 'checkout' = body.mode === 'checkout' ? 'checkout' : 'deposit';
     const quote = await createDirectStellarQuote({
       rail,
       amount: Number(amount.toFixed(2)),
       recipientStellarAddress: recipient,
+      refundAddress: refund.address,
+      mode,
     });
 
     return NextResponse.json({
@@ -187,6 +285,7 @@ export async function POST(req: NextRequest) {
         timeEstimate: quote.timeEstimate,
         deadline: quote.deadline,
         recipient,
+        usingCustomRefund: refund.isUserControlled,
       },
     });
   } catch (err) {
@@ -197,7 +296,16 @@ export async function POST(req: NextRequest) {
 }
 
 export async function GET(req: NextRequest) {
+  if (!checkRateLimit(req, 'mc-get', 60, 60_000)) {
+    return NextResponse.json(
+      { ok: false, error: 'Too many status requests. Slowing down briefly.' },
+      { status: 429 }
+    );
+  }
+
   const depositAddress = req.nextUrl.searchParams.get('depositAddress')?.trim();
+  const expectedRecipient = req.nextUrl.searchParams.get('expectedRecipient')?.trim() || null;
+
   if (!depositAddress) {
     return NextResponse.json(
       { ok: false, error: 'Missing depositAddress parameter.' },
@@ -217,6 +325,15 @@ export async function GET(req: NextRequest) {
       normalized = 'failed';
     }
 
+    const quoteRecipient = st.quoteRequest?.recipient?.trim() || null;
+    const quoteDestAsset = st.quoteRequest?.destinationAsset?.trim() || null;
+    const recipientMatches =
+      !expectedRecipient ||
+      !quoteRecipient ||
+      quoteRecipient === expectedRecipient;
+    const assetMatches =
+      !quoteDestAsset || quoteDestAsset === ONECLICK_ASSETS.STELLAR_USDC;
+
     return NextResponse.json(
       {
         ok: true,
@@ -226,6 +343,8 @@ export async function GET(req: NextRequest) {
         originTxHash: st.originChainTxHashes[0] || null,
         destinationTxHash: st.destinationChainTxHashes[0] || null,
         refundReason: st.refundReason ?? null,
+        recipient: quoteRecipient,
+        recipientMatches: recipientMatches && assetMatches,
       },
       { headers: { 'Cache-Control': 'no-store' } }
     );
