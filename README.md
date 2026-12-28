@@ -20,12 +20,12 @@ Nogah turns **Stellar Mainnet** into an everyday payment account for people, sho
 
 ## The problem
 
-Stellar already settles in ~5 seconds, has native Circle USDC, built-in DEX swaps, human-readable SEP-2 handles, and native gas sponsorship. Even so, everyday people and small businesses in Africa still run into four real roadblocks:
+Stellar already settles in five seconds, carries native Circle USDC, swaps on a built-in DEX, and supports human-readable `@tag` handles. Yet for everyday people and small businesses across Africa, using Stellar still breaks down at four points:
 
-1. **You can’t even start without XLM:** Someone receiving USDC on Stellar hits a wall immediately — they can’t activate their wallet or withdraw without first hunting down XLM on an exchange.
-2. **Money is scattered everywhere:** People hold USDC/USDT on Base, Arbitrum, BNB Chain, TRON, Polygon, Solana, or Optimism — or Naira, Cedis, Shillings, and Francs in local banks and Mobile Money. Moving it onto Stellar usually means manual bridges or trusting a P2P trader.
-3. **One wrong character loses the money:** Raw 56-character `G…` keys don’t tell you who you’re paying until it’s too late.
-4. **AI agents and small shops aren’t served safely:** Handing a raw wallet key to an LLM turns a sneaky invoice into a drained account, and a neighborhood shop shouldn’t need a developer just to put products online or print a counter QR code.
+1. **You can’t even start without XLM.** Receive USDC on a fresh Stellar wallet and you’re immediately stuck — you can’t activate the account or withdraw a single dollar until you go buy XLM somewhere else.
+2. **Money lives on other chains and in local banks.** Freelancers and shops hold USDC/USDT on Base, Arbitrum, BNB Chain, TRON, Polygon, Solana, or Optimism — and pay rent, suppliers, and bills in Naira, Cedis, Shillings, or Francs. Getting onto Stellar usually means manual bridges or trusting a P2P trader.
+3. **One mistyped character is permanent.** Raw 56-character `G…` public keys give you zero confirmation of who you’re actually paying before funds leave.
+4. **AI payments are unsafe and merchant checkout is too heavy.** Giving raw wallet keys to an LLM turns a sneaky invoice into a drained account, and a neighborhood shop shouldn’t need a developer just to list products or print a counter QR code.
 
 ---
 
@@ -33,9 +33,11 @@ Stellar already settles in ~5 seconds, has native Circle USDC, built-in DEX swap
 
 | Who | What they can do |
 | --- | --- |
-| **A person** | Sign in with Email or Google (or connect Freighter) and get a non-custodial Stellar Mainnet wallet with **`0.0000 XLM`** needed. **Deposit** via Nigerian bank transfer (from **$1**), Mobile Money in Ghana, Tanzania, or Rwanda, or **1-hop crypto from 8 networks** (Base, Arbitrum, BNB Chain, TRON, Polygon, Solana, Optimism) straight into Stellar USDC. **Send** to `@tag*nogah.xyz`, email, or `G…` with on-chain payee verification. **Withdraw** straight to **367 Nigerian banks** with live NUBAN name lookup and zero XLM gas. |
-| **A business** | Spin up a storefront at `/shops` with product photos, a printable **SEP-7 Counter QR Till**, and a 2-line `/checkout.js` embed. Customers open `/pay/[slug]` and pay by **Bank & MoMo**, **Stellar Wallet**, or **Any Chain** — no account required. |
-| **An AI agent** | Chat in plain English at `/ai` (*"What's today's live rate?"*, *"Deposit ₦16,000"*, *"Withdraw to a Nigerian bank"*, or attach an invoice photo/PDF with hidden-text prompt-injection checks), backed by Soroban spend limits. External agents can also pay Nigerian bank accounts over **HTTP 402 (`x402` v2)** at `/api/x402/pay` with no sign-up. |
+| **A person** | Sign in with Email or Google (or connect Freighter) and get a self-custodial Stellar Mainnet wallet with **`0.0000 XLM`** needed. **Deposit** from **Base, Arbitrum, BNB Chain, TRON, Polygon, Solana, or Optimism** in one hop straight into Stellar Circle USDC — or fund via Nigerian bank transfer (from **$1**) and Mobile Money in Ghana, Tanzania, or Rwanda. **Send** to `@tag*nogah.xyz`, email, or `G…` with on-chain payee verification. **Withdraw** straight to **367 Nigerian banks** with live NUBAN name verification and zero XLM gas. |
+| **A business** | Open a storefront at `/shops` with product photos, a printable **SEP-7 Counter QR Till**, and a 2-line `/checkout.js` widget. Customers check out at `/pay/[slug]` with **Bank & MoMo**, **Stellar Wallet**, or **Any Chain** — no account required. |
+| **An AI agent** | Pay in plain English at `/ai` (*"What's today's live rate?"*, *"Deposit ₦16,000"*, *"Withdraw to a Nigerian bank"*, or drop in an invoice photo/PDF with hidden-text prompt-injection checks), bounded by Soroban spend policies. External agents can also pay Nigerian bank accounts over **HTTP 402 (`x402` v2)** at `/api/x402/pay` with no sign-up. |
+
+Every Nigerian bank withdrawal verifies the **real account holder’s name via NUBAN** before anything moves, and every Stellar transfer resolves human-readable handles through our Mainnet **`PayeeRegistry`** contract.
 
 ---
 
@@ -43,44 +45,44 @@ Stellar already settles in ~5 seconds, has native Circle USDC, built-in DEX swap
 
 | Stellar piece | Where Nogah uses it | Code |
 | --- | --- | --- |
-| **CAP-33 Sponsored Reserves** | Activates new Stellar Mainnet accounts with `startingBalance: "0"` and adds the Circle USDC trustline in one atomic tx — users hold `0.0000 XLM` and Nogah can never touch their funds | `web/src/app/api/stellar/activate/route.ts` |
-| **CAP-15 Fee-Bump Transactions** | Pays the gas on outbound USDC/XLM withdrawals and transfers, with strict operation allowlists, fee caps, and rate limits | `web/src/app/api/stellar/sponsor/route.ts` |
-| **Soroban `PayeeRegistry` (Rust / SDK 27)** | Live on **Mainnet & Testnet** — stores verified `@handle` payees on-chain so users see who they’re paying before signing | `contracts/payee-registry/src/lib.rs` |
-| **Soroban `SpendPolicyVault` (Rust / SDK 27)** | Live on **Testnet** (11/11 Rust unit tests) — enforces per-tx caps (`Error #11`), 24h caps (`Error #12`), verified-payee checks (`Error #15`), 60-min escrow, and atomic split-pay | `contracts/spend-policy-vault/src/lib.rs` |
-| **SEP-1 & SEP-2 Federation** | Serves `/.well-known/stellar.toml` and `/api/federation` to resolve `@handle*nogah.xyz` into verified `G…` addresses | `web/src/app/api/federation/route.ts` |
-| **1-Hop Any-Chain → Stellar USDC** | Routes USDC/USDT from Base, Arbitrum, BNB Chain, TRON, Polygon, Solana, and Optimism straight into Stellar Mainnet Circle USDC via 1Click intents, checking the recipient’s Horizon trustline first | `web/src/app/api/stellar/multichain-deposit/route.ts`, `web/src/lib/multichain-rails.ts` |
-| **Cross-Chain `x402` v2** | Implements `HTTP 402` agent payouts (`exact` + `near-intents` `upfront`) with RFC 8785 JCS replay protection | `web/src/app/api/x402/pay/route.ts` |
+| **CAP-33 Sponsored Reserves** | Activates new Stellar Mainnet wallets with `startingBalance: "0"` and opens the Circle USDC trustline in one atomic transaction — users hold `0.0000 XLM` and Nogah can never touch their funds | `web/src/app/api/stellar/activate/route.ts` |
+| **CAP-15 Fee-Bump Transactions** | Sponsors gas on outbound USDC/XLM withdrawals and transfers, locked down by operation allowlists, fee caps, and rate limits | `web/src/app/api/stellar/sponsor/route.ts` |
+| **Soroban `PayeeRegistry` (Rust / SDK 27)** | Live on **Mainnet & Testnet** — stores verified `@handle` payees on-chain for Confirmation of Payee before signing | `contracts/payee-registry/src/lib.rs` |
+| **Soroban `SpendPolicyVault` (Rust / SDK 27)** | Live on **Testnet** (11/11 Rust unit tests) — enforces per-tx caps (`Error #11`), 24h caps (`Error #12`), verified-payee checks (`Error #15`), 60-min buyer escrow, and atomic split-pay | `contracts/spend-policy-vault/src/lib.rs` |
+| **SEP-1 & SEP-2 Federation** | Serves `/.well-known/stellar.toml` and `/api/federation` so anyone can pay `name*nogah.xyz` instead of copying 56-character keys | `web/src/app/api/federation/route.ts` |
+| **1-Hop Any-Chain → Stellar USDC** | Quotes and settles USDC/USDT from **Base, Arbitrum, BNB Chain, TRON, Polygon, Solana, and Optimism** directly into Stellar Mainnet Circle USDC via 1Click intents, verifying the Horizon USDC trustline first | `web/src/app/api/stellar/multichain-deposit/route.ts`, `web/src/lib/multichain-rails.ts` |
+| **Cross-Chain `x402` v2** | Answers `402 Payment Required` at `/api/x402/pay` (`exact` + `near-intents` `upfront`) with RFC 8785 JCS replay protection | `web/src/app/api/x402/pay/route.ts` |
 
 ---
 
 ## See it working
 
-### 1. Check live endpoints from your terminal (no login needed)
+### 1. Test live Mainnet endpoints in 5 seconds (no login needed)
 
 ```bash
-# SEP-2 Federation resolution
+# Resolve a SEP-2 handle
 curl -s "https://nogah.xyz/api/federation?q=kola_shop*nogah.xyz&type=name"
 
-# CAP-33 Mainnet zero-XLM sponsorship status
+# Check CAP-33 Mainnet zero-XLM sponsorship
 curl -s "https://nogah.xyz/api/stellar/activate?network=mainnet"
 
-# Live x402 agent discovery
+# Inspect live x402 agent discovery
 curl -s "https://nogah.xyz/api/x402/supported"
 
-# Live Switch NGN <-> Stellar USDC exchange rate
+# Fetch a live NGN <-> Stellar USDC quote
 curl -s "https://nogah.xyz/api/switch/quote?direction=onramp&country=NG&asset=USDC&amount=16000"
 ```
 
-### 2. Try the live app at [https://nogah.xyz](https://nogah.xyz)
+### 2. Walk through the live app at [https://nogah.xyz](https://nogah.xyz)
 
-| Do this | See this |
+| Do this | What you’ll see |
 | --- | --- |
-| Open `/app` and sign in with Email or Google | Non-custodial Stellar Mainnet wallet created automatically (`0.0000 XLM` needed, CAP-33 sponsored Circle USDC trustline, disposable temp-mail domains blocked). |
-| Go to **Deposit → Crypto (Any Chain)**, pick **Base · USDC**, type `$2`, click **Get Base (USDC) deposit address** | One-time Base deposit address, scannable QR code, exact Stellar Mainnet USDC quote (`≈ 1.99 USDC`), and a live ticking 30-minute countdown. |
-| Go to **Deposit → Bank & Mobile Money** | Live Switch rates across Nigeria (Bank), Ghana (MTN MoMo), Tanzania (Airtel Money), and Rwanda (MTN MoMo). |
-| Open `/pay/kola-provisions`, add items, click **Checkout with Nogah** | Guest checkout supporting **Bank & MoMo**, **Stellar Wallet**, and **Any Chain** with no account needed. |
-| Open `/ai` (**Ask Nogah**) | Ask *"What's today's live rate?"*, *"Deposit ₦16,000"*, or attach an invoice photo/PDF. |
-| Open `/proof` | Every Mainnet and Testnet contract ID and transaction hash linked directly to Stellar.Expert. |
+| Open `/app` and sign in with Email or Google | Self-custodial Stellar Mainnet wallet created automatically (`0.0000 XLM` needed, CAP-33 sponsored USDC trustline, disposable temp-mail domains blocked). |
+| Open **Deposit → Crypto (Any Chain)**, choose **Base · USDC**, enter `$2`, click **Get Base (USDC) deposit address** | One-time Base deposit address, scannable QR code, live Stellar Mainnet USDC quote (`≈ 1.99 USDC`), and a ticking 30-minute countdown. |
+| Open **Deposit → Bank & Mobile Money** | Live bank transfer and Mobile Money quotes across Nigeria, Ghana, Tanzania, and Rwanda. |
+| Open `/pay/kola-provisions`, add items, click **Checkout with Nogah** | Clean guest checkout supporting **Bank & MoMo**, **Stellar Wallet**, and **Any Chain** with zero signup. |
+| Open `/ai` (**Ask Nogah**) | Click *"What's today's live rate?"* or *"Deposit ₦16,000"*, or attach an invoice photo/PDF. |
+| Open `/proof` | Every verified Mainnet and Testnet contract ID and transaction hash linked directly to Stellar.Expert. |
 
 ---
 
@@ -118,8 +120,8 @@ curl -s "https://nogah.xyz/api/switch/quote?direction=onramp&country=NG&asset=US
 
 ## What is real, and what is not yet
 
-- **Live on Stellar Mainnet (`https://nogah.xyz`):** Privy Ed25519 Stellar wallets + Freighter, CAP-33 zero-XLM account & Circle USDC trustline sponsorship, CAP-15 gasless withdrawals, live Nigerian bank deposits (from `$1`) & 367-bank NUBAN payouts, live Ghana / Tanzania / Rwanda Mobile Money rails, 1-hop Any-Chain crypto deposits & checkout (8 rails via 1Click), Mainnet `PayeeRegistry` (`CAGW…NZQK`), SEP-2 federation, storefronts with photo uploads, and disposable-email / sponsor-wallet abuse guards.
-- **Live on Stellar Testnet (not on Mainnet yet):** `SpendPolicyVault` (`CDFE…XQWZ` — AI spend caps, 60-min escrow, atomic split-pay) passes 11/11 Rust unit tests and runs live on Testnet; ready for guarded Mainnet deploy via `CONFIRM_MAINNET=YES ./scripts/deploy-mainnet.sh`.
+- **Live on Stellar Mainnet (`https://nogah.xyz`):** Self-custodial Privy Ed25519 Stellar wallets + Freighter, CAP-33 zero-XLM account & Circle USDC trustline sponsorship, CAP-15 gasless withdrawals, live Nigerian bank deposits (from `$1`) & 367-bank NUBAN payouts, live Ghana / Tanzania / Rwanda Mobile Money rails, 1-hop Any-Chain crypto deposits & checkout (Base, Arbitrum, BNB Chain, TRON, Polygon, Solana, Optimism → Stellar USDC), Mainnet `PayeeRegistry` (`CAGW…NZQK`), SEP-2 federation, storefronts with photo uploads, and disposable-email / sponsor-wallet abuse guards.
+- **Live on Stellar Testnet (not on Mainnet yet):** `SpendPolicyVault` (`CDFE…XQWZ` — AI spend caps, 60-min buyer escrow, atomic split-pay) passes 11/11 Rust unit tests and runs live on Testnet; ready for guarded Mainnet deploy via `CONFIRM_MAINNET=YES ./scripts/deploy-mainnet.sh`.
 - **Provider limits:** TRON USDT via 1Click currently carries a `$100` temporary minimum set by the provider; Base, Arbitrum, BNB Chain, Polygon, Solana, and Optimism start at `$2`.
 - **A hackathon pilot, not audited.** Fiat payouts move through our licensed African payment partner (Switch).
 
