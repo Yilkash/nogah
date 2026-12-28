@@ -746,19 +746,8 @@ export default function AiGuardPage() {
             ))}
           </div>
 
-          {/* Subtle On-Chain Limits + Recent Chats + x402 Footer Caption */}
+          {/* Subtle Recent Chats + x402 Footer Caption */}
           <div className="mt-8 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs">
-            <button
-              type="button"
-              onClick={() => setLimitsModalOpen(true)}
-              className="inline-flex items-center gap-1.5 transition-colors hover:underline cursor-pointer"
-              style={{ color: 'var(--color-muted)' }}
-            >
-              <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-              <span>
-                On-chain limits: {maxPerTx}/tx · {dailyCap}/day
-              </span>
-            </button>
             {threads.length > 0 ? historyDropdown : null}
             <button
               type="button"
