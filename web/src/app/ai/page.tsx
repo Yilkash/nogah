@@ -97,9 +97,9 @@ interface X402ChallengeState {
 const THREADS_STORAGE_KEY = 'nogah.ask.threads.v2';
 
 const SUGGESTION_ITEMS = [
-  { label: "What's today's live rate?", icon: TrendingUp },
-  { label: 'Deposit ₦16,000', icon: ArrowDownLeft },
-  { label: 'Withdraw to a Nigerian bank', icon: ArrowUpRight },
+  { label: 'Live rate', prompt: "What's today's live rate?", icon: TrendingUp },
+  { label: 'Deposit ₦16,000', prompt: 'Deposit ₦16,000', icon: ArrowDownLeft },
+  { label: 'Withdraw to bank', prompt: 'Withdraw to a Nigerian bank', icon: ArrowUpRight },
 ] as const;
 
 const X402_ORIGIN_OPTIONS = [
@@ -730,17 +730,21 @@ export default function AiGuardPage() {
           {/* Floating Pill Composer */}
           <div className="mt-6 w-full max-w-[580px]">{composerElement}</div>
 
-          {/* Clean Minimal Suggestion Rows (ChatGPT-style quiet list) */}
-          <div className="mt-4 flex w-full max-w-[580px] flex-col items-start gap-1 px-1">
-            {SUGGESTION_ITEMS.map(({ label, icon: Icon }) => (
+          {/* Single Airy Row of Crisp Clickable Action Pills */}
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+            {SUGGESTION_ITEMS.map(({ label, prompt, icon: Icon }) => (
               <button
                 key={label}
                 type="button"
-                onClick={() => void handleSend(label)}
-                className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[13.5px] font-normal transition-colors hover:bg-[#eef1f5] cursor-pointer"
-                style={{ color: 'var(--color-ink-2)' }}
+                onClick={() => void handleSend(prompt)}
+                className="inline-flex items-center gap-2 rounded-full border bg-white px-4 py-2 text-xs font-medium transition-colors hover:border-[#cbd5e1] hover:bg-[#f2f4f7] cursor-pointer"
+                style={{
+                  borderColor: 'var(--color-rule)',
+                  color: 'var(--color-ink)',
+                  boxShadow: '0 1px 2px rgba(15, 23, 42, 0.04)',
+                }}
               >
-                <Icon className="h-4 w-4 shrink-0" style={{ color: 'var(--color-muted)' }} />
+                <Icon className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--color-muted)' }} />
                 <span>{label}</span>
               </button>
             ))}
