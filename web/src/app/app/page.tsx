@@ -2472,16 +2472,7 @@ function WalletAppInner() {
       {tab === 'send' ? (
         <section className="coral-stock mt-4 overflow-hidden">
           <form onSubmit={(e) => void handleSendSubmit(e)}>
-            <div className="p-5 sm:p-6 space-y-4">
-              <div>
-                <h2 className="font-display text-lg font-semibold" style={{ color: 'var(--color-ink)' }}>
-                  Send money
-                </h2>
-                <p className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
-                  Send USDC or XLM to any person (email, @tag, or Stellar wallet) or verified shop.
-                </p>
-              </div>
-
+            <div className="p-6 sm:p-7 space-y-5">
               {/* Recipient + Confirmation of Payee */}
               <div>
                 <label
@@ -2600,7 +2591,19 @@ function WalletAppInner() {
                     className="fig w-full min-w-0 bg-transparent text-2xl font-bold focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                     style={{ color: 'var(--color-ink)' }}
                   />
-                  <div className="coral-groove shrink-0" role="group" aria-label="Send asset">
+                  <div
+                    className="coral-groove coral-groove-sliding shrink-0"
+                    role="group"
+                    aria-label="Send asset"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="coral-groove-thumb"
+                      style={{
+                        width: 'calc(50% - 4px)',
+                        transform: sendAsset === 'XLM' ? 'translateX(100%)' : 'translateX(0%)',
+                      }}
+                    />
                     {(
                       [
                         { id: 'USDC' as const, label: 'USDC' },
@@ -2616,7 +2619,7 @@ function WalletAppInner() {
                           setSendFeedback(null);
                         }}
                         className="coral-groove-item"
-                        style={{ minHeight: 26, padding: '0 10px', fontSize: '0.72rem' }}
+                        style={{ minHeight: 30, minWidth: 56, padding: '0 12px', fontSize: '0.75rem' }}
                       >
                         {opt.label}
                       </button>
@@ -2934,41 +2937,7 @@ function WalletAppInner() {
             </div>
           ) : (
             <form onSubmit={(e) => void handleWithdrawSubmit(e)}>
-              <div className="p-5 sm:p-6 space-y-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <h2 className="font-display text-lg font-semibold" style={{ color: 'var(--color-ink)' }}>
-                      Withdraw to {banks.length > 0 ? `${banks.length}` : '360+'} Nigerian banks
-                    </h2>
-                    <p className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
-                      Send USDC or XLM straight to your verified Nigerian bank account.
-                    </p>
-                  </div>
-                  <div className="coral-groove" role="group" aria-label="Withdraw asset">
-                    {(
-                      [
-                        { id: 'USDC' as const, label: 'USDC' },
-                        { id: 'XLM' as const, label: 'XLM' },
-                      ]
-                    ).map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        data-active={wdAsset === opt.id}
-                        onClick={() => {
-                          setWdAsset(opt.id);
-                          setWdError(null);
-                          setWdAmount(opt.id === 'USDC' ? '10' : '50');
-                        }}
-                        className="coral-groove-item"
-                        style={{ minHeight: 28, padding: '0 12px', fontSize: '0.75rem' }}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
+              <div className="p-6 sm:p-7 space-y-5">
                 {!canSignMainnet ? (
                   <div
                     className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs"
@@ -3028,12 +2997,41 @@ function WalletAppInner() {
                       className="fig w-full min-w-0 bg-transparent text-2xl font-bold focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                       style={{ color: 'var(--color-ink)' }}
                     />
-                    <span
-                      className="fig shrink-0 rounded-lg px-2.5 py-1 text-xs font-semibold"
-                      style={{ background: 'var(--color-paper-2)', color: 'var(--color-ink-2)' }}
+                    <div
+                      className="coral-groove coral-groove-sliding shrink-0"
+                      role="group"
+                      aria-label="Withdraw asset"
                     >
-                      {wdAsset}
-                    </span>
+                      <span
+                        aria-hidden="true"
+                        className="coral-groove-thumb"
+                        style={{
+                          width: 'calc(50% - 4px)',
+                          transform: wdAsset === 'XLM' ? 'translateX(100%)' : 'translateX(0%)',
+                        }}
+                      />
+                      {(
+                        [
+                          { id: 'USDC' as const, label: 'USDC' },
+                          { id: 'XLM' as const, label: 'XLM' },
+                        ]
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          data-active={wdAsset === opt.id}
+                          onClick={() => {
+                            setWdAsset(opt.id);
+                            setWdError(null);
+                            setWdAmount(opt.id === 'USDC' ? '10' : '50');
+                          }}
+                          className="coral-groove-item"
+                          style={{ minHeight: 30, minWidth: 56, padding: '0 12px', fontSize: '0.75rem' }}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                   {wdExceedsBalance ? (
                     <p className="mt-1.5 text-xs" style={{ color: 'var(--color-paid)' }}>

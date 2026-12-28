@@ -93,15 +93,10 @@ interface X402ChallengeState {
 
 const THREADS_STORAGE_KEY = 'nogah.ask.threads.v2';
 
-const SUGGESTION_ROW_1 = [
-  'What can you do?',
+const SUGGESTION_PILLS = [
   "What's today's live rate?",
   'Deposit ₦16,000',
-];
-
-const SUGGESTION_ROW_2 = [
-  'Pay 8 XLM to @kola_shop',
-  'Withdraw to a Nigerian bank',
+  'Withdraw to a bank',
 ];
 
 const X402_ORIGIN_OPTIONS = [
@@ -733,48 +728,29 @@ export default function AiGuardPage() {
           </p>
 
           {/* Floating Pill Composer */}
-          <div className="mt-7 w-full max-w-[580px]">{composerElement}</div>
+          <div className="mt-8 w-full max-w-[580px]">{composerElement}</div>
 
-          {/* Clean Two-Row Floating Suggestion Pills */}
-          <div className="mt-5 flex flex-col items-center gap-2.5">
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              {SUGGESTION_ROW_1.map((label) => (
-                <button
-                  key={label}
-                  type="button"
-                  onClick={() => void handleSend(label)}
-                  className="rounded-full border bg-white px-4 py-2 text-xs font-medium transition-colors hover:bg-[#f2f4f7] cursor-pointer"
-                  style={{
-                    borderColor: 'var(--color-rule)',
-                    color: 'var(--color-ink-2)',
-                    boxShadow: '0 1px 2px rgba(15, 23, 42, 0.03)',
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              {SUGGESTION_ROW_2.map((label) => (
-                <button
-                  key={label}
-                  type="button"
-                  onClick={() => void handleSend(label)}
-                  className="rounded-full border bg-white px-4 py-2 text-xs font-medium transition-colors hover:bg-[#f2f4f7] cursor-pointer"
-                  style={{
-                    borderColor: 'var(--color-rule)',
-                    color: 'var(--color-ink-2)',
-                    boxShadow: '0 1px 2px rgba(15, 23, 42, 0.03)',
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+          {/* Single Airy Row of Quick-Start Pills */}
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+            {SUGGESTION_PILLS.map((label) => (
+              <button
+                key={label}
+                type="button"
+                onClick={() => void handleSend(label)}
+                className="rounded-full border bg-white px-4 py-2 text-xs font-medium transition-colors hover:bg-[#f2f4f7] cursor-pointer"
+                style={{
+                  borderColor: 'var(--color-rule)',
+                  color: 'var(--color-ink-2)',
+                  boxShadow: '0 1px 2px rgba(15, 23, 42, 0.03)',
+                }}
+              >
+                {label}
+              </button>
+            ))}
           </div>
 
           {/* Subtle On-Chain Limits + Recent Chats + x402 Footer Caption */}
-          <div className="mt-7 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs">
+          <div className="mt-9 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs">
             <button
               type="button"
               onClick={() => setLimitsModalOpen(true)}
