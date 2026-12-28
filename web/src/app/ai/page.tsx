@@ -2,10 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowDownLeft,
   ArrowRight,
   ArrowUp,
-  ArrowUpRight,
   Check,
   ChevronDown,
   Copy,
@@ -16,7 +14,6 @@ import {
   SlidersHorizontal,
   SquarePen,
   Trash2,
-  TrendingUp,
   X,
 } from 'lucide-react';
 import { useStellarWallet } from '@/components/stellar-wallet-provider';
@@ -97,9 +94,9 @@ interface X402ChallengeState {
 const THREADS_STORAGE_KEY = 'nogah.ask.threads.v2';
 
 const SUGGESTION_ITEMS = [
-  { label: 'Live rate', prompt: "What's today's live rate?", icon: TrendingUp },
-  { label: 'Deposit ₦16,000', prompt: 'Deposit ₦16,000', icon: ArrowDownLeft },
-  { label: 'Withdraw to bank', prompt: 'Withdraw to a Nigerian bank', icon: ArrowUpRight },
+  "What's today's live rate?",
+  'Deposit ₦16,000',
+  'Withdraw to a Nigerian bank',
 ] as const;
 
 const X402_ORIGIN_OPTIONS = [
@@ -730,22 +727,21 @@ export default function AiGuardPage() {
           {/* Floating Pill Composer */}
           <div className="mt-6 w-full max-w-[580px]">{composerElement}</div>
 
-          {/* Single Airy Row of Crisp Clickable Action Pills */}
+          {/* Clean Round Floating Suggestion Pills */}
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
-            {SUGGESTION_ITEMS.map(({ label, prompt, icon: Icon }) => (
+            {SUGGESTION_ITEMS.map((label) => (
               <button
                 key={label}
                 type="button"
-                onClick={() => void handleSend(prompt)}
-                className="inline-flex items-center gap-2 rounded-full border bg-white px-4 py-2 text-xs font-medium transition-colors hover:border-[#cbd5e1] hover:bg-[#f2f4f7] cursor-pointer"
+                onClick={() => void handleSend(label)}
+                className="rounded-full border bg-white px-4 py-2 text-xs font-medium transition-colors hover:bg-[#f2f4f7] cursor-pointer"
                 style={{
                   borderColor: 'var(--color-rule)',
-                  color: 'var(--color-ink)',
-                  boxShadow: '0 1px 2px rgba(15, 23, 42, 0.04)',
+                  color: 'var(--color-ink-2)',
+                  boxShadow: '0 1px 2px rgba(15, 23, 42, 0.03)',
                 }}
               >
-                <Icon className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--color-muted)' }} />
-                <span>{label}</span>
+                {label}
               </button>
             ))}
           </div>
