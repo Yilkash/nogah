@@ -1200,10 +1200,10 @@ function WalletAppInner() {
       : tab === 'send'
         ? { title: 'Send & Pay', sub: '' }
         : tab === 'withdraw'
-          ? { title: 'Withdraw', sub: '1-click payouts from Stellar straight to Nigerian banks.' }
+          ? { title: 'Withdraw', sub: '' }
           : tab === 'settings'
             ? { title: 'Settings', sub: 'Manage your Nogah tag, wallet recovery key, and preferences.' }
-            : { title: 'Deposit', sub: 'Fund your account via African bank transfer or Mobile Money.' };
+            : { title: 'Deposit', sub: '' };
 
   const totalUsdValue = address ? usdcBalanceNum + xlmBalanceNum * liveXlmUsd : 0;
   const formattedHeroBalance = hideBalances
