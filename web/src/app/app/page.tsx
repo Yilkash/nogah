@@ -3006,18 +3006,35 @@ function WalletAppInner() {
                       You withdraw
                     </label>
                     {address ? (
-                      <button
-                        type="button"
-                        onClick={() => activeWdBalance > 0 && setWdAmount(String(activeWdBalance))}
-                        className="fig text-xs font-medium hover:underline"
-                        style={{ color: 'var(--color-accent)' }}
-                      >
-                        Available: {wdAsset === 'USDC' ? `$${balances.usdc} USDC` : `${spendableXlm} XLM`}
-                        {activeWdBalance > 0 ? ' · Use max' : ''}
-                      </button>
+                      <div className="flex items-center gap-2 text-xs">
+                        <span className="fig" style={{ color: 'var(--color-muted)' }}>
+                          Available: {wdAsset === 'USDC' ? `$${balances.usdc} USDC` : `${spendableXlm} XLM`}
+                        </span>
+                        {activeWdBalance > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => setWdAmount(String(activeWdBalance))}
+                            className="rounded-full border px-2 py-0.5 text-[11px] font-semibold transition-colors hover:bg-[#e7ebf0] cursor-pointer"
+                            style={{
+                              background: 'var(--color-paper-2)',
+                              borderColor: 'var(--color-rule)',
+                              color: 'var(--color-ink)',
+                            }}
+                          >
+                            Max
+                          </button>
+                        ) : null}
+                      </div>
                     ) : null}
                   </div>
-                  <div className="nogah-amount-well mt-1.5">
+                  <div
+                    className="nogah-amount-well mt-2"
+                    style={
+                      wdExceedsBalance
+                        ? { borderColor: '#fca5a5', background: '#fffafa' }
+                        : undefined
+                    }
+                  >
                     <input
                       id="wd-amount"
                       type="number"
@@ -3068,25 +3085,67 @@ function WalletAppInner() {
                     </div>
                   </div>
                   {wdExceedsBalance ? (
-                    <p className="mt-1.5 text-xs" style={{ color: 'var(--color-paid)' }}>
-                      Exceeds your Mainnet {wdAsset} balance ({activeWdBalance} {wdAsset} spendable).
-                    </p>
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="fig font-medium" style={{ color: '#b91c1c' }}>
+                        Insufficient {wdAsset} balance ({activeWdBalance} {wdAsset} spendable).
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setTab('deposit')}
+                        className="inline-flex items-center gap-1 font-semibold hover:underline cursor-pointer"
+                        style={{ color: 'var(--color-ink)' }}
+                      >
+                        <span>Deposit funds</span>
+                        <ArrowRight className="h-3 w-3" />
+                      </button>
+                    </div>
                   ) : wdBelowMinUsd ? (
-                    <p className="mt-1.5 text-xs" style={{ color: 'var(--color-paid)' }}>
+                    <p className="mt-2 text-xs" style={{ color: '#b91c1c' }}>
                       Minimum Nigerian bank payout is roughly $1.05 equivalent after routing fees.
                     </p>
                   ) : null}
+                  <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                    {(wdAsset === 'USDC' ? ['5', '10', '25', '50'] : ['50', '100', '250', '500']).map((val) => {
+                      const active = wdAmount === val;
+                      return (
+                        <button
+                          key={val}
+                          type="button"
+                          onClick={() => {
+                            setWdAmount(val);
+                            setWdError(null);
+                          }}
+                          className="fig rounded-full border px-3.5 py-1 text-xs font-semibold transition-colors cursor-pointer"
+                          style={
+                            active
+                              ? {
+                                  background: 'var(--color-cta)',
+                                  borderColor: 'var(--color-cta-edge)',
+                                  color: 'var(--color-cta-ink)',
+                                }
+                              : {
+                                  background: 'var(--color-cotton)',
+                                  borderColor: 'var(--color-rule)',
+                                  color: 'var(--color-ink-2)',
+                                }
+                          }
+                        >
+                          {wdAsset === 'USDC' ? `$${val}` : `${val} XLM`}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
                 {/* Searchable Bank Combobox + 10-digit NUBAN */}
-                <div className="grid gap-3.5 sm:grid-cols-2">
+                <div className="grid gap-4 sm:grid-cols-2">
                   <div ref={bankBoxRef} className="relative">
                     <label
                       htmlFor="wd-bank-search"
                       className="block text-xs font-medium"
                       style={{ color: 'var(--color-ink-2)' }}
                     >
-                      Nigerian bank {banksLive ? `(${banks.length} live)` : ''}
+                      Bank
                     </label>
                     <div
                       className="mt-1.5 flex items-center gap-2 rounded-xl border px-3.5"
