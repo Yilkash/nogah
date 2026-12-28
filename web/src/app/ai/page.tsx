@@ -2,8 +2,10 @@
 
 import { useEffect, useRef, useState } from 'react';
 import {
+  ArrowDownLeft,
   ArrowRight,
   ArrowUp,
+  ArrowUpRight,
   Check,
   ChevronDown,
   Copy,
@@ -14,6 +16,7 @@ import {
   SlidersHorizontal,
   SquarePen,
   Trash2,
+  TrendingUp,
   X,
 } from 'lucide-react';
 import { useStellarWallet } from '@/components/stellar-wallet-provider';
@@ -93,11 +96,11 @@ interface X402ChallengeState {
 
 const THREADS_STORAGE_KEY = 'nogah.ask.threads.v2';
 
-const SUGGESTION_PILLS = [
-  "What's today's live rate?",
-  'Deposit ₦16,000',
-  'Withdraw to a bank',
-];
+const SUGGESTION_ITEMS = [
+  { label: "What's today's live rate?", icon: TrendingUp },
+  { label: 'Deposit ₦16,000', icon: ArrowDownLeft },
+  { label: 'Withdraw to a Nigerian bank', icon: ArrowUpRight },
+] as const;
 
 const X402_ORIGIN_OPTIONS = [
   { id: 'stellar-xlm', label: 'Stellar XLM (MEMO)', sampleRefund: 'GBNYBOHANBEPFPXCPK2WDP4I6BV5XHIS5XNAQDCMRMO72B52V4MYJSED' },
@@ -715,42 +718,36 @@ export default function AiGuardPage() {
       }
     >
       {!hasMessages ? (
-        /* EMPTY STATE — Serene Centered 10kobo + Ask Nogah Conversational Composer */
-        <div className="mx-auto flex w-full max-w-[640px] flex-1 flex-col items-center justify-center px-5 py-8 text-center">
+        /* EMPTY STATE — Optical-Center Calm Conversational Composer */
+        <div className="mx-auto flex w-full max-w-[620px] flex-1 flex-col items-center justify-center px-5 pt-6 pb-24 sm:pb-32 text-center">
           <h1
-            className="font-display text-[28px] sm:text-[32px] font-semibold tracking-[-0.025em]"
+            className="font-display text-[26px] sm:text-[30px] font-semibold tracking-[-0.025em]"
             style={{ color: 'var(--color-ink)' }}
           >
             What would you like to do?
           </h1>
-          <p className="mt-2 text-sm" style={{ color: 'var(--color-muted)' }}>
-            Type it the way you would say it, or attach an invoice photo or PDF.
-          </p>
 
           {/* Floating Pill Composer */}
-          <div className="mt-8 w-full max-w-[580px]">{composerElement}</div>
+          <div className="mt-6 w-full max-w-[580px]">{composerElement}</div>
 
-          {/* Single Airy Row of Quick-Start Pills */}
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
-            {SUGGESTION_PILLS.map((label) => (
+          {/* Clean Minimal Suggestion Rows (ChatGPT-style quiet list) */}
+          <div className="mt-4 flex w-full max-w-[580px] flex-col items-start gap-1 px-1">
+            {SUGGESTION_ITEMS.map(({ label, icon: Icon }) => (
               <button
                 key={label}
                 type="button"
                 onClick={() => void handleSend(label)}
-                className="rounded-full border bg-white px-4 py-2 text-xs font-medium transition-colors hover:bg-[#f2f4f7] cursor-pointer"
-                style={{
-                  borderColor: 'var(--color-rule)',
-                  color: 'var(--color-ink-2)',
-                  boxShadow: '0 1px 2px rgba(15, 23, 42, 0.03)',
-                }}
+                className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[13.5px] font-normal transition-colors hover:bg-[#eef1f5] cursor-pointer"
+                style={{ color: 'var(--color-ink-2)' }}
               >
-                {label}
+                <Icon className="h-4 w-4 shrink-0" style={{ color: 'var(--color-muted)' }} />
+                <span>{label}</span>
               </button>
             ))}
           </div>
 
           {/* Subtle On-Chain Limits + Recent Chats + x402 Footer Caption */}
-          <div className="mt-9 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs">
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs">
             <button
               type="button"
               onClick={() => setLimitsModalOpen(true)}
