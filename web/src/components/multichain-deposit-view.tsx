@@ -352,7 +352,7 @@ export function MultichainDepositView({
           remSec <= 0
             ? 'Expired'
             : h > 0
-              ? `Valid ${h}h ${pad(m)}m`
+              ? `Expires ${h}:${pad(m)}:${pad(s)}`
               : `Expires ${pad(m)}:${pad(s)}`;
       }
     }

@@ -188,12 +188,20 @@ async function createDirectStellarQuote(params: {
     throw new Error('Could not generate a one-time deposit address. Please try again.');
   }
 
+  // Cap UI countdown window at 30 minutes (1Click's q.deadline can be 72h+ for address TTL)
+  const thirtyMinMs = Date.now() + 30 * 60 * 1000;
+  const providerDeadlineMs = q.deadline ? Date.parse(q.deadline) : NaN;
+  const effectiveDeadlineMs =
+    Number.isFinite(providerDeadlineMs) && providerDeadlineMs > Date.now()
+      ? Math.min(providerDeadlineMs, thirtyMinMs)
+      : thirtyMinMs;
+
   return {
     depositAddress: q.depositAddress,
     amountInFormatted: q.amountInFormatted || params.amount.toFixed(2),
     amountOutFormatted: q.amountOutFormatted || params.amount.toFixed(2),
     timeEstimate: Number(q.timeEstimate) || 35,
-    deadline: q.deadline || deadline,
+    deadline: new Date(effectiveDeadlineMs).toISOString(),
   };
 }
 
