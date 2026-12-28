@@ -1,8 +1,8 @@
 # Nogah
 
-**Deposit from any chain or local bank. Spend in Naira. Zero XLM needed.**
+**Money from any chain. Straight to Stellar. Out to any Nigerian bank.**
 
-Nogah lets people, shops, and AI agents move between African bank/Mobile Money rails, 8 major crypto networks, and **native Circle USDC on Stellar Mainnet** — without bridging and without ever needing to buy XLM first. Sign in with Email or Google and you get a non-custodial Stellar Mainnet wallet whose account reserve and USDC trustline are sponsored natively (**CAP-33**), with gasless withdrawals (**CAP-15**).
+Nogah turns **Stellar Mainnet** into an everyday payment account for people, shops, and AI agents. Deposit USDC or USDT straight from **Base, Arbitrum, BNB Chain, TRON, Polygon, Solana, or Optimism** — or fund via Nigerian bank transfers and Mobile Money across Ghana, Tanzania, and Rwanda — and it lands directly as native **Circle USDC on Stellar Mainnet**, with zero manual bridging. Sign in with Email or Google to get a self-custodial Stellar wallet that activates and withdraws to **367 Nigerian banks** while holding **`0.0000 XLM`**, powered natively by Stellar **CAP-33** and **CAP-15**.
 
 | | |
 | --- | --- |
