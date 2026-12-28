@@ -597,8 +597,8 @@ export function MultichainDepositView({
             options={STELLAR_MULTICHAIN_RAILS.map((r) => ({
               value: r.id,
               badge: r.badge,
-              label: `${r.chain} · ${r.token}`,
-              sublabel: `${r.networkLabel} · ${r.etaLabel} · Min $${r.minUsd}`,
+              label: r.chain,
+              sublabel: `${r.networkLabel} · ${r.etaLabel}`,
               rightTag: r.token,
             }))}
           />

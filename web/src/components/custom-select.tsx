@@ -196,8 +196,10 @@ export function CustomSelect({
         <div className={`flex min-w-0 flex-1 items-center ${pill ? 'gap-2' : 'gap-3'}`}>
           {selected?.badge ? (
             <span
-              className={`flex shrink-0 items-center justify-center border font-semibold ${
-                pill ? 'h-7 w-7 rounded-full text-[10px]' : 'h-8 w-8 rounded-lg text-[11px]'
+              className={`flex shrink-0 items-center justify-center border font-semibold tracking-[0.03em] ${
+                pill
+                  ? 'h-7 min-w-7 rounded-full px-1.5 text-[10px]'
+                  : 'h-8 min-w-10 rounded-lg px-2 text-[10px]'
               }`}
               style={{
                 background: 'var(--color-paper)',
@@ -311,7 +313,7 @@ export function CustomSelect({
                     <div className="flex min-w-0 flex-1 items-center gap-2.5">
                       {opt.badge ? (
                         <span
-                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border text-[10px] font-semibold"
+                          className="flex h-7 min-w-10 shrink-0 items-center justify-center rounded-lg border px-1.5 text-[10px] font-semibold tracking-[0.03em]"
                           style={{
                             background: 'var(--color-cotton)',
                             borderColor: 'var(--color-rule)',
