@@ -355,6 +355,7 @@ function WalletAppInner() {
   const [sendAsset, setSendAsset] = useState<'XLM' | 'USDC'>('USDC');
   const [sendAmount, setSendAmount] = useState('1');
   const [sendMemo, setSendMemo] = useState('');
+  const [showSendNote, setShowSendNote] = useState(false);
   const [usePathAutoFx, setUsePathAutoFx] = useState(false);
   const [pathQuote, setPathQuote] = useState<{
     available: boolean;
@@ -2553,28 +2554,37 @@ function WalletAppInner() {
                     Amount to send
                   </label>
                   {address ? (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setSendAmount(
-                          sendAsset === 'USDC' ? String(usdcBalanceNum) : String(spendableXlm)
-                        )
-                      }
-                      className="fig text-xs font-medium hover:underline cursor-pointer"
-                      style={{ color: 'var(--color-accent)' }}
-                    >
-                      Available: {sendAsset === 'USDC' ? `$${balances.usdc} USDC` : `${spendableXlm} XLM`} · Use max
-                    </button>
+                    <div className="flex items-center gap-2 text-xs">
+                      <span className="fig" style={{ color: 'var(--color-muted)' }}>
+                        Available: {sendAsset === 'USDC' ? `$${balances.usdc} USDC` : `${spendableXlm} XLM`}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSendAmount(
+                            sendAsset === 'USDC' ? String(usdcBalanceNum) : String(spendableXlm)
+                          )
+                        }
+                        className="rounded-full border px-2 py-0.5 text-[11px] font-semibold transition-colors hover:bg-[#e7ebf0] cursor-pointer"
+                        style={{
+                          background: 'var(--color-paper-2)',
+                          borderColor: 'var(--color-rule)',
+                          color: 'var(--color-ink)',
+                        }}
+                      >
+                        Max
+                      </button>
+                    </div>
                   ) : null}
                 </div>
                 <div
-                  className="nogah-amount-well mt-1.5"
+                  className="nogah-amount-well mt-2"
                   style={
                     address &&
                     !usePathAutoFx &&
                     Number(sendAmount) >
                       (sendAsset === 'USDC' ? usdcBalanceNum : spendableXlm) + 1e-6
-                      ? { borderColor: 'var(--color-error)' }
+                      ? { borderColor: '#fca5a5', background: '#fffafa' }
                       : undefined
                   }
                 >
@@ -2630,12 +2640,23 @@ function WalletAppInner() {
                 !usePathAutoFx &&
                 Number(sendAmount) >
                   (sendAsset === 'USDC' ? usdcBalanceNum : spendableXlm) + 1e-6 ? (
-                  <p className="fig mt-1.5 text-xs font-medium" style={{ color: 'var(--color-error)' }}>
-                    Insufficient {sendAsset} balance (available:{' '}
-                    {sendAsset === 'USDC' ? `$${balances.usdc}` : `${spendableXlm} XLM`}).
-                  </p>
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="fig font-medium" style={{ color: '#b91c1c' }}>
+                      Insufficient {sendAsset} balance (available:{' '}
+                      {sendAsset === 'USDC' ? `$${balances.usdc}` : `${spendableXlm} XLM`}).
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setTab('deposit')}
+                      className="inline-flex items-center gap-1 font-semibold hover:underline cursor-pointer"
+                      style={{ color: 'var(--color-ink)' }}
+                    >
+                      <span>Deposit funds</span>
+                      <ArrowRight className="h-3 w-3" />
+                    </button>
+                  </div>
                 ) : null}
-                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                <div className="mt-2.5 flex flex-wrap items-center gap-2">
                   {(sendAsset === 'USDC' ? ['1', '5', '10', '25'] : ['5', '10', '25', '50']).map((val) => {
                     const active = sendAmount === val;
                     return (
@@ -2646,12 +2667,20 @@ function WalletAppInner() {
                           setSendAmount(val);
                           setSendFeedback(null);
                         }}
-                        className="fig rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer"
-                        style={{
-                          background: active ? 'var(--color-paper-2)' : 'var(--color-cotton)',
-                          borderColor: active ? 'var(--color-ink-2)' : 'var(--color-rule)',
-                          color: active ? 'var(--color-ink)' : 'var(--color-muted)',
-                        }}
+                        className="fig rounded-full border px-3.5 py-1 text-xs font-semibold transition-colors cursor-pointer"
+                        style={
+                          active
+                            ? {
+                                background: 'var(--color-cta)',
+                                borderColor: 'var(--color-cta-edge)',
+                                color: 'var(--color-cta-ink)',
+                              }
+                            : {
+                                background: 'var(--color-cotton)',
+                                borderColor: 'var(--color-rule)',
+                                color: 'var(--color-ink-2)',
+                              }
+                        }
                       >
                         {val} {sendAsset}
                       </button>
@@ -2688,22 +2717,27 @@ function WalletAppInner() {
               ) : null}
 
               <div>
-                <label
-                  htmlFor="send-memo"
-                  className="block text-xs font-medium"
-                  style={{ color: 'var(--color-ink-2)' }}
+                <button
+                  type="button"
+                  onClick={() => setShowSendNote((v) => !v)}
+                  className="text-xs font-medium hover:underline cursor-pointer"
+                  style={{ color: 'var(--color-muted)' }}
                 >
-                  Note / reference <span className="font-normal" style={{ color: 'var(--color-muted)' }}>(optional)</span>
-                </label>
-                <input
-                  id="send-memo"
-                  type="text"
-                  maxLength={28}
-                  value={sendMemo}
-                  onChange={(e) => setSendMemo(e.target.value)}
-                  placeholder="What is this payment for?"
-                  className="coral-input mt-1.5"
-                />
+                  {showSendNote || sendMemo
+                    ? 'Hide note / reference'
+                    : '+ Add a note or reference (optional)'}
+                </button>
+                {showSendNote || sendMemo ? (
+                  <input
+                    id="send-memo"
+                    type="text"
+                    maxLength={28}
+                    value={sendMemo}
+                    onChange={(e) => setSendMemo(e.target.value)}
+                    placeholder="What is this payment for?"
+                    className="coral-input mt-2"
+                  />
+                ) : null}
               </div>
 
               {sendFeedback ? (
