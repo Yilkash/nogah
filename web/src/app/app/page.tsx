@@ -353,7 +353,7 @@ function WalletAppInner() {
   const [payeeSearching, setPayeeSearching] = useState(false);
   const [payeeNotFound, setPayeeNotFound] = useState(false);
   const [sendAsset, setSendAsset] = useState<'XLM' | 'USDC'>('USDC');
-  const [sendAmount, setSendAmount] = useState('1');
+  const [sendAmount, setSendAmount] = useState('');
   const [sendMemo, setSendMemo] = useState('');
   const [showSendNote, setShowSendNote] = useState(false);
   const [usePathAutoFx, setUsePathAutoFx] = useState(false);
@@ -387,7 +387,7 @@ function WalletAppInner() {
   const [acctLookupBusy, setAcctLookupBusy] = useState(false);
   const [acctLookupErr, setAcctLookupErr] = useState<string | null>(null);
   const [wdAsset, setWdAsset] = useState<RampAsset>('USDC');
-  const [wdAmount, setWdAmount] = useState('10');
+  const [wdAmount, setWdAmount] = useState('');
   const [wdQuote, setWdQuote] = useState<{
     live: boolean;
     destinationAmount: number;
@@ -2587,6 +2587,7 @@ function WalletAppInner() {
                     step="any"
                     min="0.01"
                     value={sendAmount}
+                    placeholder="0.00"
                     onChange={(e) => {
                       setSendAmount(e.target.value);
                       setSendFeedback(null);
@@ -2800,7 +2801,11 @@ function WalletAppInner() {
                   </>
                 ) : address ? (
                   <>
-                    <span>Send {sendAmount || '0'} {sendAsset}</span>
+                    <span>
+                      {sendAmount && Number(sendAmount) > 0
+                        ? `Send ${sendAmount} ${sendAsset}`
+                        : `Send ${sendAsset}`}
+                    </span>
                     <ArrowRight className="h-4 w-4" />
                   </>
                 ) : (
@@ -3034,6 +3039,7 @@ function WalletAppInner() {
                       step="any"
                       min="0.01"
                       value={wdAmount}
+                      placeholder="0.00"
                       onChange={(e) => {
                         setWdAmount(e.target.value);
                         setWdError(null);
@@ -3067,7 +3073,6 @@ function WalletAppInner() {
                           onClick={() => {
                             setWdAsset(opt.id);
                             setWdError(null);
-                            setWdAmount(opt.id === 'USDC' ? '10' : '50');
                           }}
                           className="coral-groove-item"
                           style={{ minHeight: 30, minWidth: 56, padding: '0 12px', fontSize: '0.75rem' }}
