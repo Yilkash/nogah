@@ -2023,60 +2023,56 @@ function WalletAppInner() {
                 </div>
               </div>
             )
-          ) : depositRailMode === 'crypto' ? (
-            <div className="p-6 sm:p-7 space-y-5">
-              <div className="coral-groove-full">
-                <button
-                  type="button"
-                  data-active={false}
-                  onClick={() => setDepositRailMode('fiat')}
-                  className="coral-groove-item"
-                  style={{ minHeight: 38, fontSize: '0.8125rem' }}
-                >
-                  Bank &amp; Mobile Money
-                </button>
-                <button
-                  type="button"
-                  data-active={true}
-                  onClick={() => setDepositRailMode('crypto')}
-                  className="coral-groove-item"
-                  style={{ minHeight: 38, fontSize: '0.8125rem' }}
-                >
-                  Crypto (Any Chain)
-                </button>
+          ) : (
+            <div className="overflow-x-clip">
+              <div className="px-6 pt-6 sm:px-7 sm:pt-7">
+                <div className="coral-groove-full coral-groove-sliding" role="tablist" aria-label="Deposit method">
+                  <span
+                    aria-hidden="true"
+                    className="coral-groove-thumb"
+                    style={{
+                      width: 'calc(50% - 4px)',
+                      transform: depositRailMode === 'crypto' ? 'translateX(100%)' : 'translateX(0%)',
+                    }}
+                  />
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={depositRailMode === 'fiat'}
+                    data-active={depositRailMode === 'fiat'}
+                    onClick={() => setDepositRailMode('fiat')}
+                    className="coral-groove-item"
+                    style={{ minHeight: 38, fontSize: '0.8125rem' }}
+                  >
+                    Bank &amp; Mobile Money
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={depositRailMode === 'crypto'}
+                    data-active={depositRailMode === 'crypto'}
+                    onClick={() => setDepositRailMode('crypto')}
+                    className="coral-groove-item"
+                    style={{ minHeight: 38, fontSize: '0.8125rem' }}
+                  >
+                    Crypto (Any Chain)
+                  </button>
+                </div>
               </div>
 
-              <MultichainDepositView
-                userStellarAddress={address}
-                onSettled={() => {
-                  void refreshAccount();
-                }}
-                onGoToDashboard={goToDashboardAfterDeposit}
-              />
-            </div>
-          ) : (
-          <form onSubmit={(e) => void handleCreateDeposit(e)}>
-            <div className="p-6 sm:p-7 space-y-5">
-              <div className="coral-groove-full">
-                <button
-                  type="button"
-                  data-active={true}
-                  onClick={() => setDepositRailMode('fiat')}
-                  className="coral-groove-item"
-                  style={{ minHeight: 38, fontSize: '0.8125rem' }}
-                >
-                  Bank &amp; Mobile Money
-                </button>
-                <button
-                  type="button"
-                  data-active={false}
-                  onClick={() => setDepositRailMode('crypto')}
-                  className="coral-groove-item"
-                  style={{ minHeight: 38, fontSize: '0.8125rem' }}
-                >
-                  Crypto (Any Chain)
-                </button>
-              </div>
+              {depositRailMode === 'crypto' ? (
+                <div key="deposit-crypto" className="nogah-tab-panel-right p-6 pt-5 sm:p-7 sm:pt-5">
+                  <MultichainDepositView
+                    userStellarAddress={address}
+                    onSettled={() => {
+                      void refreshAccount();
+                    }}
+                    onGoToDashboard={goToDashboardAfterDeposit}
+                  />
+                </div>
+              ) : (
+              <form key="deposit-fiat" onSubmit={(e) => void handleCreateDeposit(e)} className="nogah-tab-panel-left">
+                <div className="p-6 pt-5 sm:p-7 sm:pt-5 space-y-5">
 
               {address && accountLoaded && network === 'mainnet' && depAsset === 'USDC' && !balances.hasUsdcTrustline ? (
                 activatingWallet ? (
@@ -2465,7 +2461,9 @@ function WalletAppInner() {
                 )}
               </button>
             </div>
-          </form>
+              </form>
+              )}
+            </div>
           )}
         </section>
       ) : null}

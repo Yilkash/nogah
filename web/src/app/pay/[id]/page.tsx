@@ -1010,9 +1010,24 @@ function CheckoutInner() {
                   <div className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
                     Pay with
                   </div>
-                  <div className="coral-groove-full mt-2">
+                  <div className="coral-groove-full coral-groove-sliding mt-2" role="tablist" aria-label="Payment method">
+                    <span
+                      aria-hidden="true"
+                      className="coral-groove-thumb"
+                      style={{
+                        width: 'calc((100% - 8px) / 3)',
+                        transform:
+                          payMode === 'bank'
+                            ? 'translateX(0%)'
+                            : payMode === 'wallet'
+                              ? 'translateX(100%)'
+                              : 'translateX(200%)',
+                      }}
+                    />
                     <button
                       type="button"
+                      role="tab"
+                      aria-selected={payMode === 'bank'}
                       data-active={payMode === 'bank'}
                       onClick={() => {
                         setPayMode('bank');
@@ -1025,6 +1040,8 @@ function CheckoutInner() {
                     </button>
                     <button
                       type="button"
+                      role="tab"
+                      aria-selected={payMode === 'wallet'}
                       data-active={payMode === 'wallet'}
                       onClick={() => {
                         setPayMode('wallet');
@@ -1037,6 +1054,8 @@ function CheckoutInner() {
                     </button>
                     <button
                       type="button"
+                      role="tab"
+                      aria-selected={payMode === 'anychain'}
                       data-active={payMode === 'anychain'}
                       onClick={() => {
                         setPayMode('anychain');

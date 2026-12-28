@@ -317,6 +317,91 @@ code, pre, .font-mono {
   box-shadow: 0 1px 2px rgba(26, 32, 44, 0.16);
 }
 
+.coral-groove-sliding {
+  position: relative;
+  gap: 0;
+}
+
+.coral-groove-thumb {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-cta);
+  border: var(--rule-hair) solid var(--color-cta-edge);
+  box-shadow: 0 2px 6px rgba(26, 32, 44, 0.16);
+  transition: transform 220ms var(--ease-out);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.coral-groove-sliding > .coral-groove-item {
+  position: relative;
+  z-index: 1;
+  background-color: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  transition: color 180ms var(--ease-out);
+}
+
+.coral-groove-sliding > .coral-groove-item[data-active="true"],
+.coral-groove-sliding > .coral-groove-item[data-active="true"]:hover {
+  background-color: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--color-cta-ink);
+}
+
+@keyframes nogahTabSlideFromRight {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes nogahTabSlideFromLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes nogahTabFadeOnly {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.nogah-tab-panel-right {
+  animation: nogahTabSlideFromRight 200ms var(--ease-out) both;
+}
+
+.nogah-tab-panel-left {
+  animation: nogahTabSlideFromLeft 200ms var(--ease-out) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coral-groove-thumb {
+    transition: none;
+  }
+  .nogah-tab-panel-right,
+  .nogah-tab-panel-left {
+    animation: nogahTabFadeOnly 120ms ease-out both;
+  }
+}
+
 /* Fintech Inputs — Rounded-xl with neutral slate focus ring */
 .coral-input {
   width: 100%;
