@@ -67,6 +67,7 @@ function resolveRefundAddress(
 
   const envCandidate = rail.isEvm
     ? process.env.MULTICHAIN_REFUND_EVM_ADDRESS?.trim() ||
+      process.env.SWITCH_BASE_REFUND_ADDRESS?.trim() ||
       process.env.SWITCH_REFUND_BASE_ADDRESS?.trim() ||
       ''
     : rail.chainShort === 'TRON'
@@ -79,7 +80,13 @@ function resolveRefundAddress(
     return { address: envCandidate, isUserControlled: false };
   }
 
-  return { address: rail.fallbackRefundAddress, isUserControlled: false };
+  if (rail.fallbackRefundAddress && isValidOriginRefundAddress(rail, rail.fallbackRefundAddress)) {
+    return { address: rail.fallbackRefundAddress, isUserControlled: false };
+  }
+
+  throw new Error(
+    `Enter your ${rail.chain} wallet address as the refund address so any failed transfer can be returned to you.`
+  );
 }
 
 async function checkStellarUsdcReady(address: string): Promise<{

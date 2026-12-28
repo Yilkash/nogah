@@ -690,17 +690,23 @@ export function MultichainDepositView({
       ) : null}
 
       <div>
-        <button
-          type="button"
-          onClick={() => setShowRefundField((v) => !v)}
-          className="text-[11px] font-medium hover:underline cursor-pointer"
-          style={{ color: 'var(--color-muted)' }}
-        >
-          {showRefundField
-            ? `Hide ${activeRail.chain} refund address`
-            : `+ Add ${activeRail.chain} refund address (recommended)`}
-        </button>
-        {showRefundField ? (
+        {activeRail.chainShort === 'SOL' ? (
+          <label className="block text-[11px] font-medium" style={{ color: 'var(--color-muted)' }}>
+            Solana refund address (required for refunds)
+          </label>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setShowRefundField((v) => !v)}
+            className="text-[11px] font-medium hover:underline cursor-pointer"
+            style={{ color: 'var(--color-muted)' }}
+          >
+            {showRefundField
+              ? `Hide ${activeRail.chain} refund address`
+              : `+ Add ${activeRail.chain} refund address (recommended)`}
+          </button>
+        )}
+        {showRefundField || activeRail.chainShort === 'SOL' ? (
           <input
             type="text"
             value={refundInput}

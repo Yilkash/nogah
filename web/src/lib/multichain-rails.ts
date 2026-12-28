@@ -14,9 +14,9 @@ export interface StellarMultichainRail {
   fallbackRefundAddress: string;
 }
 
-const FALLBACK_EVM_REFUND = '0x000000000000000000000000000000000000dEaD';
+const FALLBACK_EVM_REFUND = '0xc2eC7f941DA344A70203Efd433185A92641E4C1d';
 const FALLBACK_TRON_REFUND = 'T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb';
-const FALLBACK_SOL_REFUND = '11111111111111111111111111111111';
+const FALLBACK_SOL_REFUND = '';
 
 export const STELLAR_MULTICHAIN_RAILS: readonly StellarMultichainRail[] = [
   {
