@@ -6,6 +6,7 @@ import {
   type StellarMultichainRail,
 } from '@/lib/multichain-rails';
 import { getOneClickStatus, ONECLICK_ASSETS } from '@/lib/oneclick-stellar';
+import { isPlaceholderEvmAddress } from '@/lib/abuse-guards';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -47,9 +48,13 @@ function toMinorUnits(amount: number, decimals: number): string {
 function isValidOriginRefundAddress(rail: StellarMultichainRail, addr: string): boolean {
   const trimmed = addr.trim();
   if (!trimmed) return false;
-  if (rail.isEvm) return /^0x[0-9a-fA-F]{40}$/.test(trimmed);
+  if (rail.isEvm) {
+    return /^0x[0-9a-fA-F]{40}$/.test(trimmed) && !isPlaceholderEvmAddress(trimmed);
+  }
   if (rail.chainShort === 'TRON') return /^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(trimmed);
-  if (rail.chainShort === 'SOL') return /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(trimmed);
+  if (rail.chainShort === 'SOL') {
+    return /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(trimmed) && trimmed !== '11111111111111111111111111111111';
+  }
   return false;
 }
 

@@ -30,6 +30,7 @@ import {
   type StellarNetworkKey,
   explorerTxUrl,
 } from '@/lib/stellar';
+import { DISPOSABLE_EMAIL_ERROR, isDisposableEmail } from '@/lib/abuse-guards';
 
 export type WalletMode = 'privy' | 'freighter' | 'embedded' | null;
 
@@ -883,7 +884,7 @@ function CoreStellarWalletProvider({
       const res = await fetch('/api/stellar/activate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ account: address, network }),
+        body: JSON.stringify({ account: address, network, email: privyEmail }),
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
@@ -1166,10 +1167,24 @@ function PrivyStellarBridge({ children }: { children: React.ReactNode }) {
   const [createdStellarAddr, setCreatedStellarAddr] = useState<string | null>(null);
   const [provisioning, setProvisioning] = useState(false);
   const [provisionError, setProvisionError] = useState<string | null>(null);
+  const [blockedEmailNotice, setBlockedEmailNotice] = useState<string | null>(null);
   const provisioningRef = useRef(false);
 
+  const rawUserEmail = user?.email?.address || user?.google?.email || null;
+  const isBlockedDisposable = Boolean(rawUserEmail && isDisposableEmail(rawUserEmail));
+
   const { login } = useLogin({
-    onComplete: () => {
+    onComplete: ({ user: loggedInUser }) => {
+      const email = loggedInUser?.email?.address || loggedInUser?.google?.email || null;
+      if (email && isDisposableEmail(email)) {
+        setLoggedOutLocally(true);
+        setCreatedStellarAddr(null);
+        setBlockedEmailNotice(DISPOSABLE_EMAIL_ERROR);
+        clearPendingRedirect();
+        void logout();
+        return;
+      }
+      setBlockedEmailNotice(null);
       setLoggedOutLocally(false);
       const pending = consumePendingRedirect();
       if (pending) {
@@ -1182,6 +1197,38 @@ function PrivyStellarBridge({ children }: { children: React.ReactNode }) {
       clearPendingRedirect();
     },
   });
+
+  // Safety net: auto-logout any session using a disposable or server-blocked email domain
+  useEffect(() => {
+    if (!ready || !authenticated || !rawUserEmail) return;
+    if (isBlockedDisposable) {
+      setLoggedOutLocally(true);
+      setCreatedStellarAddr(null);
+      setBlockedEmailNotice(DISPOSABLE_EMAIL_ERROR);
+      void logout();
+      return;
+    }
+    let cancelled = false;
+    fetch('/api/auth/check-email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: rawUserEmail }),
+    })
+      .then((r) => r.json().catch(() => null))
+      .then((data: { allowed?: boolean; error?: string } | null) => {
+        if (cancelled || !data) return;
+        if (data.allowed === false) {
+          setLoggedOutLocally(true);
+          setCreatedStellarAddr(null);
+          setBlockedEmailNotice(data.error || DISPOSABLE_EMAIL_ERROR);
+          void logout();
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [ready, authenticated, rawUserEmail, isBlockedDisposable, logout]);
 
   // Reset local logout guard whenever Privy reports signed out
   useEffect(() => {
@@ -1210,7 +1257,7 @@ function PrivyStellarBridge({ children }: { children: React.ReactNode }) {
   }, [user]);
 
   const provisionStellarWallet = useCallback(() => {
-    if (!ready || !authenticated || !user || loggedOutLocally) return;
+    if (!ready || !authenticated || !user || loggedOutLocally || isBlockedDisposable) return;
     if (linkedStellarAddress || createdStellarAddr) return;
     if (provisioningRef.current) return;
 
@@ -1239,6 +1286,7 @@ function PrivyStellarBridge({ children }: { children: React.ReactNode }) {
     authenticated,
     user,
     loggedOutLocally,
+    isBlockedDisposable,
     linkedStellarAddress,
     createdStellarAddr,
     createWallet,
@@ -1249,7 +1297,7 @@ function PrivyStellarBridge({ children }: { children: React.ReactNode }) {
     provisionStellarWallet();
   }, [provisionStellarWallet]);
 
-  const isPrivyAuthed = authenticated && !loggedOutLocally;
+  const isPrivyAuthed = authenticated && !loggedOutLocally && !isBlockedDisposable;
   const privyAddress = isPrivyAuthed ? linkedStellarAddress || createdStellarAddr : null;
   const privyEmail = isPrivyAuthed
     ? user?.email?.address || user?.google?.email || null
@@ -1289,7 +1337,28 @@ function PrivyStellarBridge({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <CoreStellarWalletProvider
+    <>
+      {blockedEmailNotice ? (
+        <div
+          role="alert"
+          className="fixed inset-x-4 top-4 z-[999] mx-auto flex max-w-lg items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs font-medium shadow-lg"
+          style={{
+            background: '#fff8f8',
+            borderColor: '#fca5a5',
+            color: '#991b1b',
+          }}
+        >
+          <span>{blockedEmailNotice}</span>
+          <button
+            type="button"
+            onClick={() => setBlockedEmailNotice(null)}
+            className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold hover:bg-red-100 cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      ) : null}
+      <CoreStellarWalletProvider
       privyConfigured={true}
       privyReady={ready}
       privyAuthenticated={isPrivyAuthed}
@@ -1305,6 +1374,7 @@ function PrivyStellarBridge({ children }: { children: React.ReactNode }) {
     >
       {children}
     </CoreStellarWalletProvider>
+    </>
   );
 }
 

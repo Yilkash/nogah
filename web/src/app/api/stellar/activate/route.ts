@@ -8,13 +8,14 @@ import {
 } from '@stellar/stellar-sdk';
 import { STELLAR_NETWORKS, type StellarNetworkKey } from '@/lib/stellar';
 import { getSponsorKeypair } from '@/lib/stellar-sponsor';
+import { DISPOSABLE_EMAIL_ERROR, isDisposableEmail } from '@/lib/abuse-guards';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 // Tight abuse guardrails: each new user locks 1.5 XLM as a sponsor-owned reserve (never spendable by the user).
 const IP_WINDOW_MS = 60 * 60_000;
-const MAX_ACTIVATIONS_PER_IP_HOUR = 6;
+const MAX_ACTIVATIONS_PER_IP_HOUR = 3;
 const ACCT_WINDOW_MS = 10 * 60_000;
 const MAX_ATTEMPTS_PER_ACCOUNT = 2;
 
@@ -66,9 +67,18 @@ export async function POST(req: NextRequest) {
     const body = (await req.json()) as {
       account?: string;
       network?: StellarNetworkKey;
+      email?: string | null;
     };
     const network: StellarNetworkKey = body.network === 'testnet' ? 'testnet' : 'mainnet';
     const account = (body.account || '').trim();
+    const email = (body.email || '').trim().toLowerCase();
+
+    if (email && isDisposableEmail(email)) {
+      return NextResponse.json(
+        { ok: false, error: DISPOSABLE_EMAIL_ERROR },
+        { status: 403 }
+      );
+    }
 
     if (!StrKey.isValidEd25519PublicKey(account)) {
       return NextResponse.json(
