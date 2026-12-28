@@ -1198,7 +1198,7 @@ function WalletAppInner() {
     tab === 'overview'
       ? { title: 'Overview', sub: 'Your Stellar balance, quick transfers, and recent activity.' }
       : tab === 'send'
-        ? { title: 'Send & Pay', sub: 'Instant Stellar transfers to any person or verified shop.' }
+        ? { title: 'Send & Pay', sub: '' }
         : tab === 'withdraw'
           ? { title: 'Withdraw', sub: '1-click payouts from Stellar straight to Nigerian banks.' }
           : tab === 'settings'
@@ -1221,9 +1221,11 @@ function WalletAppInner() {
             <h1 className="font-display text-xl sm:text-2xl" style={{ color: 'var(--color-ink)' }}>
               {pageHeading.title}
             </h1>
-            <p className="mt-0.5 text-xs sm:text-sm" style={{ color: 'var(--color-muted)' }}>
-              {pageHeading.sub}
-            </p>
+            {pageHeading.sub ? (
+              <p className="mt-0.5 text-xs sm:text-sm" style={{ color: 'var(--color-muted)' }}>
+                {pageHeading.sub}
+              </p>
+            ) : null}
           </div>
 
           {address ? (
@@ -2165,9 +2167,6 @@ function WalletAppInner() {
                   >
                     Country &amp; payment rail
                   </label>
-                  <span className="text-[11px]" style={{ color: 'var(--color-muted)' }}>
-                    4 live African markets
-                  </span>
                 </div>
                 <div className="mt-1.5">
                   <CustomSelect
@@ -2423,14 +2422,9 @@ function WalletAppInner() {
             </div>
 
             <div
-              className="flex flex-col gap-3 rounded-b-2xl border-t px-6 py-4 sm:flex-row sm:items-center sm:justify-between"
+              className="flex flex-col gap-3 rounded-b-2xl border-t px-6 py-4 sm:flex-row sm:items-center sm:justify-end"
               style={{ background: 'var(--color-paper)', borderColor: 'var(--color-rule)' }}
             >
-              <span className="inline-flex items-center gap-1.5 text-xs" style={{ color: 'var(--color-muted)' }}>
-                <ShieldCheck className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--color-ink-2)' }} />
-                <span>Rate locks when payment details are generated</span>
-              </span>
-
               <button
                 type="submit"
                 disabled={depBusy || (Boolean(address) && (depInvalidAmount || depInvalidMomo))}
