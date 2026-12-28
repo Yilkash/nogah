@@ -1259,11 +1259,18 @@ function WalletAppInner() {
                 <div className="flex items-center gap-2">
                   {/* USD / NGN display switcher */}
                   <div
-                    className="flex items-center rounded-full p-0.5"
-                    style={{ background: 'var(--color-paper-2)' }}
+                    className="coral-groove coral-groove-sliding"
                     role="group"
                     aria-label="Display currency"
                   >
+                    <span
+                      aria-hidden="true"
+                      className="coral-groove-thumb"
+                      style={{
+                        width: 'calc(50% - 4px)',
+                        transform: displayCurrency === 'NGN' ? 'translateX(100%)' : 'translateX(0%)',
+                      }}
+                    />
                     {(['USD', 'NGN'] as const).map((curr) => {
                       const active = displayCurrency === curr;
                       return (
@@ -1271,13 +1278,10 @@ function WalletAppInner() {
                           key={curr}
                           type="button"
                           aria-pressed={active}
+                          data-active={active}
                           onClick={() => updateDisplayCurrency(curr)}
-                          className="rounded-full px-3 py-1 text-[11px] font-semibold transition-colors cursor-pointer"
-                          style={{
-                            background: active ? 'var(--color-cotton)' : 'transparent',
-                            color: active ? 'var(--color-ink)' : 'var(--color-muted)',
-                            boxShadow: active ? 'var(--shadow-key)' : 'none',
-                          }}
+                          className="coral-groove-item"
+                          style={{ minHeight: 26, minWidth: 48, padding: '0 10px', fontSize: '0.6875rem' }}
                         >
                           {curr}
                         </button>
@@ -1407,7 +1411,7 @@ function WalletAppInner() {
                         className="inline-flex items-center gap-0.5 text-xs font-medium hover:underline cursor-pointer"
                         style={{ color: 'var(--color-muted)' }}
                       >
-                        <span>{showClaimTag ? 'Hide @tag' : 'Claim @tag'}</span>
+                        <span>{showClaimTag ? 'Hide @tag' : userHandle ? 'Edit @tag' : 'Claim @tag'}</span>
                       </button>
                     ) : null}
                   </>
@@ -1515,7 +1519,7 @@ function WalletAppInner() {
               },
               {
                 title: 'Deposit',
-                sub: 'Bank, MoMo & Stellar',
+                sub: 'Bank, MoMo & Any Chain',
                 href: '/app?tab=deposit',
                 icon: PlusCircle,
               },
@@ -1652,19 +1656,8 @@ function WalletAppInner() {
                               </p>
                             </div>
 
-                            <span
-                              className="hidden sm:inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11.5px] font-medium transition-colors group-hover:border-[var(--color-rule-2)] group-hover:bg-white"
-                              style={{
-                                borderColor: 'var(--color-rule)',
-                                background: 'var(--color-paper)',
-                                color: 'var(--color-ink-2)',
-                              }}
-                            >
-                              <span>View details</span>
-                              <ChevronRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
-                            </span>
                             <ChevronRight
-                              className="h-4 w-4 sm:hidden transition-transform group-hover:translate-x-0.5"
+                              className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5"
                               style={{ color: 'var(--color-muted)' }}
                             />
                           </div>
