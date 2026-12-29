@@ -150,10 +150,10 @@ export default function HomePage() {
                 style={{
                   fontSize: 'var(--text-display)',
                   color: 'var(--color-ink)',
-                  maxWidth: '13ch',
+                  maxWidth: '15ch',
                 }}
               >
-                Bank transfers straight to Stellar USDC.
+                Move money into USDC on Stellar. From anywhere.
               </h1>
 
               <p
@@ -161,11 +161,12 @@ export default function HomePage() {
                 style={{
                   fontSize: 'var(--text-lead)',
                   color: 'var(--color-muted)',
-                  maxWidth: '38ch',
+                  maxWidth: '44ch',
                 }}
               >
-                Deposit from African banks and mobile money into native Circle USDC on Stellar,
-                protected by on-chain Soroban spend limits.
+                Deposit from African banks and mobile money or bring assets from other chains into
+                native Circle USDC on Stellar. Manage how funds are spent with on-chain Soroban
+                spending limits.
               </p>
 
               <div className="mt-7 flex flex-wrap items-center gap-3">
