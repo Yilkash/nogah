@@ -1052,7 +1052,6 @@ export default function HomePage() {
                 GitHub
               </a>
             </div>
-            <div className="text-xs">nogah.xyz, open-source MIT on Stellar</div>
           </div>
         </div>
       </footer>
