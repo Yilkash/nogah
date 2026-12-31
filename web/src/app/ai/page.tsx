@@ -91,7 +91,8 @@ interface X402ChallengeState {
   };
 }
 
-const THREADS_STORAGE_KEY = 'nogah.ask.threads.v2';
+const THREADS_STORAGE_PREFIX = 'nogah.ask.threads.v3:';
+const LEGACY_THREADS_STORAGE_KEY = 'nogah.ask.threads.v2';
 
 const SUGGESTION_ITEMS = [
   "What's today's live rate?",
@@ -118,10 +119,11 @@ const X402_SAMPLE_BANKS = [
 
 const INITIAL_SPENT_TODAY = 10;
 
-function loadThreads(): StoredThread[] {
-  if (typeof window === 'undefined') return [];
+function loadThreads(walletAddress: string | null): StoredThread[] {
+  if (typeof window === 'undefined' || !walletAddress) return [];
   try {
-    const raw = window.localStorage.getItem(THREADS_STORAGE_KEY);
+    window.localStorage.removeItem(LEGACY_THREADS_STORAGE_KEY);
+    const raw = window.localStorage.getItem(`${THREADS_STORAGE_PREFIX}${walletAddress}`);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? (parsed as StoredThread[]).slice(0, 12) : [];
@@ -130,10 +132,13 @@ function loadThreads(): StoredThread[] {
   }
 }
 
-function saveThreads(threads: StoredThread[]) {
-  if (typeof window === 'undefined') return;
+function saveThreads(walletAddress: string | null, threads: StoredThread[]) {
+  if (typeof window === 'undefined' || !walletAddress) return;
   try {
-    window.localStorage.setItem(THREADS_STORAGE_KEY, JSON.stringify(threads.slice(0, 12)));
+    window.localStorage.setItem(
+      `${THREADS_STORAGE_PREFIX}${walletAddress}`,
+      JSON.stringify(threads.slice(0, 12))
+    );
   } catch {
     // Ignore quota errors
   }
@@ -207,8 +212,11 @@ export default function AiGuardPage() {
   const [copiedCurl, setCopiedCurl] = useState(false);
 
   useEffect(() => {
-    setThreads(loadThreads());
-  }, []);
+    setActiveThreadId(null);
+    setMessages([]);
+    setHistoryMenuOpen(false);
+    setThreads(loadThreads(address));
+  }, [address]);
 
   // Auto-grow composer textarea up to ~6 lines (10kobo pattern)
   useEffect(() => {
@@ -287,7 +295,7 @@ export default function AiGuardPage() {
         messages: nextMessages.slice(-40),
       };
       const merged = [updated, ...prev.filter((t) => t.id !== threadId)].slice(0, 12);
-      saveThreads(merged);
+      saveThreads(address, merged);
       return merged;
     });
   }
@@ -310,7 +318,7 @@ export default function AiGuardPage() {
   function deleteSavedThread(id: string) {
     setThreads((prev) => {
       const next = prev.filter((t) => t.id !== id);
-      saveThreads(next);
+      saveThreads(address, next);
       return next;
     });
     if (activeThreadId === id) {

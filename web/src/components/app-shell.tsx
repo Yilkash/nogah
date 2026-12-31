@@ -4,12 +4,12 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import {
+  ArrowLeft,
   ArrowRight,
   Building2,
   Check,
   Copy,
   Home,
-  KeyRound,
   Loader2,
   LogOut,
   Mail,
@@ -117,6 +117,69 @@ function NogahMark() {
   );
 }
 
+function getWorkspaceGateMeta(pathname: string, tab: string): {
+  label: string;
+  title: string;
+  description: string;
+  showGuestCheckoutPreview?: boolean;
+} {
+  if (pathname === '/ai' || pathname.startsWith('/ai/')) {
+    return {
+      label: 'Ask Nogah',
+      title: 'Sign in to open Ask Nogah',
+      description:
+        'Check live rates, scan invoices, deposit from seven chains or African banks, and pay 367 Nigerian banks from your own wallet.',
+    };
+  }
+  if (pathname === '/shops' || pathname.startsWith('/shops/')) {
+    return {
+      label: tab === 'till' ? 'QR Till' : 'Merchant Studio',
+      title: 'Sign in to manage your shops',
+      description:
+        'Create storefronts, print SEP-7 counter QR tills, and embed one-button USDC checkout on your site.',
+      showGuestCheckoutPreview: true,
+    };
+  }
+  if (tab === 'deposit') {
+    return {
+      label: 'Deposit',
+      title: 'Sign in to deposit funds',
+      description:
+        'Fund your zero-XLM Stellar USDC wallet from African banks, mobile money, or seven blockchains.',
+    };
+  }
+  if (tab === 'send') {
+    return {
+      label: 'Send & Pay',
+      title: 'Sign in to send payments',
+      description:
+        'Send USDC or XLM to any @handle, email, or Stellar address with zero XLM gas required.',
+    };
+  }
+  if (tab === 'withdraw') {
+    return {
+      label: 'Withdraw',
+      title: 'Sign in to withdraw to a bank',
+      description:
+        'Convert your Stellar USDC straight to Naira across 367 Nigerian banks.',
+    };
+  }
+  if (tab === 'settings') {
+    return {
+      label: 'Settings',
+      title: 'Sign in to view account settings',
+      description:
+        'Manage your @handle, wallet recovery, and spending policy limits.',
+    };
+  }
+  return {
+    label: 'Nogah Account',
+    title: 'Sign in to your Nogah account',
+    description:
+      'Access your zero-XLM Stellar USDC wallet, multi-chain and bank deposits, and instant Nigerian bank payouts.',
+  };
+}
+
 function AppShellInner({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -124,11 +187,10 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
   const activeTabParam = searchParams.get('tab') || '';
 
   const {
-    network,
-    setNetwork,
     address,
     email,
     walletMode,
+    authReady,
     privyConfigured,
     privyReady,
     privyAuthenticated,
@@ -140,28 +202,27 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
     setConnectModalOpen,
     connectPrivy,
     connectFreighter,
-    createEmbeddedWallet,
-    importEmbeddedWallet,
     disconnect,
   } = useStellarWallet();
 
   // Public marketing & proof shell (Proof ledger stays on public landing side, not inside logged-in sidebar)
   const isPublicPage = pathname === '/' || pathname === '/proof' || pathname.startsWith('/proof/');
   const isCheckout = pathname.startsWith('/pay/');
+  const currentWorkspaceUrl = activeTabParam ? `${pathname}?tab=${activeTabParam}` : pathname;
+  const gateMeta = getWorkspaceGateMeta(pathname, activeTabParam);
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [publicMenuOpen, setPublicMenuOpen] = useState(false);
   const [copiedKey, setCopiedKey] = useState(false);
 
-  // Connect modal state
+  // Connect modal & gate state
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [importSecret, setImportSecret] = useState('');
-  const [showImport, setShowImport] = useState(false);
 
   useEffect(() => {
     setMobileNavOpen(false);
     setPublicMenuOpen(false);
+    setError(null);
   }, [pathname, activeTabParam]);
 
   function copyAddress() {
@@ -178,33 +239,6 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
       await connectFreighter();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Freighter connection failed.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleCreateEmbedded() {
-    setBusy(true);
-    setError(null);
-    try {
-      await createEmbeddedWallet(true);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Wallet creation failed.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleImport(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      await importEmbeddedWallet(importSecret);
-      setImportSecret('');
-      setShowImport(false);
-    } catch {
-      setError('Invalid Stellar secret key (must start with S…).');
     } finally {
       setBusy(false);
     }
@@ -252,8 +286,8 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
               <nav aria-label="Primary" className="hidden items-center gap-1 md:flex">
                 {[
                   { href: '/#corridors', label: 'Corridors' },
-                  { href: '/ai', label: 'Ask Nogah' },
-                  { href: '/shops', label: 'Merchants' },
+                  { href: '/#ask-nogah', label: 'Ask Nogah' },
+                  { href: '/#merchants', label: 'Merchants' },
                   { href: '/proof', label: 'Proof ledger' },
                 ].map((link) => {
                   const active = link.href === '/proof' && pathname.startsWith('/proof');
@@ -319,8 +353,8 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                 <div className="flex flex-col gap-1">
                   {[
                     { href: '/#corridors', label: 'Corridors' },
-                    { href: '/ai', label: 'Ask Nogah' },
-                    { href: '/shops', label: 'Merchants' },
+                    { href: '/#ask-nogah', label: 'Ask Nogah' },
+                    { href: '/#merchants', label: 'Merchants' },
                     { href: '/proof', label: 'Proof ledger' },
                   ].map((link) => (
                     <Link
@@ -383,8 +417,280 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
           </header>
           <main className="flex-1">{children}</main>
         </div>
+      ) : !address ? (
+        /* PRIVATE WORKSPACE AUTH GATE (/app, /ai, /shops) — Never expose sidebar or workspace data while signed out */
+        <div className="flex min-h-screen flex-col" style={{ background: 'var(--color-paper)' }}>
+          <header
+            className="no-print sticky top-0 z-[300] border-b"
+            style={{
+              background: 'color-mix(in oklab, var(--color-paper) 92%, transparent)',
+              backdropFilter: 'blur(12px)',
+              WebkitBackdropFilter: 'blur(12px)',
+              borderColor: 'var(--color-rule)',
+            }}
+          >
+            <div className="coral-container flex h-[68px] items-center justify-between gap-4">
+              <Link
+                href="/"
+                rel="home"
+                aria-label="Nogah home"
+                className="inline-flex min-h-[44px] items-center gap-2 font-display text-[1.2rem] font-semibold tracking-tight"
+                style={{ color: 'var(--color-ink)' }}
+              >
+                <NogahMark />
+                <span>Nogah</span>
+              </Link>
+
+              <div className="flex items-center gap-2">
+                {privyAuthenticated ? (
+                  <button
+                    type="button"
+                    onClick={handleDisconnect}
+                    className="coral-btn-card"
+                    style={{ minHeight: 38, padding: '0 14px', fontSize: '0.8125rem' }}
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    <span>Sign out</span>
+                  </button>
+                ) : (
+                  <>
+                    <Link
+                      href="/proof"
+                      className="hidden min-h-[40px] items-center rounded-full px-3.5 text-[0.875rem] font-medium transition-colors hover:bg-[#f0eee8] sm:inline-flex"
+                      style={{ color: 'var(--color-ink-2)' }}
+                    >
+                      Proof ledger
+                    </Link>
+                    <Link
+                      href="/"
+                      className="coral-btn-card"
+                      style={{ minHeight: 38, padding: '0 14px', fontSize: '0.8125rem' }}
+                    >
+                      <ArrowLeft className="h-3.5 w-3.5" />
+                      <span>Back to home</span>
+                    </Link>
+                  </>
+                )}
+              </div>
+            </div>
+          </header>
+
+          <main className="flex flex-1 items-center justify-center px-4 py-12 sm:py-16">
+            <div className="w-full max-w-[460px]">
+              <div
+                className="rounded-[28px] border p-2.5 sm:p-3"
+                style={{ background: 'var(--color-paper-2)', borderColor: 'var(--color-rule)' }}
+              >
+                <div
+                  className="rounded-[20px] border p-6 sm:p-8"
+                  style={{ background: 'var(--color-cotton)', borderColor: 'var(--color-rule)' }}
+                >
+                  {!authReady ? (
+                    <div className="flex flex-col items-center py-6 text-center">
+                      <Loader2
+                        className="h-6 w-6 animate-spin"
+                        style={{ color: 'var(--color-ink)' }}
+                      />
+                      <h1
+                        className="mt-4 font-display text-xl font-semibold tracking-tight"
+                        style={{ color: 'var(--color-ink)' }}
+                      >
+                        Checking your session
+                      </h1>
+                      <p className="mt-1.5 text-sm" style={{ color: 'var(--color-muted)' }}>
+                        Confirming your wallet status before opening {gateMeta.label}.
+                      </p>
+                    </div>
+                  ) : privyProvisioning || privyAuthenticated ? (
+                    <div className="py-2">
+                      <div
+                        className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium"
+                        style={{
+                          background: 'var(--color-paper)',
+                          borderColor: 'var(--color-rule)',
+                          color: 'var(--color-ink-2)',
+                        }}
+                      >
+                        {privyProvisioning ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <ShieldCheck className="h-3.5 w-3.5" />
+                        )}
+                        <span>{email || 'Signed in'}</span>
+                      </div>
+
+                      <h1
+                        className="mt-4 font-display text-2xl font-semibold tracking-tight"
+                        style={{ color: 'var(--color-ink)' }}
+                      >
+                        {privyProvisioning
+                          ? 'Setting up your Stellar wallet'
+                          : 'Finish setting up your wallet'}
+                      </h1>
+                      <p
+                        className="mt-2 text-sm leading-relaxed"
+                        style={{ color: 'var(--color-muted)' }}
+                      >
+                        {privyProvisioning
+                          ? 'Creating your non-custodial Ed25519 wallet on Stellar Mainnet. Zero XLM is required to start.'
+                          : 'Your account is signed in, but your Stellar wallet did not finish initializing.'}
+                      </p>
+
+                      {privyError ? (
+                        <div
+                          className="mt-4 rounded-xl border px-3.5 py-2.5 text-sm"
+                          style={{
+                            borderColor: 'var(--color-paid)',
+                            color: 'var(--color-paid)',
+                            background: 'var(--color-paper)',
+                          }}
+                        >
+                          {privyError}
+                        </div>
+                      ) : null}
+
+                      {!privyProvisioning ? (
+                        <div className="mt-6 flex flex-col gap-2.5">
+                          <button
+                            type="button"
+                            onClick={retryPrivyWallet}
+                            className="coral-btn-ink w-full"
+                            style={{ minHeight: 48, borderRadius: 14 }}
+                          >
+                            Retry wallet setup
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleDisconnect}
+                            className="coral-btn-card w-full"
+                            style={{ minHeight: 44, borderRadius: 14 }}
+                          >
+                            Sign out
+                          </button>
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <div>
+                      <h1
+                        className="font-display text-[1.65rem] font-semibold leading-tight tracking-tight"
+                        style={{ color: 'var(--color-ink)' }}
+                      >
+                        {gateMeta.title}
+                      </h1>
+                      <p
+                        className="mt-2.5 text-sm leading-relaxed"
+                        style={{ color: 'var(--color-muted)' }}
+                      >
+                        {gateMeta.description}
+                      </p>
+
+                      {error || privyError ? (
+                        <div
+                          className="mt-4 rounded-xl border px-3.5 py-2.5 text-sm"
+                          style={{
+                            borderColor: 'var(--color-paid)',
+                            color: 'var(--color-paid)',
+                            background: 'var(--color-paper)',
+                          }}
+                        >
+                          {error || privyError}
+                        </div>
+                      ) : null}
+
+                      <div className="mt-6 space-y-3">
+                        {privyConfigured ? (
+                          <button
+                            type="button"
+                            disabled={busy || !privyReady}
+                            onClick={() => connectPrivy(currentWorkspaceUrl)}
+                            className="coral-btn-ink flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left"
+                            style={{ minHeight: 62, borderRadius: 16 }}
+                          >
+                            <span className="flex min-w-0 items-center gap-3">
+                              <Mail className="h-5 w-5 shrink-0" />
+                              <span className="min-w-0 leading-snug">
+                                <span className="block text-sm font-medium">
+                                  Continue with Email or Google
+                                </span>
+                                <span className="mt-0.5 block text-xs opacity-75">
+                                  Instant Stellar wallet
+                                </span>
+                              </span>
+                            </span>
+                            <span className="shrink-0 whitespace-nowrap text-xs font-medium">
+                              {!privyReady ? 'Loading…' : 'Sign in'}
+                            </span>
+                          </button>
+                        ) : null}
+
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void handleFreighter()}
+                          className={`${
+                            privyConfigured ? 'coral-btn-card' : 'coral-btn-ink'
+                          } flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left`}
+                          style={{ minHeight: 62, borderRadius: 16 }}
+                        >
+                          <span className="flex min-w-0 items-center gap-3">
+                            <ShieldCheck
+                              className="h-5 w-5 shrink-0"
+                              style={privyConfigured ? { color: 'var(--color-ink)' } : undefined}
+                            />
+                            <span className="min-w-0 leading-snug">
+                              <span
+                                className="block text-sm font-medium"
+                                style={privyConfigured ? { color: 'var(--color-ink)' } : undefined}
+                              >
+                                Freighter / Varial wallet
+                              </span>
+                              <span
+                                className={`mt-0.5 block text-xs ${privyConfigured ? '' : 'opacity-75'}`}
+                                style={
+                                  privyConfigured ? { color: 'var(--color-muted)' } : undefined
+                                }
+                              >
+                                Stellar browser extension
+                              </span>
+                            </span>
+                          </span>
+                          <span
+                            className="shrink-0 whitespace-nowrap text-xs font-medium"
+                            style={privyConfigured ? { color: 'var(--color-ink)' } : undefined}
+                          >
+                            {busy ? 'Connecting…' : 'Connect'}
+                          </span>
+                        </button>
+                      </div>
+
+                      <div
+                        className="mt-6 border-t pt-4 text-xs"
+                        style={{ borderColor: 'var(--color-rule)', color: 'var(--color-muted)' }}
+                      >
+                        <p>Non-custodial Stellar wallet · 0 XLM required to start.</p>
+                        {gateMeta.showGuestCheckoutPreview ? (
+                          <p className="mt-2">
+                            Customers pay without signing up.{' '}
+                            <Link
+                              href="/pay/kola-provisions"
+                              className="font-medium underline underline-offset-4"
+                              style={{ color: 'var(--color-ink)' }}
+                            >
+                              Preview guest checkout
+                            </Link>
+                          </p>
+                        ) : null}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </main>
+        </div>
       ) : (
-        /* CONSUMER BANKING WORKSPACE SHELL (/app, /ai, /shops) — Clean TekPay-style Sidebar */
+        /* AUTHENTICATED BANKING WORKSPACE SHELL (/app, /ai, /shops) */
         <div className="flex min-h-screen" style={{ background: 'var(--color-paper)' }}>
           {/* Desktop Docked Left Sidebar */}
           <aside
@@ -503,130 +809,71 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
               </div>
             </div>
 
-            {/* Sidebar Account Footer — Clean TekPay Minimal Profile Row */}
+            {/* Sidebar Account Footer */}
             <div className="border-t pt-4" style={{ borderColor: 'var(--color-rule)' }}>
-              {address ? (
-                <div className="space-y-2.5 px-1">
-                  <div className="flex items-center justify-between gap-2 text-[11px]">
-                    <span style={{ color: 'var(--color-muted)' }}>Wallet</span>
-                    <button
-                      type="button"
-                      onClick={copyAddress}
-                      className="font-mono inline-flex items-center gap-1 font-medium transition-opacity hover:opacity-75 cursor-pointer"
-                      style={{ color: 'var(--color-ink-2)' }}
-                    >
-                      <span>{shortKey(address, 5, 4)}</span>
-                      {copiedKey ? (
-                        <Check className="h-3 w-3 text-emerald-600" />
-                      ) : (
-                        <Copy className="h-3 w-3" style={{ color: 'var(--color-muted)' }} />
-                      )}
-                    </button>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span
-                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold uppercase"
-                        style={{ background: 'var(--color-cta)', color: 'var(--color-cta-ink)' }}
-                      >
-                        {walletMode === 'privy'
-                          ? (email?.[0] || 'P')
-                          : walletMode === 'freighter'
-                            ? 'F'
-                            : 'T'}
-                      </span>
-                      <div className="min-w-0">
-                        <p
-                          className="truncate text-xs font-semibold leading-tight"
-                          style={{ color: 'var(--color-ink)' }}
-                          title={email || undefined}
-                        >
-                          {walletMode === 'privy'
-                            ? email || 'Privy wallet'
-                            : walletMode === 'freighter'
-                              ? 'Freighter'
-                              : 'Testnet session'}
-                        </p>
-                        <p
-                          className="fig truncate text-[11px] leading-tight"
-                          style={{ color: 'var(--color-muted)' }}
-                        >
-                          ${balances.usdc} USDC
-                        </p>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={handleDisconnect}
-                      aria-label="Sign out"
-                      title="Sign out"
-                      className="rounded-full p-1.5 transition-colors hover:bg-[#f0eee8] cursor-pointer"
-                      style={{ color: 'var(--color-muted)' }}
-                    >
-                      <LogOut className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
-              ) : privyProvisioning ? (
-                <div
-                  className="flex items-center justify-center gap-2 rounded-full border px-3 py-2.5 text-xs font-medium"
-                  style={{
-                    background: 'var(--color-paper)',
-                    borderColor: 'var(--color-rule)',
-                    color: 'var(--color-ink-2)',
-                  }}
-                >
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  <span>Creating Stellar wallet…</span>
-                </div>
-              ) : privyAuthenticated ? (
-                <div className="space-y-2 px-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <p
-                      className="truncate text-xs font-semibold"
-                      style={{ color: 'var(--color-ink)' }}
-                      title={email || undefined}
-                    >
-                      {email || 'Signed in'}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={handleDisconnect}
-                      aria-label="Sign out"
-                      title="Sign out"
-                      className="rounded-full p-1.5 transition-colors hover:bg-[#f0eee8] cursor-pointer"
-                      style={{ color: 'var(--color-muted)' }}
-                    >
-                      <LogOut className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                  {privyError ? (
-                    <p className="text-[11px] leading-snug text-rose-700">{privyError}</p>
-                  ) : null}
+              <div className="space-y-2.5 px-1">
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span style={{ color: 'var(--color-muted)' }}>Wallet</span>
                   <button
                     type="button"
-                    onClick={retryPrivyWallet}
-                    className="coral-btn-card w-full"
-                    style={{ minHeight: 36, fontSize: '0.8125rem' }}
+                    onClick={copyAddress}
+                    className="font-mono inline-flex items-center gap-1 font-medium transition-opacity hover:opacity-75 cursor-pointer"
+                    style={{ color: 'var(--color-ink-2)' }}
                   >
-                    Setup Stellar wallet
+                    <span>{shortKey(address, 5, 4)}</span>
+                    {copiedKey ? (
+                      <Check className="h-3 w-3 text-emerald-600" />
+                    ) : (
+                      <Copy className="h-3 w-3" style={{ color: 'var(--color-muted)' }} />
+                    )}
                   </button>
                 </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setError(null);
-                    setConnectModalOpen(true);
-                  }}
-                  className="coral-btn-ink w-full"
-                  style={{ minHeight: 40, fontSize: '0.875rem' }}
-                >
-                  Sign in
-                </button>
-              )}
+
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold uppercase"
+                      style={{ background: 'var(--color-cta)', color: 'var(--color-cta-ink)' }}
+                    >
+                      {walletMode === 'privy'
+                        ? (email?.[0] || 'P')
+                        : walletMode === 'freighter'
+                          ? 'F'
+                          : 'T'}
+                    </span>
+                    <div className="min-w-0">
+                      <p
+                        className="truncate text-xs font-semibold leading-tight"
+                        style={{ color: 'var(--color-ink)' }}
+                        title={email || undefined}
+                      >
+                        {walletMode === 'privy'
+                          ? email || 'Privy wallet'
+                          : walletMode === 'freighter'
+                            ? 'Freighter'
+                            : 'Testnet session'}
+                      </p>
+                      <p
+                        className="fig truncate text-[11px] leading-tight"
+                        style={{ color: 'var(--color-muted)' }}
+                      >
+                        ${balances.usdc} USDC
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleDisconnect}
+                    aria-label="Sign out"
+                    title="Sign out"
+                    className="rounded-full p-1.5 transition-colors hover:bg-[#f0eee8] cursor-pointer"
+                    style={{ color: 'var(--color-muted)' }}
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
             </div>
           </aside>
 
@@ -649,49 +896,14 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                 <span>Nogah</span>
               </Link>
               <div className="flex items-center gap-2">
-                {address ? (
-                  <button
-                    type="button"
-                    onClick={copyAddress}
-                    className="coral-btn-card fig"
-                    style={{ minHeight: 34, padding: '0 12px', fontSize: '0.75rem' }}
-                  >
-                    {shortKey(address, 4, 4)}
-                  </button>
-                ) : privyProvisioning ? (
-                  <span
-                    className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium"
-                    style={{
-                      background: 'var(--color-paper)',
-                      borderColor: 'var(--color-rule)',
-                      color: 'var(--color-ink-2)',
-                    }}
-                  >
-                    <Loader2 className="h-3 w-3 animate-spin" />
-                    Setting up…
-                  </span>
-                ) : privyAuthenticated ? (
-                  <button
-                    type="button"
-                    onClick={retryPrivyWallet}
-                    className="coral-btn-card"
-                    style={{ minHeight: 34, padding: '0 12px', fontSize: '0.75rem' }}
-                  >
-                    Setup wallet
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setError(null);
-                      setConnectModalOpen(true);
-                    }}
-                    className="coral-btn-ink"
-                    style={{ minHeight: 34, padding: '0 14px', fontSize: '0.8125rem' }}
-                  >
-                    Sign in
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={copyAddress}
+                  className="coral-btn-card fig"
+                  style={{ minHeight: 34, padding: '0 12px', fontSize: '0.75rem' }}
+                >
+                  {copiedKey ? 'Copied' : shortKey(address, 4, 4)}
+                </button>
                 <button
                   type="button"
                   aria-label="Toggle navigation menu"
@@ -726,6 +938,17 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                       </Link>
                     );
                   })}
+                  <div className="mt-2 border-t pt-2" style={{ borderColor: 'var(--color-rule)' }}>
+                    <button
+                      type="button"
+                      onClick={handleDisconnect}
+                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-medium transition-colors hover:bg-[#f0eee8] cursor-pointer"
+                      style={{ color: 'var(--color-ink-2)' }}
+                    >
+                      <LogOut className="h-4 w-4" />
+                      <span>Sign out</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             ) : null}

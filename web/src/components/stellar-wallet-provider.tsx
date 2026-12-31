@@ -83,6 +83,7 @@ interface StellarWalletContextValue {
   userHandle: string | null;
   setUserHandle: (handle: string | null) => void;
   walletMode: WalletMode;
+  authReady: boolean;
   privyConfigured: boolean;
   privyReady: boolean;
   privyAuthenticated: boolean;
@@ -286,6 +287,7 @@ const StellarWalletContext = createContext<StellarWalletContextValue | null>(nul
 
 interface CoreWalletBridgeProps {
   children: React.ReactNode;
+  configReady: boolean;
   privyConfigured: boolean;
   privyReady: boolean;
   privyAuthenticated: boolean;
@@ -302,6 +304,7 @@ interface CoreWalletBridgeProps {
 
 function CoreStellarWalletProvider({
   children,
+  configReady,
   privyConfigured,
   privyReady,
   privyAuthenticated,
@@ -323,6 +326,7 @@ function CoreStellarWalletProvider({
   const [network, setNetworkState] = useState<StellarNetworkKey>(defaultNet);
   const [localAddress, setLocalAddress] = useState<string | null>(null);
   const [localMode, setLocalMode] = useState<'freighter' | 'embedded' | null>(null);
+  const [localHydrated, setLocalHydrated] = useState(false);
   // Keep ephemeral Testnet secret inside a private ref closure — never expose in React Context state.
   const embeddedSecretRef = useRef<string | null>(null);
   const fetchSeqRef = useRef(0);
@@ -366,8 +370,12 @@ function CoreStellarWalletProvider({
       }
     } catch {
       // Ignore storage errors
+    } finally {
+      setLocalHydrated(true);
     }
   }, []);
+
+  const authReady = configReady && localHydrated && (!privyConfigured || privyReady);
 
   // Derive active wallet (explicit Freighter/embedded takes priority when selected; otherwise Privy)
   const usePrivySession = !localMode && privyAuthenticated && Boolean(privyAddress);
@@ -753,6 +761,7 @@ function CoreStellarWalletProvider({
       sessionStorage.removeItem(SESSION_SECRET_KEY);
       sessionStorage.removeItem(STORAGE_MODE_KEY);
       localStorage.removeItem('stelpay.embedded.secret.v1');
+      localStorage.removeItem('nogah.ask.threads.v2');
       localStorage.removeItem(STORAGE_MODE_KEY);
       localStorage.removeItem(STORAGE_ADDR_KEY);
     } catch {
@@ -1084,6 +1093,7 @@ function CoreStellarWalletProvider({
       userHandle,
       setUserHandle,
       walletMode,
+      authReady,
       privyConfigured,
       privyReady,
       privyAuthenticated,
@@ -1121,6 +1131,7 @@ function CoreStellarWalletProvider({
       userHandle,
       setUserHandle,
       walletMode,
+      authReady,
       privyConfigured,
       privyReady,
       privyAuthenticated,
@@ -1359,6 +1370,7 @@ function PrivyStellarBridge({ children }: { children: React.ReactNode }) {
         </div>
       ) : null}
       <CoreStellarWalletProvider
+      configReady={true}
       privyConfigured={true}
       privyReady={ready}
       privyAuthenticated={isPrivyAuthed}
@@ -1391,10 +1403,14 @@ export function StellarWalletProvider({
     ''
   ).trim();
   const [resolvedAppId, setResolvedAppId] = useState<string>(buildTimeAppId);
+  const [configChecked, setConfigChecked] = useState<boolean>(Boolean(buildTimeAppId));
 
   // Runtime fallback for Docker/Railway deployments where NEXT_PUBLIC_PRIVY_APP_ID is injected at runtime
   useEffect(() => {
-    if (resolvedAppId) return;
+    if (resolvedAppId) {
+      setConfigChecked(true);
+      return;
+    }
     let active = true;
     fetch('/api/config', { cache: 'no-store' })
       .then((r) => r.json())
@@ -1403,7 +1419,10 @@ export function StellarWalletProvider({
           setResolvedAppId(d.privyAppId.trim());
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (active) setConfigChecked(true);
+      });
     return () => {
       active = false;
     };
@@ -1429,6 +1448,7 @@ export function StellarWalletProvider({
 
   return (
     <CoreStellarWalletProvider
+      configReady={configChecked}
       privyConfigured={false}
       privyReady={true}
       privyAuthenticated={false}

@@ -1048,6 +1048,7 @@ export default function HomePage() {
 
       {/* SECTION 5 (piece-5) — ASK NOGAH & SOROBAN SPEND GUARDRAILS */}
       <section
+        id="ask-nogah"
         className="nogah-rule-top"
         style={{ paddingBlock: 'var(--section-gap)', background: 'var(--color-paper)' }}
       >
@@ -1139,6 +1140,7 @@ export default function HomePage() {
 
       {/* SECTION 6 (piece-6) — REAL STOREFRONT PHOTOGRAPHY, GUEST CHECKOUT & HORIZON DEX AUTO-FX */}
       <section
+        id="merchants"
         className="nogah-rule-top"
         style={{ paddingBlock: 'var(--section-gap)', background: 'var(--color-cotton)' }}
       >
@@ -1234,6 +1236,7 @@ export default function HomePage() {
 
       {/* SECTION 7 (piece-7) — ONE-SCRIPT-TAG MERCHANT EMBED */}
       <section
+        id="embed"
         className="nogah-rule-top"
         style={{ paddingBlock: 'var(--section-gap)', background: 'var(--color-paper)' }}
       >
