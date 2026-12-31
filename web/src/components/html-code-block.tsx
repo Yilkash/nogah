@@ -5,11 +5,7 @@ import { Check, Copy } from 'lucide-react';
 
 /**
  * Pure React HTML syntax highlighter (zero `dangerouslySetInnerHTML`).
- * Vibrant high-contrast dark editor palette:
- * - Tag names (`script`, `button`): rose (`#f472b6`)
- * - Attributes (`src`, `data-*`): sky (`#38bdf8`)
- * - String values: emerald (`#34d399`), numeric values: amber (`#fbbf24`), URLs: violet (`#c084fc`)
- * - Punctuation (`<`, `>`, `=`, `/`): muted slate (`#7d8590`)
+ * Clean warm-obsidian architectural palette with high-contrast tokens.
  */
 function renderAttributes(attrChunk: string, keyPrefix: string): ReactNode[] {
   const nodes: ReactNode[] = [];
@@ -21,7 +17,7 @@ function renderAttributes(attrChunk: string, keyPrefix: string): ReactNode[] {
   while ((m = attrRe.exec(attrChunk)) !== null) {
     if (m.index > last) {
       nodes.push(
-        <span key={`${keyPrefix}-r-${k++}`} className="text-[#e6edf3]">
+        <span key={`${keyPrefix}-r-${k++}`} className="text-[#f1f0ec]">
           {attrChunk.slice(last, m.index)}
         </span>
       );
@@ -29,7 +25,7 @@ function renderAttributes(attrChunk: string, keyPrefix: string): ReactNode[] {
     const [, space, name, eq, fullVal, dqVal, sqVal] = m;
     nodes.push(<span key={`${keyPrefix}-s-${k++}`}>{space}</span>);
     nodes.push(
-      <span key={`${keyPrefix}-n-${k++}`} className="text-[#38bdf8]">
+      <span key={`${keyPrefix}-n-${k++}`} className="text-[#9fd3c7]">
         {name}
       </span>
     );
@@ -38,7 +34,7 @@ function renderAttributes(attrChunk: string, keyPrefix: string): ReactNode[] {
       const isNum = /^\d+(\.\d+)?$/.test(inner);
       const isUrl = /^https?:\/\//i.test(inner);
       nodes.push(
-        <span key={`${keyPrefix}-e-${k++}`} className="text-[#7d8590]">
+        <span key={`${keyPrefix}-e-${k++}`} className="text-[#8b93a0]">
           {eq}
         </span>
       );
@@ -46,7 +42,7 @@ function renderAttributes(attrChunk: string, keyPrefix: string): ReactNode[] {
         <span
           key={`${keyPrefix}-v-${k++}`}
           className={
-            isUrl ? 'text-[#c084fc]' : isNum ? 'text-[#fbbf24]' : 'text-[#34d399]'
+            isUrl ? 'text-[#e9c88c]' : isNum ? 'text-[#f2b880]' : 'text-[#c4e8d8]'
           }
         >
           {fullVal}
@@ -58,7 +54,7 @@ function renderAttributes(attrChunk: string, keyPrefix: string): ReactNode[] {
 
   if (last < attrChunk.length) {
     nodes.push(
-      <span key={`${keyPrefix}-tail`} className="text-[#e6edf3]">
+      <span key={`${keyPrefix}-tail`} className="text-[#f1f0ec]">
         {attrChunk.slice(last)}
       </span>
     );
@@ -88,7 +84,7 @@ function tokenizeHtmlLine(
       nodes.push(...renderAttributes(before, `${lineIdx}-mb`));
     }
     nodes.push(
-      <span key={`${lineIdx}-gt`} className="text-[#7d8590]">
+      <span key={`${lineIdx}-gt`} className="text-[#8b93a0]">
         &gt;
       </span>
     );
@@ -108,19 +104,19 @@ function tokenizeHtmlLine(
   while ((m = tagRe.exec(line)) !== null) {
     if (m.index > last) {
       nodes.push(
-        <span key={`${lineIdx}-txt-${k++}`} className="text-[#f1f5f9]">
+        <span key={`${lineIdx}-txt-${k++}`} className="text-[#f7f6f2]">
           {line.slice(last, m.index)}
         </span>
       );
     }
     const [, openBracket, tagName, attrs, closeBracket] = m;
     nodes.push(
-      <span key={`${lineIdx}-ob-${k++}`} className="text-[#7d8590]">
+      <span key={`${lineIdx}-ob-${k++}`} className="text-[#8b93a0]">
         {openBracket}
       </span>
     );
     nodes.push(
-      <span key={`${lineIdx}-tn-${k++}`} className="text-[#f472b6]">
+      <span key={`${lineIdx}-tn-${k++}`} className="text-[#ffffff] font-medium">
         {tagName}
       </span>
     );
@@ -129,7 +125,7 @@ function tokenizeHtmlLine(
     }
     if (closeBracket) {
       nodes.push(
-        <span key={`${lineIdx}-cb-${k++}`} className="text-[#7d8590]">
+        <span key={`${lineIdx}-cb-${k++}`} className="text-[#8b93a0]">
           {closeBracket}
         </span>
       );
@@ -141,7 +137,7 @@ function tokenizeHtmlLine(
 
   if (last < line.length) {
     nodes.push(
-      <span key={`${lineIdx}-end`} className="text-[#f1f5f9]">
+      <span key={`${lineIdx}-end`} className="text-[#f7f6f2]">
         {line.slice(last)}
       </span>
     );
@@ -174,48 +170,41 @@ export function HtmlCodeBlock({
   });
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-[#242c3b] bg-[#111622] shadow-[0_8px_24px_rgba(15,23,42,0.14)]">
-      <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] bg-[#171d2c] px-4 py-2.5 text-[11px] font-mono">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <span className="flex items-center gap-1.5 shrink-0" aria-hidden="true">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f56]" />
-            <span className="h-2.5 w-2.5 rounded-full bg-[#ffbd2e]" />
-            <span className="h-2.5 w-2.5 rounded-full bg-[#27c93f]" />
-          </span>
-          <span className="text-[#94a3b8] truncate">{filename}</span>
+    <div className="overflow-hidden rounded-2xl border border-[#2a2e36] bg-[#141619]">
+      <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] bg-[#1a1d22] px-4 py-3 text-xs font-mono">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="truncate text-[#e6e3dc]">{filename}</span>
           {subtitle ? (
-            <span className="hidden sm:inline text-[#64748b] truncate">· {subtitle}</span>
+            <span className="hidden truncate text-[#a6adb8] sm:inline">· {subtitle}</span>
           ) : null}
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="rounded-full bg-[#38bdf8]/15 px-2 py-0.5 text-[10px] font-semibold text-[#38bdf8]">
-            {langLabel}
-          </span>
+        <div className="flex shrink-0 items-center gap-2.5">
+          <span className="text-[#a6adb8]">{langLabel}</span>
           {onCopy ? (
             <button
               type="button"
               onClick={onCopy}
-              className="inline-flex items-center gap-1 rounded-full bg-white/[0.08] px-2.5 py-0.5 font-sans text-[11px] font-medium text-[#f1f5f9] hover:bg-white/[0.16] transition-colors cursor-pointer"
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-white/[0.16] bg-white/[0.07] px-3 py-1 font-sans text-xs font-medium text-[#f7f6f2] transition-colors hover:bg-white/[0.14] cursor-pointer"
             >
               {copied ? (
-                <Check className="h-3 w-3 text-[#34d399]" />
+                <Check className="h-3.5 w-3.5 text-[#a8dfc9]" />
               ) : (
-                <Copy className="h-3 w-3 text-[#94a3b8]" />
+                <Copy className="h-3.5 w-3.5 text-[#cbd1da]" />
               )}
-              <span>{copied ? 'Copied' : 'Copy'}</span>
+              <span>{copied ? 'Copied' : 'Copy snippet'}</span>
             </button>
           ) : null}
         </div>
       </div>
 
-      <pre className="overflow-x-auto px-4 py-4 text-[12.5px] font-mono leading-relaxed">
+      <pre className="overflow-x-auto px-4 py-5 text-[13px] font-mono leading-relaxed">
         <code>
           {renderedLines.map((nodes, idx) => (
             <div key={idx} className="flex">
               <span
                 aria-hidden="true"
-                className="w-7 shrink-0 select-none pr-3 text-right text-[#4b5568] tabular-nums"
+                className="w-7 shrink-0 select-none pr-3 text-right text-[#6b7280] tabular-nums"
               >
                 {idx + 1}
               </span>

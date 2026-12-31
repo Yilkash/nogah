@@ -1,5 +1,4 @@
-/* hallmark: 2.0.0 · theme: obsidian-emerald (custom) · genre: modern-minimal · posture: restrained · signature: live-settlement-converter */
-/* critique: obsidian black primary controls, forest emerald verified signals, clean rounded-2xl fintech surfaces on cool-neutral canvas, Familjen Grotesk + IBM Plex Sans + JetBrains Mono */
+/* Nogah Design Tokens · Warm Limestone, Obsidian Ink & Forest Emerald */
 
 :root {
   color-scheme: light;
@@ -21,11 +20,11 @@
   --text-xl: 1.375rem;
   --text-2xl: 1.75rem;
   --text-3xl: 2.25rem;
-  --text-display-s: clamp(2rem, 3.2vw + 0.4rem, 3rem);
-  --text-display: clamp(2.5rem, 4.1vw + 0.5rem, 3.85rem);
-  --text-section: clamp(1.75rem, 2.2vw + 0.7rem, 2.5rem);
-  --text-title: clamp(1.125rem, 0.6vw + 0.85rem, 1.375rem);
-  --text-lead: clamp(1rem, 0.25vw + 0.92rem, 1.125rem);
+  --text-display-s: clamp(1.85rem, 3vw + 0.35rem, 2.85rem);
+  --text-display: clamp(1.95rem, 4.1vw + 0.35rem, 3.85rem);
+  --text-section: clamp(1.75rem, 2.4vw + 0.65rem, 2.65rem);
+  --text-title: clamp(1.125rem, 0.6vw + 0.88rem, 1.375rem);
+  --text-lead: clamp(1.02rem, 0.35vw + 0.92rem, 1.2rem);
 
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
@@ -34,12 +33,12 @@
   --dur-short: 200ms;
   --dur-long: 360ms;
 
-  --container: 1200px;
+  --container: 1180px;
   --gutter: 32px;
   --gap-columns: 24px;
-  --section-gap-s: 56px;
-  --section-gap: 72px;
-  --section-gap-l: 88px;
+  --section-gap-s: 60px;
+  --section-gap: 84px;
+  --section-gap-l: 108px;
 
   --z-base: 1;
   --z-raised: 10;
@@ -50,60 +49,61 @@
   --z-toast: 500;
   --z-tooltip: 600;
 
-  /* Soft Refined Charcoal & Neutral Canvas — Airy, Zero Harsh Pitch Black */
-  --color-paper: #f8f9fb;
-  --color-paper-2: #f2f4f7;
-  --color-paper-3: #e7ebf0;
-  --color-ink: #1a202c;
-  --color-ink-2: #3b4656;
-  --color-muted: #5c6777;
-  --color-rule: #eaedf2;
-  --color-rule-2: #d8dee6;
+  /* Warm Limestone Canvas & High-Contrast Obsidian Ink (>= 5.4:1 muted on stone) */
+  --color-paper: #f8f7f4;
+  --color-paper-2: #f0eee8;
+  --color-paper-3: #e5e2da;
+  --color-ink: #15171a;
+  --color-ink-2: #343941;
+  --color-muted: #525964;
+  --color-rule: #e6e3dc;
+  --color-rule-2: #d2cec5;
 
-  --color-graphite: #1e2430;
-  --color-graphite-2: #283040;
-  --color-graphite-ink: #f8fafc;
-  --color-graphite-muted: #94a3b8;
+  /* Warm Obsidian Dark Surface */
+  --color-graphite: #141619;
+  --color-graphite-2: #1e2127;
+  --color-graphite-ink: #f7f6f2;
+  --color-graphite-muted: #a6adb8;
 
-  /* Soft Charcoal Primary CTA (Balanced, Never Harsh Jet Black) */
-  --color-cta: #242b38;
-  --color-cta-hover: #353f52;
-  --color-cta-edge: #1c222d;
+  /* Primary Obsidian CTA */
+  --color-cta: #15171a;
+  --color-cta-hover: #272b32;
+  --color-cta-edge: #0f1114;
   --color-cta-ink: #ffffff;
 
-  /* Crisp Charcoal Accent */
-  --color-accent: #242b38;
-  --color-accent-2: #3b4656;
-  --color-accent-light: #94a3b8;
-  --color-accent-wash: #f8f9fb;
-  --color-accent-soft: #f2f4f7;
-  --color-accent-border: #eaedf2;
+  /* Forest Emerald Verified Accent */
+  --color-accent: #0a6b4f;
+  --color-accent-2: #0d7a5b;
+  --color-accent-light: #a8dfc9;
+  --color-accent-wash: #ecf7f3;
+  --color-accent-soft: #e3f3ed;
+  --color-accent-border: #b8e4d3;
   --color-accent-ink: #ffffff;
-  --color-accent-deep: #1a202c;
-  --color-accent-edge: #1c222d;
-  --color-focus: #242b38;
+  --color-accent-deep: #07533d;
+  --color-accent-edge: #064432;
+  --color-focus: #15171a;
 
-  --color-glyph-1: #eaedf2;
-  --color-glyph-2: #d8dee6;
-  --color-glyph-3: #94a3b8;
+  --color-glyph-1: #e6e3dc;
+  --color-glyph-2: #d2cec5;
+  --color-glyph-3: #7d8590;
 
   --color-key-face: #ffffff;
-  --color-key-edge: #d8dee6;
+  --color-key-edge: #d2cec5;
 
   --color-cotton: #ffffff;
-  --color-desk: #ffffff;
-  --color-print: #1a202c;
-  --color-board: #1e2430;
-  --color-board-type: #f8fafc;
-  --color-board-muted: #94a3b8;
-  --color-board-rule: #263142;
+  --color-desk: #f8f7f4;
+  --color-print: #15171a;
+  --color-board: #141619;
+  --color-board-type: #f7f6f2;
+  --color-board-muted: #a6adb8;
+  --color-board-rule: #2a2e36;
 
-  --color-error: #dc2626;
-  --color-paid: #dc2626;
-  --color-success: #059669;
+  --color-error: #b91c1c;
+  --color-paid: #b91c1c;
+  --color-success: #0a6b4f;
 
-  --font-display: var(--font-geist-sans, ui-sans-serif), ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-body: var(--font-geist-sans, ui-sans-serif), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-public-sans, "Public Sans"), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-body: var(--font-public-sans, "Public Sans"), ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-outlier: var(--font-geist-mono, ui-monospace), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   --radius-card: 16px;
@@ -113,12 +113,12 @@
   --radius-groove: 9999px;
   --rule-hair: 1px;
 
-  --shadow-card: 0 1px 2px rgba(13, 17, 23, 0.04);
-  --shadow-key: 0 1px 2px rgba(13, 17, 23, 0.06);
-  --shadow-key-accent: 0 1px 3px rgba(13, 17, 23, 0.16);
-  --shadow-key-press: inset 0 1px 2px rgba(13, 17, 23, 0.12);
-  --cast-deep: 0 10px 28px -8px rgba(13, 17, 23, 0.28);
+  --shadow-card: 0 1px 2px rgba(21, 23, 26, 0.04), 0 8px 24px -12px rgba(21, 23, 26, 0.06);
+  --shadow-key: 0 1px 2px rgba(21, 23, 26, 0.05);
+  --shadow-key-accent: 0 1px 3px rgba(21, 23, 26, 0.16);
+  --shadow-key-press: inset 0 1px 2px rgba(21, 23, 26, 0.12);
+  --cast-deep: 0 14px 36px -12px rgba(21, 23, 26, 0.24);
 
-  --tracking-display: -0.025em;
+  --tracking-display: -0.024em;
   --display-weight: 600;
 }

@@ -150,6 +150,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
   const isCheckout = pathname.startsWith('/pay/');
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [publicMenuOpen, setPublicMenuOpen] = useState(false);
   const [copiedKey, setCopiedKey] = useState(false);
 
   // Connect modal state
@@ -160,6 +161,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     setMobileNavOpen(false);
+    setPublicMenuOpen(false);
   }, [pathname, activeTabParam]);
 
   function copyAddress() {
@@ -225,21 +227,22 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
     <>
       {isPublicPage ? (
         /* PUBLIC MARKETING + PROOF LEDGER SHELL (/, /proof) */
-        <div className="flex min-h-screen flex-col">
+        <div className="flex min-h-screen flex-col" style={{ background: 'var(--color-paper)' }}>
           <header
             className="no-print sticky top-0 z-[300] border-b"
             style={{
-              background: 'color-mix(in oklab, var(--color-cotton) 92%, transparent)',
+              background: 'color-mix(in oklab, var(--color-paper) 92%, transparent)',
               backdropFilter: 'blur(12px)',
               WebkitBackdropFilter: 'blur(12px)',
               borderColor: 'var(--color-rule)',
             }}
           >
-            <div className="coral-container flex h-[68px] items-center justify-between gap-6">
+            <div className="coral-container flex h-[68px] items-center justify-between gap-4">
               <Link
                 href="/"
+                rel="home"
                 aria-label="Nogah home"
-                className="inline-flex items-center gap-2 font-display text-[1.2rem] font-semibold tracking-tight"
+                className="inline-flex min-h-[44px] items-center gap-2 font-display text-[1.2rem] font-semibold tracking-tight"
                 style={{ color: 'var(--color-ink)' }}
               >
                 <NogahMark />
@@ -248,7 +251,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
 
               <nav aria-label="Primary" className="hidden items-center gap-1 md:flex">
                 {[
-                  { href: '/#how-it-works', label: 'How it settles' },
+                  { href: '/#corridors', label: 'Corridors' },
                   { href: '/ai', label: 'Ask Nogah' },
                   { href: '/shops', label: 'Merchants' },
                   { href: '/proof', label: 'Proof ledger' },
@@ -258,10 +261,10 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                     <Link
                       key={link.href}
                       href={link.href}
-                      className="rounded-full px-3.5 py-1.5 text-[0.875rem] font-medium transition-colors hover:bg-[#f8f9fb]"
+                      className="inline-flex min-h-[40px] items-center rounded-full px-3.5 text-[0.9375rem] font-medium transition-colors hover:bg-[#f0eee8]"
                       style={{
                         background: active ? 'var(--color-paper-2)' : undefined,
-                        color: active ? 'var(--color-ink)' : 'var(--color-muted)',
+                        color: active ? 'var(--color-ink)' : 'var(--color-ink-2)',
                       }}
                     >
                       {link.label}
@@ -270,12 +273,12 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                 })}
               </nav>
 
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2">
                 {address || privyAuthenticated ? (
                   <Link
                     href="/app"
                     className="coral-btn-ink"
-                    style={{ minHeight: 38, padding: '0 16px', fontSize: '0.875rem' }}
+                    style={{ minHeight: 40, padding: '0 18px', fontSize: '0.875rem' }}
                   >
                     <span>Open app</span>
                     <ArrowRight className="h-4 w-4" />
@@ -288,13 +291,51 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                       setConnectModalOpen(true, '/app');
                     }}
                     className="coral-btn-ink"
-                    style={{ minHeight: 38, padding: '0 16px', fontSize: '0.875rem' }}
+                    style={{ minHeight: 40, padding: '0 18px', fontSize: '0.875rem' }}
                   >
                     Sign in
                   </button>
                 )}
+
+                <button
+                  type="button"
+                  aria-label="Toggle site menu"
+                  aria-expanded={publicMenuOpen}
+                  onClick={() => setPublicMenuOpen((v) => !v)}
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-[#f0eee8] md:hidden cursor-pointer"
+                  style={{ color: 'var(--color-ink)' }}
+                >
+                  {publicMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+                </button>
               </div>
             </div>
+
+            {publicMenuOpen ? (
+              <nav
+                aria-label="Mobile menu"
+                className="border-t px-4 py-3 md:hidden"
+                style={{ background: 'var(--color-cotton)', borderColor: 'var(--color-rule)' }}
+              >
+                <div className="flex flex-col gap-1">
+                  {[
+                    { href: '/#corridors', label: 'Corridors' },
+                    { href: '/ai', label: 'Ask Nogah' },
+                    { href: '/shops', label: 'Merchants' },
+                    { href: '/proof', label: 'Proof ledger' },
+                  ].map((link) => (
+                    <Link
+                      key={link.href}
+                      href={link.href}
+                      onClick={() => setPublicMenuOpen(false)}
+                      className="flex min-h-[44px] items-center rounded-xl px-3.5 text-[0.9375rem] font-medium transition-colors hover:bg-[#f0eee8]"
+                      style={{ color: 'var(--color-ink)' }}
+                    >
+                      {link.label}
+                    </Link>
+                  ))}
+                </div>
+              </nav>
+            ) : null}
           </header>
 
           <main className="flex-1">{children}</main>
@@ -373,7 +414,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                       key={item.id}
                       href={item.href}
                       className={`flex items-center gap-3 rounded-full px-3.5 py-2 text-[13.5px] transition-colors ${
-                        active ? '' : 'hover:bg-[#f8f9fb]'
+                        active ? '' : 'hover:bg-[#f0eee8]'
                       }`}
                       style={{
                         background: active ? 'var(--color-paper-2)' : undefined,
@@ -407,7 +448,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                         key={item.id}
                         href={item.href}
                         className={`flex items-center gap-3 rounded-full px-3.5 py-2 text-[13.5px] transition-colors ${
-                          active ? '' : 'hover:bg-[#f8f9fb]'
+                          active ? '' : 'hover:bg-[#f0eee8]'
                         }`}
                         style={{
                           background: active ? 'var(--color-paper-2)' : undefined,
@@ -442,7 +483,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                         key={item.id}
                         href={item.href}
                         className={`flex items-center gap-3 rounded-full px-3.5 py-2 text-[13.5px] transition-colors ${
-                          active ? '' : 'hover:bg-[#f8f9fb]'
+                          active ? '' : 'hover:bg-[#f0eee8]'
                         }`}
                         style={{
                           background: active ? 'var(--color-paper-2)' : undefined,
@@ -521,7 +562,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                       onClick={handleDisconnect}
                       aria-label="Sign out"
                       title="Sign out"
-                      className="rounded-full p-1.5 transition-colors hover:bg-[#f2f4f7] cursor-pointer"
+                      className="rounded-full p-1.5 transition-colors hover:bg-[#f0eee8] cursor-pointer"
                       style={{ color: 'var(--color-muted)' }}
                     >
                       <LogOut className="h-3.5 w-3.5" />
@@ -555,7 +596,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                       onClick={handleDisconnect}
                       aria-label="Sign out"
                       title="Sign out"
-                      className="rounded-full p-1.5 transition-colors hover:bg-[#f2f4f7] cursor-pointer"
+                      className="rounded-full p-1.5 transition-colors hover:bg-[#f0eee8] cursor-pointer"
                       style={{ color: 'var(--color-muted)' }}
                     >
                       <LogOut className="h-3.5 w-3.5" />

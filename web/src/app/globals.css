@@ -1,5 +1,4 @@
-/* hallmark: 2.0.0 · theme: obsidian-emerald (custom) · genre: modern-minimal · posture: restrained · signature: live-settlement-converter */
-/* critique: crisp rounded-2xl fintech cards, elevated tactile amount boxes, obsidian black primary CTAs, forest emerald verified signals, graphite code wells */
+/* Nogah Design System · Warm Editorial Fintech + Taste Skill 2.6 Primitives */
 
 @import "tailwindcss";
 @import "./tokens.css";
@@ -40,13 +39,13 @@ body {
   color: var(--color-ink);
   font-family: var(--font-body);
   font-size: var(--text-md);
-  line-height: 1.5;
+  line-height: 1.55;
   caret-color: var(--color-ink);
 }
 
 ::selection {
-  background: #e2e8f0;
-  color: #0d1117;
+  background: var(--color-accent-soft);
+  color: var(--color-ink);
 }
 
 :where(a, button, summary, [role="button"], [tabindex]):focus-visible {
@@ -95,27 +94,27 @@ code, pre, .font-mono {
   :root {
     --gutter: 24px;
     --section-gap-s: 48px;
-    --section-gap: 56px;
-    --section-gap-l: 64px;
+    --section-gap: 64px;
+    --section-gap-l: 76px;
   }
 }
 
 @media (max-width: 40rem) {
   :root {
-    --gutter: 16px;
+    --gutter: 18px;
     --section-gap-s: 40px;
-    --section-gap: 48px;
-    --section-gap-l: 56px;
+    --section-gap: 52px;
+    --section-gap-l: 64px;
   }
 }
 
-/* Pure Crisp White Hero Surface */
+/* Warm Limestone Hero Surface */
 .coral-desk {
-  background-color: #ffffff;
+  background-color: var(--color-paper);
   color: var(--color-ink);
 }
 
-/* Crisp Smooth Fintech Cards — Clean rounded-2xl white surface with 1px hairline border */
+/* Crisp Editorial Surface Cards */
 .coral-stock {
   background-color: var(--color-cotton);
   color: var(--color-print);
@@ -132,7 +131,7 @@ code, pre, .font-mono {
   box-shadow: var(--cast-deep);
 }
 
-/* Obsidian Graphite Dark Band & Code Material */
+/* Warm Obsidian Band & Code Material */
 .coral-board {
   background-color: var(--color-graphite);
   color: var(--color-graphite-ink);
@@ -146,18 +145,18 @@ code, pre, .font-mono {
   font-family: var(--font-outlier);
 }
 
-/* Semantic Emerald Success / Verified Pill */
+/* Forest Emerald Verified Status */
 .coral-stamp {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   padding: 4px 11px;
   border-radius: var(--radius-pill);
-  border: var(--rule-hair) solid #a7f3d0;
-  background: #ecfdf5;
-  color: #047857;
+  border: var(--rule-hair) solid var(--color-accent-border);
+  background: var(--color-accent-wash);
+  color: var(--color-accent-deep);
   font-family: var(--font-display);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   line-height: 1.25;
 }
@@ -168,16 +167,102 @@ code, pre, .font-mono {
   gap: 6px;
   padding: 4px 11px;
   border-radius: var(--radius-pill);
-  border: var(--rule-hair) solid #fecaca;
-  background: #fef2f2;
-  color: #dc2626;
+  border: var(--rule-hair) solid #f6c2c2;
+  background: #fdf2f2;
+  color: #b91c1c;
   font-family: var(--font-display);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   line-height: 1.25;
 }
 
-/* Obsidian Black Primary Buttons — Full 100% Pill Radius */
+/* Taste Skill 2.6 Diagonal Ink-Sweep Action Button */
+.ts-button {
+  --ts-fill: var(--color-cta);
+  --ts-label: var(--color-cta-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  min-inline-size: 2.75rem;
+  min-block-size: 48px;
+  padding: 0 24px;
+  appearance: none;
+  border: 0;
+  border-radius: var(--radius-pill);
+  color: var(--ts-label);
+  background: var(--ts-fill);
+  text-decoration: none;
+  font-family: var(--font-display);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: normal;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: var(--shadow-key-accent);
+  transition: transform var(--dur-micro) var(--ease-out);
+}
+
+.ts-button::before {
+  content: "";
+  position: absolute;
+  box-sizing: border-box;
+  pointer-events: none;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1.5px var(--ts-fill);
+}
+
+.ts-button-light {
+  --ts-fill: #ffffff;
+  --ts-label: #15171a;
+}
+
+.ts-button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+@supports (background-clip: text) and (-webkit-text-fill-color: transparent) {
+  @media screen and (forced-colors: none) and (hover: hover) and (pointer: fine) {
+    .ts-button:not(:disabled, [aria-disabled="true"]):has(> span:only-child) {
+      padding: 0;
+      background-image: linear-gradient(112deg, var(--ts-label) 50%, var(--ts-fill) 50%);
+      background-repeat: no-repeat;
+      background-size: 225% 225%;
+      background-position: 100% 100%;
+      transition: background-position 240ms cubic-bezier(0.36, 0.1, 0.17, 1), transform var(--dur-micro) var(--ease-out);
+    }
+
+    .ts-button:not(:disabled, [aria-disabled="true"]):has(> span:only-child) > span {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-block-size: inherit;
+      padding: 0 24px;
+      pointer-events: none;
+      background-color: var(--ts-label);
+      background-image: linear-gradient(112deg, var(--ts-fill) 50%, var(--ts-label) 50%);
+      background-repeat: no-repeat;
+      background-size: inherit;
+      background-position: inherit;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .ts-button:not(:disabled, [aria-disabled="true"]):has(> span:only-child):hover {
+      background-position: 0% 0%;
+    }
+  }
+}
+
+/* Primary Buttons Across Workspace */
 .coral-btn-ink,
 .coral-btn-primary {
   display: inline-flex;
@@ -225,7 +310,7 @@ code, pre, .font-mono {
   align-items: center;
   justify-content: center;
   gap: var(--space-xs);
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 18px;
   border: var(--rule-hair) solid var(--color-rule-2);
   border-radius: var(--radius-pill);
@@ -288,14 +373,14 @@ code, pre, .font-mono {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 34px;
+  min-height: 36px;
   padding: 0 16px;
   border: var(--rule-hair) solid transparent;
   border-radius: var(--radius-pill);
   background: transparent;
   color: var(--color-muted);
   font-family: var(--font-display);
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
@@ -314,7 +399,7 @@ code, pre, .font-mono {
   background-color: var(--color-cta);
   color: var(--color-cta-ink);
   border-color: var(--color-cta-edge);
-  box-shadow: 0 1px 2px rgba(26, 32, 44, 0.16);
+  box-shadow: 0 1px 2px rgba(21, 23, 26, 0.16);
 }
 
 .coral-groove-sliding {
@@ -330,7 +415,7 @@ code, pre, .font-mono {
   border-radius: var(--radius-pill);
   background-color: var(--color-cta);
   border: var(--rule-hair) solid var(--color-cta-edge);
-  box-shadow: 0 2px 6px rgba(26, 32, 44, 0.16);
+  box-shadow: 0 2px 6px rgba(21, 23, 26, 0.16);
   transition: transform 220ms var(--ease-out);
   pointer-events: none;
   z-index: 0;
@@ -402,7 +487,7 @@ code, pre, .font-mono {
   }
 }
 
-/* Fintech Inputs — Rounded-xl with neutral slate focus ring */
+/* Fintech Inputs */
 .coral-input {
   width: 100%;
   min-height: 44px;
@@ -412,7 +497,7 @@ code, pre, .font-mono {
   background: var(--color-cotton);
   color: var(--color-ink);
   font-family: var(--font-body);
-  font-size: 0.9rem;
+  font-size: 0.9375rem;
   line-height: 1.4;
   transition:
     border-color var(--dur-micro) var(--ease-out),
@@ -420,7 +505,7 @@ code, pre, .font-mono {
 }
 
 .coral-input:hover {
-  border-color: #cbd5e1;
+  border-color: #b7b2a8;
 }
 
 .coral-input::placeholder {
@@ -430,10 +515,9 @@ code, pre, .font-mono {
 .coral-input:focus-visible {
   outline: none;
   border-color: var(--color-ink);
-  box-shadow: 0 0 0 3px rgba(13, 17, 23, 0.08);
+  box-shadow: 0 0 0 3px rgba(21, 23, 26, 0.08);
 }
 
-/* Prominent Amount Input Well (Mercury / Wise / TekPay style) */
 .nogah-amount-well {
   display: flex;
   align-items: center;
@@ -448,53 +532,32 @@ code, pre, .font-mono {
 }
 
 .nogah-amount-well:hover {
-  border-color: #cbd5e1;
+  border-color: #b7b2a8;
 }
 
 .nogah-amount-well:focus-within {
   border-color: var(--color-ink);
-  box-shadow: 0 0 0 3px rgba(13, 17, 23, 0.08);
+  box-shadow: 0 0 0 3px rgba(21, 23, 26, 0.08);
 }
 
-/* Clean Outline Pill Tag */
 .coral-outline-tag {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 10px;
+  padding: 4px 11px;
   border-radius: var(--radius-pill);
   border: var(--rule-hair) solid var(--color-rule);
   background: var(--color-paper);
   color: var(--color-ink-2);
   font-family: var(--font-display);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   line-height: 1.3;
 }
 
-/* Smooth infinite capability marquee with edge fades */
-.nogah-marquee {
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 5%, #000 92%, transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 5%, #000 92%, transparent);
-}
-
-.nogah-marquee-track {
-  display: flex;
-  gap: 40px;
-  width: max-content;
-  animation: nogah-marquee-scroll 38s linear infinite;
-}
-
-.nogah-marquee:hover .nogah-marquee-track,
-.nogah-marquee-track.paused {
-  animation-play-state: paused !important;
-}
-
-@keyframes nogah-marquee-scroll {
-  to {
-    transform: translateX(-50%);
-  }
+/* Taste-guided Editorial Section Rhythm Helpers */
+.nogah-rule-top {
+  border-top: 1px solid var(--color-rule);
 }
 
 @media (prefers-reduced-motion: reduce) {

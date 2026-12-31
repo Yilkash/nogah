@@ -5,12 +5,12 @@ import { useEffect, useState } from 'react';
 import {
   ArrowRight,
   Check,
-  Copy,
   ExternalLink,
+  ShieldAlert,
   ShieldCheck,
+  X,
 } from 'lucide-react';
 import { useStellarWallet } from '@/components/stellar-wallet-provider';
-import { CapabilityMarquee } from '@/components/capability-marquee';
 import { CustomSelect } from '@/components/custom-select';
 import { HtmlCodeBlock } from '@/components/html-code-block';
 import { STELLAR_NETWORKS, explorerContractUrl, shortKey } from '@/lib/stellar';
@@ -34,16 +34,64 @@ interface PayeeResult {
 }
 
 const CORRIDORS = [
-  { code: 'NG', currency: 'NGN', label: 'NGN — Nigeria', symbol: '₦', bank: 'GTBank Nigeria', amount: 16000 },
-  { code: 'GH', currency: 'GHS', label: 'GHS — Ghana', symbol: '₵', bank: 'MTN MoMo Ghana', amount: 250 },
-  { code: 'TZ', currency: 'TZS', label: 'TZS — Tanzania', symbol: 'TSh ', bank: 'Airtel Money Tanzania', amount: 35000 },
-  { code: 'RW', currency: 'RWF', label: 'RWF — Rwanda', symbol: 'RF ', bank: 'MTN MoMo Rwanda', amount: 20000 },
+  {
+    code: 'NG',
+    currency: 'NGN',
+    country: 'Nigeria',
+    label: 'NGN · Nigeria',
+    symbol: '₦',
+    bank: '367 Nigerian banks (NUBAN)',
+    shortBank: 'Nigerian bank',
+    amount: 16000,
+    minLabel: '$1 equivalent',
+    direction: 'Deposit and bank payout',
+  },
+  {
+    code: 'GH',
+    currency: 'GHS',
+    country: 'Ghana',
+    label: 'GHS · Ghana',
+    symbol: '₵',
+    bank: 'MTN MoMo Ghana',
+    shortBank: 'MTN MoMo',
+    amount: 250,
+    minLabel: '$10 equivalent',
+    direction: 'Local deposit to Stellar',
+  },
+  {
+    code: 'TZ',
+    currency: 'TZS',
+    country: 'Tanzania',
+    label: 'TZS · Tanzania',
+    symbol: 'TSh ',
+    bank: 'Airtel Money Tanzania',
+    shortBank: 'Airtel Money',
+    amount: 35000,
+    minLabel: '$10 equivalent',
+    direction: 'Local deposit to Stellar',
+  },
+  {
+    code: 'RW',
+    currency: 'RWF',
+    country: 'Rwanda',
+    label: 'RWF · Rwanda',
+    symbol: 'RF ',
+    bank: 'MTN MoMo Rwanda',
+    shortBank: 'MTN MoMo',
+    amount: 20000,
+    minLabel: '$10 equivalent',
+    direction: 'Local deposit to Stellar',
+  },
 ];
 
-const FLOW_STOPS = [
-  { id: 'deposit' as const, label: 'African deposit' },
-  { id: 'guard' as const, label: 'Soroban guard' },
-  { id: 'checkout' as const, label: 'Guest checkout' },
+const EXTERNAL_CHAINS = [
+  { id: 'base', name: 'Base', token: 'USDC', minUsd: 2, eta: '~30s', note: '1-hop via 1Click' },
+  { id: 'arb', name: 'Arbitrum', token: 'USDC', minUsd: 2, eta: '~30s', note: '1-hop via 1Click' },
+  { id: 'sol', name: 'Solana', token: 'USDC', minUsd: 2, eta: '~30s', note: '1-hop via 1Click' },
+  { id: 'pol', name: 'Polygon', token: 'USDC', minUsd: 2, eta: '~30s', note: '1-hop via 1Click' },
+  { id: 'bnb', name: 'BNB Chain', token: 'USDC / USDT', minUsd: 2, eta: '~30s', note: '1-hop via 1Click' },
+  { id: 'op', name: 'Optimism', token: 'USDC', minUsd: 2, eta: '~30s', note: '1-hop via 1Click' },
+  { id: 'tron', name: 'TRON', token: 'USDT', minUsd: 100, eta: '~45s', note: 'Provider min $100' },
 ];
 
 const EMBED_CODE = `<script
@@ -54,30 +102,43 @@ const EMBED_CODE = `<script
   data-item="Weekly Pantry Box"
 ></script>`;
 
+const INITIAL_PAYEE: PayeeResult = {
+  stellar_address: 'kola_shop*nogah.xyz',
+  account_id: 'GBA4KE5JI3UHNZX64UWFX2NHYM7ICFI4CDRXQ7VHB3GDFW6L7IXOBJBU',
+  display_name: 'Kola Provisions Lagos',
+  category: 'Grocery',
+  verified: true,
+};
+
 export default function HomePage() {
   const { address, privyAuthenticated, setConnectModalOpen } = useStellarWallet();
   const isSignedIn = Boolean(address || privyAuthenticated);
 
-  // Live Wise-style Hero corridor quote
+  // Hero settlement desk mode: local fiat vs. 7 external blockchains
+  const [deskMode, setDeskMode] = useState<'fiat' | 'chain'>('fiat');
   const [corridor, setCorridor] = useState('NG');
   const [fiatAmt, setFiatAmt] = useState('16000');
   const [heroQuote, setHeroQuote] = useState<QuoteData | null>(null);
+
+  const [chainId, setChainId] = useState('base');
+  const [chainUsd, setChainUsd] = useState('25');
+
+  // Section 2 interactive zero-XLM wallet state comparison
+  const [zeroXlmMode, setZeroXlmMode] = useState<'nogah' | 'standard'>('nogah');
 
   // Live Mainnet Horizon DEX quote for 10 USDC
   const [dexXlm, setDexXlm] = useState<string>('84.91');
   const [dexRate, setDexRate] = useState<string>('0.1178');
 
-  // Pressed-groove section switcher
-  const [activeFlow, setActiveFlow] = useState<'deposit' | 'guard' | 'checkout'>('deposit');
-
-  // Live SEP-2 lookup
+  // Live SEP-2 PayeeRegistry lookup (including unverified @shady_fx edge case)
   const [handleQuery, setHandleQuery] = useState('kola_shop');
-  const [payeeResult, setPayeeResult] = useState<PayeeResult | null>(null);
+  const [payeeResult, setPayeeResult] = useState<PayeeResult | null>(INITIAL_PAYEE);
 
-  // Embed copy feedback
+  // Embed snippet copy state
   const [copiedEmbed, setCopiedEmbed] = useState(false);
 
   const selectedCorridor = CORRIDORS.find((c) => c.code === corridor) || CORRIDORS[0];
+  const selectedChain = EXTERNAL_CHAINS.find((c) => c.id === chainId) || EXTERNAL_CHAINS[0];
 
   useEffect(() => {
     const val = Number(fiatAmt);
@@ -120,218 +181,363 @@ export default function HomePage() {
   }, [handleQuery]);
 
   const settledUsdc = heroQuote ? heroQuote.destinationAmount.toFixed(2) : '10.31';
-  const displayRate = heroQuote ? heroQuote.rate.toLocaleString() : '1,540';
+  const displayRate = heroQuote ? Math.round(heroQuote.rate).toLocaleString() : '1,540';
+
+  const parsedChainUsd = Number(chainUsd);
+  const chainBelowMin =
+    Number.isFinite(parsedChainUsd) && parsedChainUsd > 0 && parsedChainUsd < selectedChain.minUsd;
+  const estChainOut =
+    Number.isFinite(parsedChainUsd) && parsedChainUsd > 0
+      ? Math.max(0, parsedChainUsd * 0.996).toFixed(2)
+      : '24.90';
+
+  const depositHref =
+    deskMode === 'fiat'
+      ? `/app?tab=deposit&country=${encodeURIComponent(corridor)}&amount=${encodeURIComponent(fiatAmt)}`
+      : '/app?tab=deposit';
 
   return (
-    <div className="bg-white">
-      {/* FULL-VIEWPORT FIRST SCREEN — Covers entire page cleanly until user scrolls down */}
-      <section
-        className="coral-desk flex flex-col justify-between border-b lg:min-h-[calc(100svh-68px)]"
-        style={{ borderColor: 'var(--color-rule)' }}
-      >
-        <div className="coral-container flex flex-1 items-center py-12 lg:py-8">
-          <div className="grid w-full gap-12 lg:grid-cols-12 lg:items-center">
-            {/* Left 5 columns — Plain, direct headline + full-pill primary actions */}
-            <div className="lg:col-span-5">
-              <div
-                className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium"
-                style={{
-                  borderColor: 'var(--color-rule)',
-                  background: 'var(--color-paper)',
-                  color: 'var(--color-ink-2)',
-                }}
-              >
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
-                <span>Live on Stellar Mainnet &amp; Soroban</span>
-              </div>
-
+    <div style={{ background: 'var(--color-paper)', color: 'var(--color-ink)' }}>
+      {/* SECTION 1 — ASYMMETRIC EDITORIAL FINTECH HERO (Left typographic command, right double-bezel live converter) */}
+      <section className="flex items-center py-12 sm:py-16 lg:min-h-[calc(100svh-68px)] lg:py-14">
+        <div className="coral-container">
+          <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-10">
+            {/* Left 6 columns — Direct headline, plain copy, immediate action, quiet proof strip */}
+            <div className="lg:col-span-6">
               <h1
-                className="mt-5 font-display leading-[1.03]"
+                className="font-display font-semibold leading-[1.04]"
                 style={{
-                  fontSize: 'var(--text-display)',
+                  fontSize: 'clamp(2.1rem, 3.7vw + 0.3rem, 3.55rem)',
+                  letterSpacing: '-0.03em',
                   color: 'var(--color-ink)',
-                  maxWidth: '15ch',
                 }}
               >
-                Move money into USDC on Stellar. From anywhere.
+                Any chain or African bank,
+                <br />
+                settled on Stellar.
               </h1>
 
               <p
-                className="mt-4 leading-[1.6]"
+                className="mt-5 leading-[1.6]"
                 style={{
                   fontSize: 'var(--text-lead)',
                   color: 'var(--color-muted)',
                   maxWidth: '44ch',
                 }}
               >
-                Deposit from African banks and mobile money or bring assets from other chains into
-                native Circle USDC on Stellar. Manage how funds are spent with on-chain Soroban
-                spending limits.
+                Deposit from seven blockchains or African banks and mobile money into Circle USDC on
+                Stellar, and pay 367 Nigerian banks with zero XLM.
               </p>
 
-              <div className="mt-7 flex flex-wrap items-center gap-3">
+              <div className="mt-8 flex flex-wrap items-center gap-3.5">
                 {isSignedIn ? (
-                  <Link href="/app" className="coral-btn-ink">
+                  <Link href="/app" className="ts-button">
                     <span>Open dashboard</span>
-                    <ArrowRight className="h-4 w-4" />
                   </Link>
                 ) : (
                   <button
                     type="button"
                     onClick={() => setConnectModalOpen(true, '/app')}
-                    className="coral-btn-ink"
+                    className="ts-button"
                   >
                     <span>Get started</span>
-                    <ArrowRight className="h-4 w-4" />
                   </button>
                 )}
 
-                <Link href="/ai" className="coral-btn-card">
+                <Link href="/ai" className="coral-btn-card" style={{ minHeight: 48, padding: '0 22px' }}>
                   Try Ask Nogah
                 </Link>
               </div>
+
+              {/* Clean ruled key facts anchored quietly below actions */}
+              <dl
+                className="mt-10 grid max-w-[460px] grid-cols-3 gap-4 border-t pt-6"
+                style={{ borderColor: 'var(--color-rule-2)' }}
+              >
+                <div>
+                  <dt className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
+                    Gas needed
+                  </dt>
+                  <dd className="fig mt-1 text-lg font-semibold" style={{ color: 'var(--color-ink)' }}>
+                    0 XLM
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
+                    Bank reach
+                  </dt>
+                  <dd className="fig mt-1 text-lg font-semibold" style={{ color: 'var(--color-ink)' }}>
+                    367 banks
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
+                    Finality
+                  </dt>
+                  <dd className="fig mt-1 text-lg font-semibold" style={{ color: 'var(--color-ink)' }}>
+                    ~5 sec
+                  </dd>
+                </div>
+              </dl>
             </div>
 
-            {/* Right 7 columns — Clean Flat Live Settlement Converter */}
-            <div className="lg:col-span-7">
-              <div className="mx-auto max-w-[560px]">
-                <div className="coral-stock p-6 sm:p-7">
-                  <div className="flex items-center justify-between gap-4">
-                    <div>
-                      <div
-                        className="font-display text-base font-semibold"
-                        style={{ color: 'var(--color-print)' }}
-                      >
-                        Live settlement converter
-                      </div>
-                      <div className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
-                        Local bank or mobile money to Stellar USDC
-                      </div>
-                    </div>
-                    <span className="coral-stamp" aria-label="Live rate">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
-                      <span>Live rate</span>
-                    </span>
+            {/* Right 6 columns — Tactile double-bezel Wise/Mercury live settlement converter */}
+            <div className="lg:col-span-6">
+              <div
+                className="mx-auto max-w-[500px] rounded-[24px] border p-2.5 sm:p-3 lg:ml-auto lg:mr-0"
+                style={{
+                  background: 'var(--color-paper-2)',
+                  borderColor: 'var(--color-rule-2)',
+                }}
+              >
+                <div className="coral-stock p-5 sm:p-6">
+                  {/* Top mode toggle */}
+                  <div className="coral-groove-full" role="tablist" aria-label="Deposit source">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={deskMode === 'fiat'}
+                      data-active={deskMode === 'fiat'}
+                      onClick={() => setDeskMode('fiat')}
+                      className="coral-groove-item"
+                    >
+                      Bank &amp; MoMo
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={deskMode === 'chain'}
+                      data-active={deskMode === 'chain'}
+                      onClick={() => setDeskMode('chain')}
+                      className="coral-groove-item"
+                    >
+                      Any chain
+                    </button>
                   </div>
 
-                  {/* Stage 1: You send */}
-                  <div
-                    className="mt-5 rounded-xl border p-4"
-                    style={{ background: 'var(--color-paper)', borderColor: 'var(--color-rule)' }}
-                  >
-                    <div
-                      className="flex items-center justify-between text-xs font-medium"
-                      style={{ color: 'var(--color-muted)' }}
-                    >
-                      <label htmlFor="desk-amount">You send ({selectedCorridor.bank})</label>
-                      <span>Local transfer</span>
-                    </div>
-                    <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3 sm:flex-nowrap">
-                      <div className="flex min-w-0 flex-1 items-baseline gap-1.5">
-                        <span
-                          className="fig text-lg font-medium"
+                  {deskMode === 'fiat' ? (
+                    <div className="mt-5">
+                      {/* Source input well */}
+                      <div
+                        className="rounded-xl border p-4"
+                        style={{ background: 'var(--color-paper)', borderColor: 'var(--color-rule)' }}
+                      >
+                        <label
+                          htmlFor="desk-amount"
+                          className="block text-xs font-medium"
                           style={{ color: 'var(--color-muted)' }}
                         >
-                          {selectedCorridor.symbol}
-                        </span>
-                        <input
-                          id="desk-amount"
-                          type="number"
-                          min={1}
-                          value={fiatAmt}
-                          onChange={(e) => setFiatAmt(e.target.value)}
-                          className="fig w-full min-w-0 bg-transparent text-3xl font-semibold focus:outline-none"
-                          style={{ color: 'var(--color-print)' }}
-                        />
-                      </div>
-                      <div className="shrink-0">
-                        <CustomSelect
-                          id="desk-corridor"
-                          ariaLabel="Origin corridor"
-                          value={corridor}
-                          pill
-                          align="right"
-                          menuWidthClass="w-[260px]"
-                          onChange={(nextCode) => {
-                            const next = CORRIDORS.find((c) => c.code === nextCode);
-                            setCorridor(nextCode);
-                            if (next) setFiatAmt(String(next.amount));
-                          }}
-                          options={CORRIDORS.map((c) => ({
-                            value: c.code,
-                            badge: c.code,
-                            triggerLabel: c.currency,
-                            label: c.label,
-                            sublabel: c.bank,
-                          }))}
-                        />
-                      </div>
-                    </div>
-                  </div>
+                          You send · {selectedCorridor.shortBank}
+                        </label>
+                        <div className="mt-2.5 flex items-center justify-between gap-3">
+                          <div className="flex min-w-0 flex-1 items-baseline gap-1.5">
+                            <span
+                              className="fig text-xl font-medium"
+                              style={{ color: 'var(--color-muted)' }}
+                            >
+                              {selectedCorridor.symbol}
+                            </span>
+                            <input
+                              id="desk-amount"
+                              type="number"
+                              min={1}
+                              value={fiatAmt}
+                              onChange={(e) => setFiatAmt(e.target.value)}
+                              className="fig w-full min-w-0 bg-transparent text-3xl font-semibold focus:outline-none"
+                              style={{ color: 'var(--color-print)' }}
+                            />
+                          </div>
 
-                  {/* Compact Rate Breakdown */}
-                  <div
-                    className="my-3 flex flex-wrap items-center justify-between gap-2 px-1 text-xs"
-                    style={{ color: 'var(--color-muted)' }}
-                  >
-                    <span className="fig font-medium" style={{ color: 'var(--color-ink-2)' }}>
-                      1 USDC = {displayRate} {selectedCorridor.currency}
-                    </span>
-                    <span className="fig">~5s finality · Circle USDC Mainnet</span>
-                  </div>
+                          <div className="shrink-0">
+                            <CustomSelect
+                              id="desk-corridor"
+                              ariaLabel="Origin corridor"
+                              value={corridor}
+                              pill
+                              align="right"
+                              menuWidthClass="w-[245px]"
+                              onChange={(nextCode) => {
+                                const next = CORRIDORS.find((c) => c.code === nextCode);
+                                setCorridor(nextCode);
+                                if (next) setFiatAmt(String(next.amount));
+                              }}
+                              options={CORRIDORS.map((c) => ({
+                                value: c.code,
+                                triggerLabel: c.currency,
+                                label: c.label,
+                                sublabel: c.bank,
+                              }))}
+                            />
+                          </div>
+                        </div>
+                      </div>
 
-                  {/* Stage 2: Recipient gets */}
-                  <div
-                    className="rounded-xl border p-4"
-                    style={{ background: 'var(--color-paper)', borderColor: 'var(--color-rule)' }}
-                  >
-                    <div
-                      className="flex items-center justify-between text-xs font-medium"
-                      style={{ color: 'var(--color-muted)' }}
-                    >
-                      <span>Recipient gets</span>
-                      <span className="fig" style={{ color: 'var(--color-print)' }}>
-                        kola_shop*nogah.xyz
-                      </span>
-                    </div>
-                    <div className="mt-2 flex flex-wrap items-baseline justify-between gap-3">
+                      {/* Quiet live rate line */}
                       <div
-                        className="fig text-3xl font-semibold"
-                        style={{ color: 'var(--color-print)' }}
+                        className="my-3 flex items-center justify-between gap-2 px-1 text-xs"
+                        style={{ color: 'var(--color-muted)' }}
                       >
-                        {settledUsdc}{' '}
-                        <span className="text-base font-normal" style={{ color: 'var(--color-muted)' }}>
-                          USDC
+                        <span className="fig font-medium" style={{ color: 'var(--color-ink-2)' }}>
+                          1 USDC = {displayRate} {selectedCorridor.currency}
                         </span>
+                        <span>Zero XLM fee</span>
                       </div>
-                      <span className="coral-outline-tag">
-                        <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                        Verified payee
-                      </span>
-                    </div>
-                  </div>
 
+                      {/* Destination output well */}
+                      <div
+                        className="rounded-xl border p-4"
+                        style={{ background: 'var(--color-paper)', borderColor: 'var(--color-rule)' }}
+                      >
+                        <div className="flex items-center justify-between gap-2 text-xs font-medium">
+                          <span style={{ color: 'var(--color-muted)' }}>Receive on Stellar</span>
+                          <span
+                            className="inline-flex items-center gap-1"
+                            style={{ color: 'var(--color-accent-deep)' }}
+                          >
+                            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Circle USDC</span>
+                          </span>
+                        </div>
+                        <div className="mt-2.5 flex items-baseline justify-between gap-3">
+                          <div
+                            className="fig text-3xl font-semibold"
+                            style={{ color: 'var(--color-print)' }}
+                          >
+                            {settledUsdc}{' '}
+                            <span
+                              className="text-base font-medium"
+                              style={{ color: 'var(--color-muted)' }}
+                            >
+                              USDC
+                            </span>
+                          </div>
+                          <span className="text-xs" style={{ color: 'var(--color-muted)' }}>
+                            Mainnet
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="mt-5">
+                      {/* Any-chain input well */}
+                      <div
+                        className="rounded-xl border p-4"
+                        style={{ background: 'var(--color-paper)', borderColor: 'var(--color-rule)' }}
+                      >
+                        <label
+                          htmlFor="chain-amount"
+                          className="block text-xs font-medium"
+                          style={{ color: 'var(--color-muted)' }}
+                        >
+                          You send · {selectedChain.token} on {selectedChain.name}
+                        </label>
+                        <div className="mt-2.5 flex items-center justify-between gap-3">
+                          <div className="flex min-w-0 flex-1 items-baseline gap-1.5">
+                            <span
+                              className="fig text-xl font-medium"
+                              style={{ color: 'var(--color-muted)' }}
+                            >
+                              $
+                            </span>
+                            <input
+                              id="chain-amount"
+                              type="number"
+                              min={selectedChain.minUsd}
+                              value={chainUsd}
+                              onChange={(e) => setChainUsd(e.target.value)}
+                              className="fig w-full min-w-0 bg-transparent text-3xl font-semibold focus:outline-none"
+                              style={{ color: 'var(--color-print)' }}
+                            />
+                          </div>
+
+                          <div className="shrink-0">
+                            <CustomSelect
+                              id="desk-chain"
+                              ariaLabel="Source blockchain"
+                              value={chainId}
+                              pill
+                              align="right"
+                              menuWidthClass="w-[235px]"
+                              onChange={(nextId) => {
+                                const next = EXTERNAL_CHAINS.find((c) => c.id === nextId);
+                                setChainId(nextId);
+                                if (next && Number(chainUsd) < next.minUsd) {
+                                  setChainUsd(String(next.minUsd));
+                                }
+                              }}
+                              options={EXTERNAL_CHAINS.map((c) => ({
+                                value: c.id,
+                                triggerLabel: c.name,
+                                label: `${c.name} (${c.token})`,
+                                sublabel: `Min $${c.minUsd} · ${c.eta}`,
+                              }))}
+                            />
+                          </div>
+                        </div>
+
+                        {chainBelowMin ? (
+                          <p
+                            className="mt-2 text-xs font-medium"
+                            style={{ color: 'var(--color-error)' }}
+                          >
+                            Minimum on {selectedChain.name} is ${selectedChain.minUsd}.
+                          </p>
+                        ) : null}
+                      </div>
+
+                      <div
+                        className="my-3 flex items-center justify-between gap-2 px-1 text-xs"
+                        style={{ color: 'var(--color-muted)' }}
+                      >
+                        <span className="font-medium" style={{ color: 'var(--color-ink-2)' }}>
+                          1-hop via 1Click Intents
+                        </span>
+                        <span>{selectedChain.eta}</span>
+                      </div>
+
+                      <div
+                        className="rounded-xl border p-4"
+                        style={{ background: 'var(--color-paper)', borderColor: 'var(--color-rule)' }}
+                      >
+                        <div className="flex items-center justify-between gap-2 text-xs font-medium">
+                          <span style={{ color: 'var(--color-muted)' }}>Receive on Stellar</span>
+                          <span style={{ color: 'var(--color-accent-deep)' }}>Trustline checked</span>
+                        </div>
+                        <div className="mt-2.5 flex items-baseline justify-between gap-3">
+                          <div
+                            className="fig text-3xl font-semibold"
+                            style={{ color: 'var(--color-print)' }}
+                          >
+                            ~{estChainOut}{' '}
+                            <span
+                              className="text-base font-medium"
+                              style={{ color: 'var(--color-muted)' }}
+                            >
+                              USDC
+                            </span>
+                          </div>
+                          <span className="text-xs" style={{ color: 'var(--color-muted)' }}>
+                            Mainnet
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Tactile action button inside converter */}
                   <div className="mt-4">
                     {isSignedIn ? (
-                      <Link
-                        href={`/app?tab=deposit&country=${encodeURIComponent(corridor)}&amount=${encodeURIComponent(fiatAmt)}`}
-                        className="coral-btn-ink w-full"
-                      >
-                        <span>Start transfer</span>
+                      <Link href={depositHref} className="coral-btn-ink w-full">
+                        <span>Start this deposit</span>
                         <ArrowRight className="h-4 w-4" />
                       </Link>
                     ) : (
                       <button
                         type="button"
-                        onClick={() =>
-                          setConnectModalOpen(
-                            true,
-                            `/app?tab=deposit&country=${encodeURIComponent(corridor)}&amount=${encodeURIComponent(fiatAmt)}`
-                          )
-                        }
+                        onClick={() => setConnectModalOpen(true, depositHref)}
                         className="coral-btn-ink w-full"
                       >
-                        <span>Start transfer</span>
+                        <span>Start this deposit</span>
                         <ArrowRight className="h-4 w-4" />
                       </button>
                     )}
@@ -341,719 +547,924 @@ export default function HomePage() {
             </div>
           </div>
         </div>
-
-        {/* Anchored Smooth Marquee Flush at Bottom of First Viewport */}
-        <CapabilityMarquee />
       </section>
 
-      {/* SECTION 2 — "What happens when someone pays?" with Pressed-Groove Switcher */}
+      {/* SECTION 2 (piece-2) — ZERO-XLM INTERACTIVE WALLET STATE COMPARISON */}
       <section
-        id="how-it-works"
-        style={{
-          paddingBlock: 'var(--section-gap)',
-          background: 'var(--color-paper)',
-        }}
+        className="nogah-rule-top"
+        style={{ paddingBlock: 'var(--section-gap)', background: 'var(--color-cotton)' }}
       >
-        <div className="coral-container">
-          <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-            <div>
-              <h2
-                className="font-display leading-[1.06]"
-                style={{ fontSize: 'var(--text-section)', color: 'var(--color-ink)' }}
-              >
-                What happens when someone pays?
-              </h2>
-              <p
-                className="mt-3 text-base"
-                style={{ color: 'var(--color-muted)', maxWidth: '50ch' }}
-              >
-                Inspect each step live: local bank settlement, Soroban contract guardrails, and
-                zero-signup guest checkout.
-              </p>
-            </div>
-
-            <div className="coral-groove shrink-0 self-start lg:self-auto" role="tablist" aria-label="Payment flow">
-              {FLOW_STOPS.map((stop) => (
-                <button
-                  key={stop.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={activeFlow === stop.id}
-                  data-active={activeFlow === stop.id}
-                  onClick={() => setActiveFlow(stop.id)}
-                  className="coral-groove-item"
-                >
-                  {stop.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {activeFlow === 'deposit' ? (
-            <div className="mt-10 grid gap-8 lg:grid-cols-12 lg:items-start">
-              <div className="coral-stock p-6 sm:p-8 lg:col-span-7">
-                <h3 className="font-display text-xl" style={{ color: 'var(--color-print)' }}>
-                  African bank and mobile money corridors
-                </h3>
-                <p className="mt-1.5 text-sm" style={{ color: 'var(--color-muted)' }}>
-                  Local deposits via Switch route automatically through 1Click Intents straight into
-                  native Circle USDC or XLM on Stellar Mainnet.
-                </p>
-
-                <div className="mt-6 overflow-x-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead>
-                      <tr
-                        className="border-b"
-                        style={{ borderColor: 'var(--color-rule)', color: 'var(--color-muted)' }}
-                      >
-                        <th className="py-2.5 font-medium">Country</th>
-                        <th className="py-2.5 font-medium">Local rail</th>
-                        <th className="py-2.5 text-right font-medium">Minimum</th>
-                        <th className="py-2.5 text-right font-medium">Settlement</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y" style={{ borderColor: 'var(--color-rule)' }}>
-                      {[
-                        { c: 'Nigeria', r: '367 NUBAN banks', m: '$1 eq.', s: 'Stellar USDC / XLM' },
-                        { c: 'Ghana', r: 'MTN MoMo', m: '$10 eq.', s: 'Stellar USDC / XLM' },
-                        { c: 'Tanzania', r: 'Airtel Money', m: '$10 eq.', s: 'Stellar USDC / XLM' },
-                        { c: 'Rwanda', r: 'MTN MoMo', m: '$10 eq.', s: 'Stellar USDC / XLM' },
-                      ].map((row) => (
-                        <tr key={row.c} style={{ borderColor: 'var(--color-rule)' }}>
-                          <td className="py-3.5 font-medium" style={{ color: 'var(--color-print)' }}>
-                            {row.c}
-                          </td>
-                          <td className="py-3.5" style={{ color: 'var(--color-ink-2)' }}>
-                            {row.r}
-                          </td>
-                          <td className="fig py-3.5 text-right" style={{ color: 'var(--color-ink-2)' }}>
-                            {row.m}
-                          </td>
-                          <td className="fig py-3.5 text-right text-xs" style={{ color: 'var(--color-print)' }}>
-                            {row.s}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-              <div className="coral-stock p-6 sm:p-8 lg:col-span-5">
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <h3 className="font-display text-xl" style={{ color: 'var(--color-print)' }}>
-                      Live corridor quote
-                    </h3>
-                    <p className="mt-1 text-sm" style={{ color: 'var(--color-muted)' }}>
-                      Quoted live from Switch settlement rates.
-                    </p>
-                  </div>
-                  <span className="coral-stamp text-xl">Settled</span>
-                </div>
-
-                <dl
-                  className="mt-6 divide-y border-y text-sm"
-                  style={{ borderColor: 'var(--color-rule)' }}
-                >
-                  <div className="flex justify-between py-3.5" style={{ borderColor: 'var(--color-rule)' }}>
-                    <dt style={{ color: 'var(--color-muted)' }}>Deposit sent</dt>
-                    <dd className="fig font-medium" style={{ color: 'var(--color-print)' }}>
-                      {selectedCorridor.symbol}
-                      {Number(fiatAmt || 0).toLocaleString()}
-                    </dd>
-                  </div>
-                  <div className="flex justify-between py-3.5" style={{ borderColor: 'var(--color-rule)' }}>
-                    <dt style={{ color: 'var(--color-muted)' }}>Channel</dt>
-                    <dd style={{ color: 'var(--color-print)' }}>{selectedCorridor.bank}</dd>
-                  </div>
-                  <div className="flex justify-between py-3.5" style={{ borderColor: 'var(--color-rule)' }}>
-                    <dt style={{ color: 'var(--color-muted)' }}>Native Circle USDC</dt>
-                    <dd className="fig font-semibold" style={{ color: 'var(--color-print)' }}>
-                      {settledUsdc} USDC
-                    </dd>
-                  </div>
-                  <div className="flex justify-between py-3.5">
-                    <dt style={{ color: 'var(--color-muted)' }}>Routing rail</dt>
-                    <dd className="fig text-xs" style={{ color: 'var(--color-ink-2)' }}>Switch + 1Click</dd>
-                  </div>
-                </dl>
-
-                <div className="mt-6">
-                  <Link
-                    href={`/app?country=${encodeURIComponent(corridor)}&amount=${encodeURIComponent(fiatAmt)}`}
-                    className="coral-btn-ink w-full"
-                  >
-                    Open deposit workspace
-                    <ArrowRight className="h-4 w-4" />
-                  </Link>
-                </div>
-              </div>
-            </div>
-          ) : null}
-
-          {activeFlow === 'guard' ? (
-            <div className="mt-10 grid gap-8 lg:grid-cols-12 lg:items-start">
-              <div className="coral-stock p-6 sm:p-8 lg:col-span-7">
-                <h3 className="font-display text-xl" style={{ color: 'var(--color-print)' }}>
-                  On-chain Soroban spend guardrails
-                </h3>
-                <p className="mt-1.5 text-sm" style={{ color: 'var(--color-muted)' }}>
-                  Every payment proposed by Ask Nogah or an AI agent passes through your Soroban
-                  SpendPolicyVault before a single stroop moves.
-                </p>
-
+        <div className="coral-container grid gap-10 lg:grid-cols-12 lg:items-center lg:gap-12">
+          {/* Left 7 columns: Tactile interactive 0-XLM wallet simulator */}
+          <div className="lg:col-span-7">
+            <div
+              className="rounded-[24px] border p-2.5 sm:p-3"
+              style={{
+                background: 'var(--color-paper-2)',
+                borderColor: 'var(--color-rule-2)',
+              }}
+            >
+              <div className="coral-stock overflow-hidden">
+                {/* Interactive mode switch header */}
                 <div
-                  className="mt-5 divide-y border-t"
-                  style={{ borderColor: 'var(--color-rule)' }}
+                  className="flex flex-col gap-3 border-b px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6"
+                  style={{ borderColor: 'var(--color-rule)', background: 'var(--color-paper)' }}
                 >
-                  {[
-                    {
-                      title: 'Per-transaction ceiling',
-                      detail: 'Caps the maximum amount any single transfer can send (e.g., 25 XLM).',
-                      tag: 'Enforced on-chain',
-                    },
-                    {
-                      title: 'Rolling 24-hour budget',
-                      detail: 'Prevents runaway loops or prompt injections from draining daily funds.',
-                      tag: '50 XLM / 24h',
-                    },
-                    {
-                      title: 'Verified SEP-2 payee allowlist',
-                      detail: 'Blocks transfers to unverified or spoofed addresses before signing.',
-                      tag: 'PayeeRegistry',
-                    },
-                  ].map((rule) => (
-                    <div
-                      key={rule.title}
-                      className="flex flex-wrap items-center justify-between gap-3 py-4"
-                      style={{ borderColor: 'var(--color-rule)' }}
-                    >
-                      <div>
-                        <div className="text-[0.9375rem] font-medium" style={{ color: 'var(--color-print)' }}>
-                          {rule.title}
-                        </div>
-                        <div className="mt-0.5 text-sm" style={{ color: 'var(--color-muted)' }}>
-                          {rule.detail}
-                        </div>
-                      </div>
-                      <span className="coral-outline-tag shrink-0">{rule.tag}</span>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="mt-5">
-                  <Link href="/ai" className="coral-btn-ink">
-                    <span>Open Ask Nogah</span>
-                    <ArrowRight className="h-4 w-4" />
-                  </Link>
-                </div>
-              </div>
-
-              <div className="coral-stock p-6 sm:p-8 lg:col-span-5">
-                <h3 className="font-display text-xl" style={{ color: 'var(--color-print)' }}>
-                  SEP-2 Confirmation of Payee
-                </h3>
-                <p className="mt-1.5 text-sm" style={{ color: 'var(--color-muted)' }}>
-                  Verify who owns a Nogah payment tag before signing.
-                </p>
-
-                <div className="coral-groove-full mt-5">
-                  {['kola_shop', 'mama_put', 'jos_tech', 'shady_fx'].map((h) => (
+                  <div className="coral-groove w-full sm:w-auto" role="tablist" aria-label="Wallet mode comparison">
                     <button
-                      key={h}
                       type="button"
-                      data-active={handleQuery === h}
-                      onClick={() => setHandleQuery(h)}
-                      className="coral-groove-item fig"
-                      style={{ minHeight: 32, padding: '0 6px', fontSize: '0.75rem' }}
+                      role="tab"
+                      aria-selected={zeroXlmMode === 'nogah'}
+                      data-active={zeroXlmMode === 'nogah'}
+                      onClick={() => setZeroXlmMode('nogah')}
+                      className="coral-groove-item flex-1 sm:flex-initial"
                     >
-                      @{h}
+                      With Nogah
                     </button>
-                  ))}
-                </div>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={zeroXlmMode === 'standard'}
+                      data-active={zeroXlmMode === 'standard'}
+                      onClick={() => setZeroXlmMode('standard')}
+                      className="coral-groove-item flex-1 sm:flex-initial"
+                    >
+                      Standard Stellar
+                    </button>
+                  </div>
 
-                {payeeResult ? (
-                  <dl
-                    className="mt-6 divide-y border-y text-sm"
-                    style={{ borderColor: 'var(--color-rule)' }}
+                  <span
+                    className={zeroXlmMode === 'nogah' ? 'coral-stamp' : 'coral-stamp-error'}
                   >
-                    <div className="flex justify-between gap-3 py-3.5" style={{ borderColor: 'var(--color-rule)' }}>
-                      <dt style={{ color: 'var(--color-muted)' }}>Registered name</dt>
-                      <dd className="font-medium text-right" style={{ color: 'var(--color-print)' }}>
-                        {payeeResult.display_name}
-                      </dd>
-                    </div>
-                    <div className="flex justify-between gap-3 py-3.5" style={{ borderColor: 'var(--color-rule)' }}>
-                      <dt style={{ color: 'var(--color-muted)' }}>Federation tag</dt>
-                      <dd className="fig text-xs text-right" style={{ color: 'var(--color-ink-2)' }}>
-                        {payeeResult.stellar_address}
-                      </dd>
-                    </div>
-                    <div className="flex justify-between gap-3 py-3.5" style={{ borderColor: 'var(--color-rule)' }}>
-                      <dt style={{ color: 'var(--color-muted)' }}>Payout account</dt>
-                      <dd className="fig text-xs text-right" style={{ color: 'var(--color-ink-2)' }}>
-                        {shortKey(payeeResult.account_id, 8, 6)}
-                      </dd>
-                    </div>
-                    <div className="flex items-center justify-between gap-3 py-3.5">
-                      <dt style={{ color: 'var(--color-muted)' }}>PayeeRegistry</dt>
-                      <dd>
-                        {payeeResult.verified ? (
-                          <span className="coral-stamp">Verified on-chain</span>
-                        ) : (
-                          <span className="coral-stamp-error text-sm">Unverified</span>
-                        )}
-                      </dd>
-                    </div>
-                  </dl>
-                ) : null}
-              </div>
-            </div>
-          ) : null}
-
-          {activeFlow === 'checkout' ? (
-            <div className="mt-10 grid gap-8 lg:grid-cols-12 lg:items-start">
-              <div className="coral-stock p-6 sm:p-8 lg:col-span-6">
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <span className="coral-outline-tag">
-                      <ShieldCheck className="h-3.5 w-3.5" style={{ color: 'var(--color-accent-2)' }} />
-                      Verified payee
-                    </span>
-                    <h3
-                      className="mt-3 font-display text-2xl"
-                      style={{ color: 'var(--color-print)' }}
-                    >
-                      Kola Provisions Lagos
-                    </h3>
-                    <div className="fig mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
-                      kola_shop*nogah.xyz
-                    </div>
-                  </div>
-                  <div className="fig text-2xl font-semibold" style={{ color: 'var(--color-print)' }}>
-                    $18.50
-                  </div>
+                    {zeroXlmMode === 'nogah' ? (
+                      <>
+                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Active · 0 XLM</span>
+                      </>
+                    ) : (
+                      <>
+                        <X className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Blocked · 0 XLM</span>
+                      </>
+                    )}
+                  </span>
                 </div>
 
-                <dl
-                  className="mt-6 divide-y border-y text-sm"
-                  style={{ borderColor: 'var(--color-rule)' }}
-                >
-                  <div className="flex justify-between py-3.5" style={{ borderColor: 'var(--color-rule)' }}>
-                    <dt style={{ color: 'var(--color-muted)' }}>Item</dt>
-                    <dd className="font-medium" style={{ color: 'var(--color-print)' }}>
-                      Weekly Pantry Box
-                    </dd>
-                  </div>
-                  <div className="flex justify-between py-3.5" style={{ borderColor: 'var(--color-rule)' }}>
-                    <dt style={{ color: 'var(--color-muted)' }}>Customer signup</dt>
-                    <dd style={{ color: 'var(--color-print)' }}>None required</dd>
-                  </div>
-                  <div className="flex justify-between py-3.5">
-                    <dt style={{ color: 'var(--color-muted)' }}>Accepted rails</dt>
-                    <dd style={{ color: 'var(--color-print)' }}>Circle USDC, XLM direct, or XLM DEX</dd>
-                  </div>
-                </dl>
-
-                <div className="mt-6 flex flex-wrap gap-3">
-                  <Link href="/pay/kola-provisions" className="coral-btn-ink">
-                    Open live checkout
-                    <ArrowRight className="h-4 w-4" />
-                  </Link>
-                  <Link href="/shops" className="coral-btn-card">
-                    Create your shop
-                  </Link>
-                </div>
-              </div>
-
-              <div className="coral-stock p-6 sm:p-8 lg:col-span-6">
-                <h3 className="font-display text-xl" style={{ color: 'var(--color-print)' }}>
-                  Stellar Mainnet Horizon DEX Auto-FX
-                </h3>
-                <p className="mt-1.5 text-sm" style={{ color: 'var(--color-muted)' }}>
-                  Customers holding XLM pay USDC invoices in one atomic strict-receive ledger
-                  transaction.
-                </p>
-
+                {/* Live wallet balances readout (identical 0 XLM balance in both modes) */}
                 <div
-                  className="mt-6 grid gap-6 border-y py-6 sm:grid-cols-2"
+                  className="grid grid-cols-2 divide-x border-b px-5 py-5 sm:px-6"
                   style={{ borderColor: 'var(--color-rule)' }}
                 >
-                  <div>
+                  <div className="pr-4">
                     <div className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
-                      Customer sends (live quote)
+                      XLM gas balance
                     </div>
                     <div
-                      className="fig mt-2 text-3xl font-semibold"
-                      style={{ color: 'var(--color-print)' }}
+                      className="fig mt-1 text-2xl font-semibold sm:text-3xl"
+                      style={{ color: 'var(--color-ink)' }}
                     >
-                      {dexXlm}{' '}
-                      <span className="text-sm font-normal" style={{ color: 'var(--color-muted)' }}>
-                        XLM
-                      </span>
-                    </div>
-                    <div className="fig mt-1.5 text-xs" style={{ color: 'var(--color-muted)' }}>
-                      Implied ${dexRate} / XLM (0 hops)
+                      0 XLM
                     </div>
                   </div>
-
-                  <div className="sm:border-l sm:pl-6" style={{ borderColor: 'var(--color-rule)' }}>
+                  <div className="pl-5">
                     <div className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
-                      Merchant receives exact
+                      Incoming balance
                     </div>
                     <div
-                      className="fig mt-2 text-3xl font-semibold"
-                      style={{ color: 'var(--color-print)' }}
+                      className="fig mt-1 text-2xl font-semibold sm:text-3xl"
+                      style={{ color: 'var(--color-ink)' }}
                     >
-                      10.00{' '}
-                      <span className="text-sm font-normal" style={{ color: 'var(--color-muted)' }}>
+                      {settledUsdc}{' '}
+                      <span className="text-sm font-medium" style={{ color: 'var(--color-muted)' }}>
                         USDC
                       </span>
                     </div>
-                    <div className="mt-1.5 text-xs" style={{ color: 'var(--color-muted)' }}>
-                      Settled atomically on Stellar Mainnet
-                    </div>
                   </div>
                 </div>
 
-                <p className="mt-5 text-sm" style={{ color: 'var(--color-ink-2)' }}>
-                  Every checkout also renders a scannable SEP-7 QR code for Lobstr, Freighter, and
-                  countertop merchant tills.
-                </p>
+                {/* Three crisp on-chain protocol checkpoints */}
+                <div className="divide-y px-5 sm:px-6" style={{ borderColor: 'var(--color-rule)' }}>
+                  {[
+                    {
+                      step: 'Account reserve (1 XLM min)',
+                      nogah: 'Sponsored via CAP-33',
+                      standard: 'Account stays inactive',
+                    },
+                    {
+                      step: 'Circle USDC trustline',
+                      nogah: 'Opened atomically',
+                      standard: 'Blocked until you buy XLM',
+                    },
+                    {
+                      step: 'Nigerian bank payout gas',
+                      nogah: 'Covered via CAP-15 fee-bump',
+                      standard: 'Transaction rejected',
+                    },
+                  ].map((item) => {
+                    const ok = zeroXlmMode === 'nogah';
+                    return (
+                      <div
+                        key={item.step}
+                        className="flex flex-wrap items-center justify-between gap-2 py-4 text-sm"
+                      >
+                        <span className="font-medium" style={{ color: 'var(--color-ink)' }}>
+                          {item.step}
+                        </span>
+                        <span
+                          className="inline-flex items-center gap-1.5 font-medium"
+                          style={{ color: ok ? 'var(--color-accent-deep)' : 'var(--color-error)' }}
+                        >
+                          {ok ? (
+                            <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          ) : (
+                            <X className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          )}
+                          <span>{ok ? item.nogah : item.standard}</span>
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Clear bottom outcome bar */}
+                <div
+                  className="flex flex-wrap items-center justify-between gap-3 border-t px-5 py-3.5 text-sm sm:px-6"
+                  style={{
+                    borderColor: zeroXlmMode === 'nogah' ? 'var(--color-accent-border)' : '#f6c2c2',
+                    background: zeroXlmMode === 'nogah' ? 'var(--color-accent-wash)' : '#fdf2f2',
+                    color: zeroXlmMode === 'nogah' ? 'var(--color-accent-deep)' : 'var(--color-error)',
+                  }}
+                >
+                  <span className="font-medium">
+                    {zeroXlmMode === 'nogah'
+                      ? `Ready to withdraw ₦${Number(fiatAmt || 16000).toLocaleString()} to any Nigerian bank.`
+                      : 'Funds stay stuck until you buy and send XLM from an exchange.'}
+                  </span>
+                </div>
               </div>
             </div>
-          ) : null}
+          </div>
+
+          {/* Right 5 columns: Concise heading + self-custody clarity + Mainnet tx links */}
+          <div className="lg:col-span-5">
+            <h2
+              className="font-display leading-[1.05]"
+              style={{ fontSize: 'var(--text-section)', color: 'var(--color-ink)' }}
+            >
+              Start with zero XLM.
+            </h2>
+            <p className="mt-4 text-base leading-relaxed" style={{ color: 'var(--color-muted)' }}>
+              Sign in with Email or Google (Privy Ed25519) or connect Freighter. Your keys never
+              leave your control, while Nogah sponsors the Stellar reserve, Circle USDC trustline,
+              and outbound payout gas.
+            </p>
+            <div className="mt-6 flex flex-col gap-2.5 sm:items-start">
+              <a
+                href="https://stellar.expert/explorer/public/tx/7717b720e9acc7ea18e2be414391d6c7a9b0da70e4687b29821768beea49d44b"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex min-h-[40px] items-center gap-1.5 text-sm font-semibold underline underline-offset-4"
+                style={{ color: 'var(--color-ink)', textDecorationColor: 'var(--color-accent)' }}
+              >
+                <span>Inspect Mainnet CAP-33 activation tx</span>
+                <ExternalLink className="h-4 w-4" />
+              </a>
+              <a
+                href="https://stellar.expert/explorer/public/tx/5a1d6f5e03bb0077748cba5e898a0cd38b2109e267bbd94e76c67a74425b8ee4"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex min-h-[40px] items-center gap-1.5 text-sm font-medium underline underline-offset-4"
+                style={{ color: 'var(--color-ink-2)', textDecorationColor: 'var(--color-rule-2)' }}
+              >
+                <span>Inspect Mainnet CAP-15 gasless OPay payout</span>
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            </div>
+          </div>
         </div>
       </section>
 
-      {/* SECTION 3 — Coral Dark Charcoal Board Band: One Huge Figure + Cotton Card Embed */}
-      <section className="coral-board" style={{ paddingBlock: 'var(--section-gap)' }}>
-        <div className="coral-container grid gap-12 lg:grid-cols-12 lg:items-center">
-          <div className="lg:col-span-5">
-            <div className="flex flex-wrap items-baseline gap-4">
-              <div
-                className="font-display font-semibold"
-                style={{
-                  fontSize: 'clamp(4.5rem, 9vw, 7.5rem)',
-                  lineHeight: 0.88,
-                  letterSpacing: '-0.05em',
-                  color: 'var(--color-board-type)',
-                }}
+      {/* SECTION 3 (piece-3) — LEFT-TO-RIGHT FLOW: Deposit from 7 chains or 4 African markets -> Settle on Stellar -> Pay 367 banks */}
+      <section
+        id="corridors"
+        className="nogah-rule-top"
+        style={{ paddingBlock: 'var(--section-gap)', background: 'var(--color-paper)' }}
+      >
+        <div className="coral-container">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <div className="max-w-[560px]">
+              <h2
+                className="font-display leading-[1.05]"
+                style={{ fontSize: 'var(--text-section)', color: 'var(--color-ink)' }}
               >
-                ~5s
+                Seven chains, four markets.
+                <br />
+                One Stellar balance.
+              </h2>
+              <p className="mt-3 text-base leading-relaxed" style={{ color: 'var(--color-muted)' }}>
+                Move funds in from external blockchains or local African rails without manual
+                bridging, then spend in USDC or cash out to Nigerian banks.
+              </p>
+            </div>
+
+            <Link
+              href="/app?tab=deposit"
+              className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 text-sm font-semibold underline underline-offset-4"
+              style={{ color: 'var(--color-ink)', textDecorationColor: 'var(--color-accent)' }}
+            >
+              <span>Open deposit workspace</span>
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+
+          {/* Clean Left -> Right Directional Flow (Sources on left, Stellar Settlement & Payout on right) */}
+          <div className="mt-9 grid gap-6 lg:grid-cols-12 lg:items-stretch">
+            {/* Left 7 columns: Deposit sources (7 blockchains + 4 African markets) */}
+            <div className="coral-stock flex flex-col justify-between p-6 sm:p-7 lg:col-span-7">
+              {/* Source Group 1: 7 External Blockchains */}
+              <div>
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h3
+                    className="font-display text-base font-semibold"
+                    style={{ color: 'var(--color-ink)' }}
+                  >
+                    Deposit from 7 blockchains
+                  </h3>
+                  <span className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
+                    1-hop via 1Click · ~30–45s
+                  </span>
+                </div>
+
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {EXTERNAL_CHAINS.map((c) => (
+                    <Link
+                      key={c.id}
+                      href="/app?tab=deposit"
+                      className="inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-sm font-medium transition-colors hover:border-[#b7b2a8]"
+                      style={{
+                        background: 'var(--color-paper)',
+                        borderColor: 'var(--color-rule)',
+                        color: 'var(--color-ink)',
+                      }}
+                    >
+                      <span>{c.name}</span>
+                      <span className="fig text-xs" style={{ color: 'var(--color-muted)' }}>
+                        {c.token}
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+
+                <p className="mt-3 text-xs leading-relaxed" style={{ color: 'var(--color-muted)' }}>
+                  Starts at $2 on Base, Arbitrum, Solana, Polygon, BNB Chain, and Optimism ($100
+                  provider minimum on TRON USDT).
+                </p>
               </div>
-              <div
-                className="font-display font-medium"
-                style={{
-                  fontSize: 'var(--text-title)',
-                  color: 'var(--color-board-muted)',
-                }}
-              >
-                finality on Stellar
+
+              {/* Source Group 2: 4 African Bank & MoMo Markets */}
+              <div className="mt-6 border-t pt-6" style={{ borderColor: 'var(--color-rule)' }}>
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h3
+                    className="font-display text-base font-semibold"
+                    style={{ color: 'var(--color-ink)' }}
+                  >
+                    Deposit from African banks &amp; Mobile Money
+                  </h3>
+                  <span className="text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
+                    4 live markets
+                  </span>
+                </div>
+
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  {CORRIDORS.map((row) => (
+                    <Link
+                      key={row.code}
+                      href={`/app?tab=deposit&country=${encodeURIComponent(row.code)}&amount=${row.amount}`}
+                      className="rounded-xl border px-4 py-3 transition-colors hover:border-[#b7b2a8]"
+                      style={{
+                        background: 'var(--color-paper)',
+                        borderColor: 'var(--color-rule)',
+                      }}
+                    >
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="text-sm font-semibold" style={{ color: 'var(--color-ink)' }}>
+                          {row.country} ({row.currency})
+                        </span>
+                        <span className="fig text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
+                          From {row.minLabel.replace(' equivalent', '')}
+                        </span>
+                      </div>
+                      <div className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
+                        {row.bank}
+                      </div>
+                    </Link>
+                  ))}
+                </div>
               </div>
             </div>
 
-            <ul
-              className="mt-8 divide-y border-y text-[0.9375rem]"
+            {/* Right 5 columns: Settle on Stellar -> Spend or Withdraw */}
+            <div
+              className="flex flex-col justify-between rounded-2xl border p-6 sm:p-7 lg:col-span-5"
               style={{
-                borderColor: 'var(--color-board-rule)',
-                color: 'var(--color-board-type)',
+                background: 'var(--color-cotton)',
+                borderColor: 'var(--color-rule)',
+                boxShadow: 'var(--shadow-card)',
               }}
             >
-              {[
-                '1-click Stellar USDC & XLM ↔ Nigerian bank payouts',
-                'SEP-2 Confirmation of Payee before every transfer',
-                'Soroban SpendPolicyVault caps for AI agents',
-                'Fee-Bump sponsorship for allowlisted checkout ops',
-                '11/11 audited Rust Soroban unit tests passing',
-              ].map((line) => (
-                <li
-                  key={line}
-                  className="py-3.5"
-                  style={{ borderColor: 'var(--color-board-rule)' }}
+              <div>
+                <h3
+                  className="font-display text-base font-semibold"
+                  style={{ color: 'var(--color-ink)' }}
                 >
-                  {line}
+                  Settles once, spends anywhere
+                </h3>
+
+                {/* Step 1: Circle USDC on Stellar */}
+                <div
+                  className="mt-4 rounded-xl border p-4"
+                  style={{
+                    background: 'var(--color-accent-wash)',
+                    borderColor: 'var(--color-accent-border)',
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold" style={{ color: 'var(--color-ink)' }}>
+                      Native Circle USDC
+                    </span>
+                    <span
+                      className="fig text-xs font-semibold"
+                      style={{ color: 'var(--color-accent-deep)' }}
+                    >
+                      Stellar Mainnet
+                    </span>
+                  </div>
+                  <p className="mt-1.5 text-xs leading-relaxed" style={{ color: 'var(--color-ink-2)' }}>
+                    Every deposit checks your Horizon USDC trustline first and settles in ~5 seconds
+                    with 0 XLM gas.
+                  </p>
+                </div>
+
+                {/* Step 2: Outbound uses */}
+                <div className="mt-5 divide-y border-t text-sm" style={{ borderColor: 'var(--color-rule)' }}>
+                  <div className="py-3.5">
+                    <div className="font-semibold" style={{ color: 'var(--color-ink)' }}>
+                      Withdraw to 367 Nigerian banks
+                    </div>
+                    <p className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
+                      Live NUBAN account-name check before funds move, gas sponsored via CAP-15.
+                    </p>
+                  </div>
+                  <div className="py-3.5">
+                    <div className="font-semibold" style={{ color: 'var(--color-ink)' }}>
+                      Pay shops and @tag*nogah.xyz handles
+                    </div>
+                    <p className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
+                      Instant Circle USDC transfers with verified PayeeRegistry names.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-6">
+                {isSignedIn ? (
+                  <Link href="/app?tab=deposit" className="coral-btn-ink w-full">
+                    <span>Start a deposit</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConnectModalOpen(true, '/app?tab=deposit')}
+                    className="coral-btn-ink w-full"
+                  >
+                    <span>Start a deposit</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION 4 (piece-4) — LIVE SEP-2 PAYEE VERIFICATION & SPOOF EDGE CASE */}
+      <section
+        className="nogah-rule-top"
+        style={{ paddingBlock: 'var(--section-gap)', background: 'var(--color-cotton)' }}
+      >
+        <div className="coral-container grid gap-10 lg:grid-cols-12 lg:items-start">
+          <div className="lg:col-span-5">
+            <h2
+              className="font-display leading-[1.06]"
+              style={{ fontSize: 'var(--text-section)', color: 'var(--color-ink)' }}
+            >
+              Verify the payee before money moves.
+            </h2>
+            <p className="mt-4 text-base leading-relaxed" style={{ color: 'var(--color-muted)' }}>
+              Raw 56-character Stellar addresses hide who is on the other side. Nogah resolves
+              readable <span className="font-mono text-sm">name*nogah.xyz</span> tags against our
+              Mainnet PayeeRegistry contract and checks live Nigerian NUBAN account names before
+              bank payouts leave your wallet.
+            </p>
+            <p className="mt-4 text-sm leading-relaxed" style={{ color: 'var(--color-ink-2)' }}>
+              Try selecting <span className="font-mono font-medium">@shady_fx</span> to see how an
+              unverified handle is flagged before signing.
+            </p>
+          </div>
+
+          <div className="lg:col-span-7">
+            <div className="coral-stock p-6 sm:p-7">
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Sample Nogah handles">
+                {['kola_shop', 'mama_put', 'jos_tech', 'shady_fx'].map((h) => {
+                  const active = handleQuery === h;
+                  return (
+                    <button
+                      key={h}
+                      type="button"
+                      onClick={() => setHandleQuery(h)}
+                      className="min-h-[40px] rounded-full border px-4 text-sm font-medium transition-colors cursor-pointer"
+                      style={{
+                        background: active ? 'var(--color-cta)' : 'var(--color-paper)',
+                        color: active ? 'var(--color-cta-ink)' : 'var(--color-ink)',
+                        borderColor: active ? 'var(--color-cta)' : 'var(--color-rule-2)',
+                      }}
+                    >
+                      @{h}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {payeeResult ? (
+                <dl
+                  className="mt-6 divide-y border-t text-sm"
+                  style={{ borderColor: 'var(--color-rule)' }}
+                >
+                  <div className="flex flex-wrap justify-between gap-2 py-3.5">
+                    <dt style={{ color: 'var(--color-muted)' }}>Registered business</dt>
+                    <dd className="font-semibold" style={{ color: 'var(--color-print)' }}>
+                      {payeeResult.display_name}
+                    </dd>
+                  </div>
+                  <div className="flex flex-wrap justify-between gap-2 py-3.5">
+                    <dt style={{ color: 'var(--color-muted)' }}>Federation address</dt>
+                    <dd className="font-mono text-xs" style={{ color: 'var(--color-ink-2)' }}>
+                      {payeeResult.stellar_address}
+                    </dd>
+                  </div>
+                  <div className="flex flex-wrap justify-between gap-2 py-3.5">
+                    <dt style={{ color: 'var(--color-muted)' }}>Payout key</dt>
+                    <dd className="font-mono text-xs" style={{ color: 'var(--color-ink-2)' }}>
+                      {shortKey(payeeResult.account_id, 8, 6)}
+                    </dd>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-3.5">
+                    <dt style={{ color: 'var(--color-muted)' }}>PayeeRegistry check</dt>
+                    <dd>
+                      {payeeResult.verified ? (
+                        <span className="coral-stamp">
+                          <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Verified on Mainnet</span>
+                        </span>
+                      ) : (
+                        <span className="coral-stamp-error">
+                          <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Unverified handle · blocked</span>
+                        </span>
+                      )}
+                    </dd>
+                  </div>
+                </dl>
+              ) : (
+                <p className="mt-6 text-sm" style={{ color: 'var(--color-muted)' }}>
+                  Looking up @{handleQuery} on /api/federation...
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION 5 (piece-5) — ASK NOGAH & SOROBAN SPEND GUARDRAILS */}
+      <section
+        className="nogah-rule-top"
+        style={{ paddingBlock: 'var(--section-gap)', background: 'var(--color-paper)' }}
+      >
+        <div className="coral-container grid gap-10 lg:grid-cols-12 lg:items-center">
+          <div className="lg:col-span-6">
+            <div className="coral-stock p-6 sm:p-7">
+              <div
+                className="rounded-xl border p-4 text-sm"
+                style={{ background: 'var(--color-paper)', borderColor: 'var(--color-rule)' }}
+              >
+                <div className="font-medium" style={{ color: 'var(--color-muted)' }}>
+                  Prompt in Ask Nogah
+                </div>
+                <p className="mt-1.5 text-base font-medium" style={{ color: 'var(--color-ink)' }}>
+                  &ldquo;Pay Kola Provisions ₦16,000 from my USDC balance.&rdquo;
+                </p>
+              </div>
+
+              <div className="mt-5 space-y-3 text-sm">
+                {[
+                  {
+                    label: 'Recipient check',
+                    value: 'kola_shop*nogah.xyz verified in PayeeRegistry',
+                  },
+                  {
+                    label: 'Per-transfer ceiling',
+                    value: 'Within 25 XLM cap (SpendPolicyVault)',
+                  },
+                  {
+                    label: 'Rolling 24h budget',
+                    value: 'Within 50 XLM daily limit',
+                  },
+                  {
+                    label: 'Invoice safety',
+                    value: 'Hidden prompt-injection scan on uploaded PDFs/photos',
+                  },
+                ].map((item) => (
+                  <div
+                    key={item.label}
+                    className="flex items-start justify-between gap-4 border-b pb-3 last:border-b-0 last:pb-0"
+                    style={{ borderColor: 'var(--color-rule)' }}
+                  >
+                    <span className="shrink-0 font-medium" style={{ color: 'var(--color-muted)' }}>
+                      {item.label}
+                    </span>
+                    <span className="text-right font-medium" style={{ color: 'var(--color-ink)' }}>
+                      {item.value}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="lg:col-span-6">
+            <h2
+              className="font-display leading-[1.06]"
+              style={{ fontSize: 'var(--text-section)', color: 'var(--color-ink)' }}
+            >
+              AI proposes payments. Contracts enforce limits.
+            </h2>
+            <p className="mt-4 text-base leading-relaxed" style={{ color: 'var(--color-muted)' }}>
+              Ask Nogah reads rates, invoices, and payment requests in plain English, while
+              deterministic checks and our Soroban SpendPolicyVault enforce per-transaction caps,
+              daily budgets, and verified payees. External agents can also pay Nigerian banks via
+              HTTP 402 at <span className="font-mono text-sm">/api/x402/pay</span>.
+            </p>
+            <p className="mt-3 text-sm" style={{ color: 'var(--color-ink-2)' }}>
+              SpendPolicyVault runs live on Stellar Testnet (11/11 Rust tests passing) and is ready
+              for Mainnet deployment.
+            </p>
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              <Link href="/ai" className="coral-btn-ink">
+                <span>Open Ask Nogah</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <a
+                href="/api/x402/supported"
+                target="_blank"
+                rel="noreferrer"
+                className="coral-btn-card"
+              >
+                Inspect x402 endpoint
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION 6 (piece-6) — REAL STOREFRONT PHOTOGRAPHY, GUEST CHECKOUT & HORIZON DEX AUTO-FX */}
+      <section
+        className="nogah-rule-top"
+        style={{ paddingBlock: 'var(--section-gap)', background: 'var(--color-cotton)' }}
+      >
+        <div className="coral-container grid gap-10 lg:grid-cols-12 lg:items-center">
+          {/* Real studio storefront product photograph */}
+          <div className="lg:col-span-5">
+            <figure className="overflow-hidden rounded-2xl border" style={{ borderColor: 'var(--color-rule)' }}>
+              <img
+                src="/shop/pantry-box.jpg"
+                alt="Weekly Pantry Box from Kola Provisions Lagos storefront"
+                width={900}
+                height={900}
+                loading="lazy"
+                decoding="async"
+                className="aspect-square w-full object-cover"
+              />
+              <figcaption
+                className="flex items-center justify-between gap-3 border-t px-5 py-3.5 text-sm"
+                style={{ borderColor: 'var(--color-rule)', background: 'var(--color-paper)' }}
+              >
+                <span className="font-semibold" style={{ color: 'var(--color-ink)' }}>
+                  Kola Provisions · Weekly Pantry Box
+                </span>
+                <span className="fig font-semibold" style={{ color: 'var(--color-ink)' }}>
+                  $18.50
+                </span>
+              </figcaption>
+            </figure>
+          </div>
+
+          <div className="lg:col-span-7">
+            <h2
+              className="font-display leading-[1.06]"
+              style={{ fontSize: 'var(--text-section)', color: 'var(--color-ink)' }}
+            >
+              Shopfronts and counter QR tills with zero guest signup.
+            </h2>
+            <p className="mt-4 text-base leading-relaxed" style={{ color: 'var(--color-muted)' }}>
+              List products with photos, print a SEP-7 counter QR till for Freighter or Lobstr, and
+              let customers pay via African banks, Stellar wallets, or any supported chain. If a
+              buyer holds XLM, Stellar&apos;s Horizon DEX swaps straight into exact USDC in one
+              atomic transaction.
+            </p>
+
+            {/* Live Horizon DEX Auto-FX readout */}
+            <div
+              className="mt-6 grid gap-5 rounded-2xl border p-5 sm:grid-cols-2"
+              style={{ borderColor: 'var(--color-rule)', background: 'var(--color-paper)' }}
+            >
+              <div>
+                <div className="text-sm" style={{ color: 'var(--color-muted)' }}>
+                  Customer pays (live Horizon DEX quote)
+                </div>
+                <div className="fig mt-1.5 text-2xl font-semibold" style={{ color: 'var(--color-ink)' }}>
+                  {dexXlm}{' '}
+                  <span className="text-sm font-normal" style={{ color: 'var(--color-muted)' }}>
+                    XLM
+                  </span>
+                </div>
+                <div className="fig mt-1 text-xs" style={{ color: 'var(--color-muted)' }}>
+                  Implied ${dexRate} per XLM · 0 hops
+                </div>
+              </div>
+
+              <div className="border-t pt-4 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-5" style={{ borderColor: 'var(--color-rule)' }}>
+                <div className="text-sm" style={{ color: 'var(--color-muted)' }}>
+                  Merchant receives exact
+                </div>
+                <div className="fig mt-1.5 text-2xl font-semibold" style={{ color: 'var(--color-ink)' }}>
+                  10.00{' '}
+                  <span className="text-sm font-normal" style={{ color: 'var(--color-muted)' }}>
+                    USDC
+                  </span>
+                </div>
+                <div className="mt-1 text-xs" style={{ color: 'var(--color-accent-deep)' }}>
+                  Strict-receive on Stellar Mainnet
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link href="/pay/kola-provisions" className="coral-btn-ink">
+                <span>Preview guest checkout</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link href="/shops" className="coral-btn-card">
+                Open merchant studio
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION 7 (piece-7) — ONE-SCRIPT-TAG MERCHANT EMBED */}
+      <section
+        className="nogah-rule-top"
+        style={{ paddingBlock: 'var(--section-gap)', background: 'var(--color-paper)' }}
+      >
+        <div className="coral-container grid gap-10 lg:grid-cols-12 lg:items-center">
+          <div className="lg:col-span-5">
+            <h2
+              className="font-display leading-[1.06]"
+              style={{ fontSize: 'var(--text-section)', color: 'var(--color-ink)' }}
+            >
+              Add checkout in one script tag.
+            </h2>
+            <p className="mt-4 text-base leading-relaxed" style={{ color: 'var(--color-muted)' }}>
+              Drop <span className="font-mono text-sm">checkout.js</span> onto any HTML site or
+              storefront. It opens the same verified Nogah guest checkout with zero dependencies.
+            </p>
+            <ul className="mt-5 space-y-2.5 text-sm" style={{ color: 'var(--color-ink-2)' }}>
+              {[
+                'Accepts Nigerian bank transfer, Mobile Money, Stellar USDC/XLM, and 7 chains',
+                'Resolves your verified handle via SEP-2 before checkout opens',
+                'Zero customer account creation required',
+              ].map((pt) => (
+                <li key={pt} className="flex items-start gap-2.5">
+                  <Check
+                    className="mt-0.5 h-4 w-4 shrink-0"
+                    style={{ color: 'var(--color-accent-deep)' }}
+                    aria-hidden="true"
+                  />
+                  <span>{pt}</span>
                 </li>
               ))}
             </ul>
           </div>
 
           <div className="lg:col-span-7">
-            <div className="coral-stock-board p-6 sm:p-8">
-              <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-                <div className="min-w-0 flex-1">
-                  <h2
-                    className="font-display text-2xl sm:text-3xl"
-                    style={{ color: 'var(--color-print)' }}
-                  >
-                    Checkout in one script tag.
-                  </h2>
-                  <p className="mt-1.5 text-sm" style={{ color: 'var(--color-muted)' }}>
-                    Drop one tag into any store or print a counter SEP-7 QR till from Merchant
-                    studio.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigator.clipboard.writeText(EMBED_CODE).catch(() => {});
-                    setCopiedEmbed(true);
-                    setTimeout(() => setCopiedEmbed(false), 1600);
-                  }}
-                  className="coral-btn-card shrink-0 self-start"
-                  style={{ minHeight: 38, padding: '0 14px', fontSize: '0.8125rem' }}
-                >
-                  {copiedEmbed ? (
-                    <Check className="h-3.5 w-3.5" style={{ color: 'var(--color-accent-2)' }} />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5" />
-                  )}
-                  {copiedEmbed ? 'Copied' : 'Copy HTML'}
-                </button>
-              </div>
-
-              <div className="mt-5">
-                <HtmlCodeBlock
-                  code={EMBED_CODE}
-                  filename="checkout-embed.html"
-                  subtitle="SEP-7 · Soroban ready"
-                  langLabel="HTML"
-                  copied={copiedEmbed}
-                  onCopy={() => {
-                    navigator.clipboard.writeText(EMBED_CODE).catch(() => {});
-                    setCopiedEmbed(true);
-                    setTimeout(() => setCopiedEmbed(false), 1600);
-                  }}
-                />
-              </div>
-
-              <div className="mt-6 flex flex-wrap gap-3">
-                <Link href="/shops" className="coral-btn-ink">
-                  Launch merchant studio
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-                <Link href="/pay/kola-provisions" className="coral-btn-card">
-                  Preview guest checkout
-                </Link>
-              </div>
-            </div>
+            <HtmlCodeBlock
+              code={EMBED_CODE}
+              filename="checkout-embed.html"
+              subtitle="SEP-7 · Zero dependencies"
+              langLabel="HTML"
+              copied={copiedEmbed}
+              onCopy={() => {
+                navigator.clipboard.writeText(EMBED_CODE).catch(() => {});
+                setCopiedEmbed(true);
+                setTimeout(() => setCopiedEmbed(false), 1600);
+              }}
+            />
           </div>
         </div>
       </section>
 
-      {/* SECTION 4 — Full-Width Ruled On-Chain Ledger Table */}
+      {/* SECTION 8 (piece-8) — VERIFIED ON-CHAIN LEDGER (Mainnet vs. Testnet, clean on mobile & desktop) */}
       <section
-        style={{
-          paddingBlock: 'var(--section-gap-s)',
-          background: 'var(--color-paper)',
-        }}
+        className="nogah-rule-top"
+        style={{ paddingBlock: 'var(--section-gap)', background: 'var(--color-cotton)' }}
       >
         <div className="coral-container">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <h2
-                className="font-display"
+                className="font-display leading-[1.06]"
                 style={{ fontSize: 'var(--text-section)', color: 'var(--color-ink)' }}
               >
-                Verifiable on Stellar.
+                Verified on Stellar.
               </h2>
-              <p className="mt-2 text-base" style={{ color: 'var(--color-muted)' }}>
-                Live Stellar Mainnet Circle USDC settlement, CAP-33 sponsored wallets, and verified Soroban contracts.
+              <p className="mt-2.5 text-base" style={{ color: 'var(--color-muted)' }}>
+                Every deployed contract and sponsored payout hash links directly to Stellar.Expert.
               </p>
             </div>
             <Link
               href="/proof"
-              className="inline-flex items-center gap-1.5 text-sm font-medium underline underline-offset-4"
-              style={{
-                color: 'var(--color-ink)',
-                textDecorationColor: 'var(--color-accent-2)',
-              }}
+              className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold underline underline-offset-4"
+              style={{ color: 'var(--color-ink)', textDecorationColor: 'var(--color-accent)' }}
             >
-              Inspect full proof ledger
+              <span>Inspect full proof ledger</span>
               <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
 
-          <div className="mt-10 overflow-x-auto">
-            <table className="w-full text-left text-[0.9375rem]">
-              <thead>
-                <tr
-                  className="border-b"
-                  style={{ borderColor: 'var(--color-rule)', color: 'var(--color-muted)' }}
-                >
-                  <th className="py-3.5 pr-4 font-medium">Component</th>
-                  <th className="py-3.5 pr-4 font-medium">Network</th>
-                  <th className="py-3.5 pr-4 font-medium">Contract or endpoint</th>
-                  <th className="py-3.5 text-right font-medium">Proof</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y" style={{ borderColor: 'var(--color-rule)' }}>
-                <tr style={{ borderColor: 'var(--color-rule)' }}>
-                  <td className="py-4 pr-4 font-medium" style={{ color: 'var(--color-ink)' }}>
-                    Circle USDC SAC
-                  </td>
-                  <td className="py-4 pr-4" style={{ color: 'var(--color-ink-2)' }}>
-                    Stellar Mainnet
-                  </td>
-                  <td className="fig py-4 pr-4 text-xs" style={{ color: 'var(--color-muted)' }}>
-                    {shortKey(STELLAR_NETWORKS.mainnet.usdcSacId, 10, 8)}
-                  </td>
-                  <td className="py-4 text-right text-sm font-medium" style={{ color: 'var(--color-ink)' }}>
-                    Live Horizon DEX
-                  </td>
-                </tr>
-                <tr style={{ borderColor: 'var(--color-rule)' }}>
-                  <td className="py-4 pr-4 font-medium" style={{ color: 'var(--color-ink)' }}>
-                    PayeeRegistry
-                  </td>
-                  <td className="py-4 pr-4" style={{ color: 'var(--color-ink-2)' }}>
-                    Stellar Mainnet
-                  </td>
-                  <td className="fig py-4 pr-4 text-xs" style={{ color: 'var(--color-muted)' }}>
-                    {shortKey(STELLAR_NETWORKS.mainnet.registryContractId, 10, 8)}
-                  </td>
-                  <td className="py-4 text-right">
-                    <a
-                      href={explorerContractUrl(STELLAR_NETWORKS.mainnet.registryContractId, 'mainnet')}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-sm font-medium underline underline-offset-4"
-                      style={{
-                        color: 'var(--color-ink)',
-                        textDecorationColor: 'var(--color-accent-2)',
-                      }}
-                    >
-                      Stellar.Expert
-                      <ExternalLink className="h-3.5 w-3.5" />
-                    </a>
-                  </td>
-                </tr>
-                <tr style={{ borderColor: 'var(--color-rule)' }}>
-                  <td className="py-4 pr-4 font-medium" style={{ color: 'var(--color-ink)' }}>
-                    SpendPolicyVault
-                  </td>
-                  <td className="py-4 pr-4" style={{ color: 'var(--color-ink-2)' }}>
-                    {STELLAR_NETWORKS.mainnet.vaultContractId ? 'Stellar Mainnet' : 'Stellar Testnet'}
-                  </td>
-                  <td className="fig py-4 pr-4 text-xs" style={{ color: 'var(--color-muted)' }}>
-                    {shortKey(
-                      STELLAR_NETWORKS.mainnet.vaultContractId ||
-                        STELLAR_NETWORKS.testnet.vaultContractId,
-                      10,
-                      8
-                    )}
-                  </td>
-                  <td className="py-4 text-right">
-                    <a
-                      href={explorerContractUrl(
-                        STELLAR_NETWORKS.mainnet.vaultContractId ||
-                          STELLAR_NETWORKS.testnet.vaultContractId,
-                        STELLAR_NETWORKS.mainnet.vaultContractId ? 'mainnet' : 'testnet'
-                      )}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-sm font-medium underline underline-offset-4"
-                      style={{
-                        color: 'var(--color-ink)',
-                        textDecorationColor: 'var(--color-accent-2)',
-                      }}
-                    >
-                      Stellar.Expert
-                      <ExternalLink className="h-3.5 w-3.5" />
-                    </a>
-                  </td>
-                </tr>
-                <tr style={{ borderColor: 'var(--color-rule)' }}>
-                  <td className="py-4 pr-4 font-medium" style={{ color: 'var(--color-ink)' }}>
-                    Zero-XLM sponsorship (CAP-33 + CAP-15)
-                  </td>
-                  <td className="py-4 pr-4" style={{ color: 'var(--color-ink-2)' }}>
-                    Stellar Mainnet
-                  </td>
-                  <td className="fig py-4 pr-4 text-xs" style={{ color: 'var(--color-muted)' }}>
-                    /api/stellar/activate · /sponsor
-                  </td>
-                  <td className="py-4 text-right text-sm font-medium" style={{ color: '#047857' }}>
-                    Live
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+          <div
+            className="mt-8 divide-y rounded-2xl border"
+            style={{ borderColor: 'var(--color-rule)', background: 'var(--color-paper)' }}
+          >
+            {[
+              {
+                name: 'Circle USDC SAC',
+                network: 'Stellar Mainnet',
+                id: shortKey(STELLAR_NETWORKS.mainnet.usdcSacId, 10, 8),
+                href: `https://stellar.expert/explorer/public/contract/${STELLAR_NETWORKS.mainnet.usdcSacId}`,
+                cta: 'Stellar.Expert',
+              },
+              {
+                name: 'PayeeRegistry contract',
+                network: 'Stellar Mainnet',
+                id: shortKey(STELLAR_NETWORKS.mainnet.registryContractId, 10, 8),
+                href: explorerContractUrl(STELLAR_NETWORKS.mainnet.registryContractId, 'mainnet'),
+                cta: 'Stellar.Expert',
+              },
+              {
+                name: 'CAP-15 gasless ₦1,514 OPay payout',
+                network: 'Stellar Mainnet',
+                id: '5a1d6f5e…25b8ee4',
+                href: 'https://stellar.expert/explorer/public/tx/5a1d6f5e03bb0077748cba5e898a0cd38b2109e267bbd94e76c67a74425b8ee4',
+                cta: 'View tx',
+              },
+              {
+                name: 'SpendPolicyVault contract',
+                network: STELLAR_NETWORKS.mainnet.vaultContractId
+                  ? 'Stellar Mainnet'
+                  : 'Stellar Testnet (11/11 tests)',
+                id: shortKey(
+                  STELLAR_NETWORKS.mainnet.vaultContractId ||
+                    STELLAR_NETWORKS.testnet.vaultContractId,
+                  10,
+                  8
+                ),
+                href: explorerContractUrl(
+                  STELLAR_NETWORKS.mainnet.vaultContractId ||
+                    STELLAR_NETWORKS.testnet.vaultContractId,
+                  STELLAR_NETWORKS.mainnet.vaultContractId ? 'mainnet' : 'testnet'
+                ),
+                cta: 'Stellar.Expert',
+              },
+            ].map((row) => (
+              <div
+                key={row.name}
+                className="grid gap-1.5 px-5 py-4 sm:grid-cols-12 sm:items-center sm:gap-4 sm:px-7"
+              >
+                <div className="font-semibold sm:col-span-4" style={{ color: 'var(--color-ink)' }}>
+                  {row.name}
+                </div>
+                <div className="text-sm sm:col-span-3" style={{ color: 'var(--color-ink-2)' }}>
+                  {row.network}
+                </div>
+                <div className="font-mono text-xs sm:col-span-3" style={{ color: 'var(--color-muted)' }}>
+                  {row.id}
+                </div>
+                <div className="sm:col-span-2 sm:text-right">
+                  <a
+                    href={row.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex min-h-[36px] items-center gap-1 text-sm font-semibold underline underline-offset-4"
+                    style={{ color: 'var(--color-ink)', textDecorationColor: 'var(--color-accent)' }}
+                  >
+                    <span>{row.cta}</span>
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* MAST FOOTER */}
-      <footer
-        className="border-t"
-        style={{
-          borderColor: 'var(--color-rule)',
-          background: 'var(--color-paper-2)',
-          paddingBlock: 'var(--space-2xl)',
-        }}
-      >
-        <div className="coral-container">
-          <div className="flex flex-col justify-between gap-8 pb-12 md:flex-row md:items-end">
-            <div>
-              <h2
-                className="font-display text-3xl sm:text-4xl"
-                style={{ color: 'var(--color-ink)' }}
-              >
-                Start with email or Google. Zero XLM required.
-              </h2>
-              <p className="mt-2 text-base" style={{ color: 'var(--color-muted)' }}>
-                Non-custodial Stellar payments built for African commerce.
-              </p>
-            </div>
+      {/* WARM OBSIDIAN CLOSING BAND — Terms beside action */}
+      <section className="coral-board" style={{ paddingBlock: 'var(--section-gap)' }}>
+        <div className="coral-container flex flex-col justify-between gap-8 lg:flex-row lg:items-end">
+          <div className="max-w-[600px]">
+            <h2
+              className="font-display leading-[1.05]"
+              style={{ fontSize: 'var(--text-section)', color: 'var(--color-board-type)' }}
+            >
+              Start with email or Google. Zero XLM required.
+            </h2>
+            <p className="mt-3 text-base leading-relaxed" style={{ color: 'var(--color-board-muted)' }}>
+              Self-custodial Stellar Mainnet wallet via Privy or Freighter. Fiat transfers move
+              through Switch; hackathon pilot, not audited.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-4">
             {isSignedIn ? (
-              <Link href="/app" className="coral-btn-ink">
+              <Link href="/app" className="ts-button ts-button-light">
                 <span>Open dashboard</span>
-                <ArrowRight className="h-4 w-4" />
               </Link>
             ) : (
               <button
                 type="button"
                 onClick={() => setConnectModalOpen(true, '/app')}
-                className="coral-btn-ink"
+                className="ts-button ts-button-light"
               >
-                <span>Sign in</span>
-                <ArrowRight className="h-4 w-4" />
+                <span>Get started</span>
               </button>
             )}
+            <Link
+              href="/proof"
+              className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-medium underline underline-offset-4"
+              style={{ color: 'var(--color-board-type)', textDecorationColor: 'var(--color-board-muted)' }}
+            >
+              <span>Read proof ledger</span>
+              <ArrowRight className="h-4 w-4" />
+            </Link>
           </div>
+        </div>
+      </section>
 
-          <div
-            className="flex flex-col justify-between gap-4 border-t pt-8 text-sm md:flex-row md:items-center"
-            style={{ borderColor: 'var(--color-rule)', color: 'var(--color-muted)' }}
-          >
-            <div className="flex flex-wrap items-center gap-6">
-              <span className="font-display font-semibold" style={{ color: 'var(--color-ink)' }}>
-                Nogah
-              </span>
-              <Link href="/app" className="hover:underline">
-                Wallet
-              </Link>
-              <Link href="/ai" className="hover:underline">
-                AI guard
-              </Link>
-              <Link href="/shops" className="hover:underline">
-                Merchants
-              </Link>
-              <Link href="/proof" className="hover:underline">
-                Proof ledger
-              </Link>
-              <a
-                href="https://github.com/Yilkash/nogah"
-                target="_blank"
-                rel="noreferrer"
-                className="hover:underline"
-              >
-                GitHub
-              </a>
-            </div>
+      {/* QUIET FOOTER */}
+      <footer
+        className="border-t py-8"
+        style={{ borderColor: 'var(--color-rule)', background: 'var(--color-paper)' }}
+      >
+        <div
+          className="coral-container flex flex-col justify-between gap-4 text-sm md:flex-row md:items-center"
+          style={{ color: 'var(--color-muted)' }}
+        >
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+            <span className="font-display font-semibold" style={{ color: 'var(--color-ink)' }}>
+              Nogah
+            </span>
+            <Link href="/app" className="hover:underline">
+              Wallet
+            </Link>
+            <Link href="/ai" className="hover:underline">
+              Ask Nogah
+            </Link>
+            <Link href="/shops" className="hover:underline">
+              Merchants
+            </Link>
+            <Link href="/proof" className="hover:underline">
+              Proof ledger
+            </Link>
+            <a
+              href="https://github.com/Yilkash/nogah"
+              target="_blank"
+              rel="noreferrer"
+              className="hover:underline"
+            >
+              GitHub
+            </a>
           </div>
+          <span>Stellar Mainnet · CAP-33 &amp; CAP-15</span>
         </div>
       </footer>
     </div>
