@@ -10,7 +10,7 @@ import React, {
   useState,
 } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { PrivyProvider, useLogin, usePrivy } from '@privy-io/react-auth';
+import { PrivyProvider, useLogin, useModalStatus, usePrivy } from '@privy-io/react-auth';
 import {
   useCreateWallet,
   useExportWallet,
@@ -86,6 +86,7 @@ interface StellarWalletContextValue {
   authReady: boolean;
   privyConfigured: boolean;
   privyReady: boolean;
+  privyModalOpen: boolean;
   privyAuthenticated: boolean;
   privyProvisioning: boolean;
   privyError: string | null;
@@ -290,6 +291,7 @@ interface CoreWalletBridgeProps {
   configReady: boolean;
   privyConfigured: boolean;
   privyReady: boolean;
+  privyModalOpen: boolean;
   privyAuthenticated: boolean;
   privyAddress: string | null;
   privyEmail: string | null;
@@ -307,6 +309,7 @@ function CoreStellarWalletProvider({
   configReady,
   privyConfigured,
   privyReady,
+  privyModalOpen,
   privyAuthenticated,
   privyAddress,
   privyEmail,
@@ -1096,6 +1099,7 @@ function CoreStellarWalletProvider({
       authReady,
       privyConfigured,
       privyReady,
+      privyModalOpen,
       privyAuthenticated,
       privyProvisioning,
       privyError,
@@ -1134,6 +1138,7 @@ function CoreStellarWalletProvider({
       authReady,
       privyConfigured,
       privyReady,
+      privyModalOpen,
       privyAuthenticated,
       privyProvisioning,
       privyError,
@@ -1170,6 +1175,7 @@ function PrivyStellarBridge({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const { ready, authenticated, user, logout } = usePrivy();
+  const { isOpen: privyModalOpen } = useModalStatus();
   const { createWallet } = useCreateWallet();
   const { signRawHash } = useSignRawHash();
   const { exportWallet } = useExportWallet();
@@ -1204,8 +1210,16 @@ function PrivyStellarBridge({ children }: { children: React.ReactNode }) {
         router.replace('/app');
       }
     },
-    onError: () => {
+    onError: (err) => {
       clearPendingRedirect();
+      if (
+        err === 'exited_auth_flow' &&
+        pathname &&
+        !isPublicRoute(pathname) &&
+        !pathname.startsWith('/pay/')
+      ) {
+        router.replace('/');
+      }
     },
   });
 
@@ -1373,6 +1387,7 @@ function PrivyStellarBridge({ children }: { children: React.ReactNode }) {
       configReady={true}
       privyConfigured={true}
       privyReady={ready}
+      privyModalOpen={privyModalOpen}
       privyAuthenticated={isPrivyAuthed}
       privyAddress={privyAddress}
       privyEmail={privyEmail}
@@ -1436,7 +1451,7 @@ export function StellarWalletProvider({
           loginMethods: ['email', 'google', 'wallet'],
           appearance: {
             theme: 'light',
-            accentColor: '#242b38',
+            accentColor: '#15171A',
             logo: '/icon.svg',
           },
         }}
@@ -1451,6 +1466,7 @@ export function StellarWalletProvider({
       configReady={configChecked}
       privyConfigured={false}
       privyReady={true}
+      privyModalOpen={false}
       privyAuthenticated={false}
       privyAddress={null}
       privyEmail={null}

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -193,6 +193,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
     authReady,
     privyConfigured,
     privyReady,
+    privyModalOpen,
     privyAuthenticated,
     privyProvisioning,
     privyError,
@@ -214,8 +215,10 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [publicMenuOpen, setPublicMenuOpen] = useState(false);
   const [copiedKey, setCopiedKey] = useState(false);
+  const signingOutRef = useRef(false);
+  const autoPromptedRouteRef = useRef<string | null>(null);
 
-  // Connect modal & gate state
+  // Connect modal & fallback state
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -224,6 +227,37 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
     setPublicMenuOpen(false);
     setError(null);
   }, [pathname, activeTabParam]);
+
+  useEffect(() => {
+    if (isPublicPage || isCheckout || address) {
+      signingOutRef.current = false;
+      autoPromptedRouteRef.current = null;
+    }
+  }, [isPublicPage, isCheckout, address]);
+
+  // Open Privy's native sign-in modal directly whenever a signed-out visitor hits a private route
+  useEffect(() => {
+    if (isPublicPage || isCheckout) return;
+    if (!authReady || address || privyAuthenticated || privyProvisioning) return;
+    if (signingOutRef.current) return;
+    if (!privyConfigured || !privyReady || privyModalOpen) return;
+    if (autoPromptedRouteRef.current === currentWorkspaceUrl) return;
+
+    autoPromptedRouteRef.current = currentWorkspaceUrl;
+    connectPrivy(currentWorkspaceUrl);
+  }, [
+    isPublicPage,
+    isCheckout,
+    authReady,
+    address,
+    privyAuthenticated,
+    privyProvisioning,
+    privyConfigured,
+    privyReady,
+    privyModalOpen,
+    currentWorkspaceUrl,
+    connectPrivy,
+  ]);
 
   function copyAddress() {
     if (!address) return;
@@ -245,9 +279,11 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
   }
 
   function handleDisconnect() {
+    signingOutRef.current = true;
+    autoPromptedRouteRef.current = null;
     disconnect();
     if (!isPublicPage && !isCheckout) {
-      router.push('/');
+      router.replace('/');
     }
   }
 
@@ -418,276 +454,105 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
           <main className="flex-1">{children}</main>
         </div>
       ) : !address ? (
-        /* PRIVATE WORKSPACE AUTH GATE (/app, /ai, /shops) — Never expose sidebar or workspace data while signed out */
-        <div className="flex min-h-screen flex-col" style={{ background: 'var(--color-paper)' }}>
-          <header
-            className="no-print sticky top-0 z-[300] border-b"
-            style={{
-              background: 'color-mix(in oklab, var(--color-paper) 92%, transparent)',
-              backdropFilter: 'blur(12px)',
-              WebkitBackdropFilter: 'blur(12px)',
-              borderColor: 'var(--color-rule)',
-            }}
-          >
-            <div className="coral-container flex h-[68px] items-center justify-between gap-4">
-              <Link
-                href="/"
-                rel="home"
-                aria-label="Nogah home"
-                className="inline-flex min-h-[44px] items-center gap-2 font-display text-[1.2rem] font-semibold tracking-tight"
-                style={{ color: 'var(--color-ink)' }}
-              >
-                <NogahMark />
-                <span>Nogah</span>
-              </Link>
+        /* PRIVATE WORKSPACE AUTH GATE (/app, /ai, /shops) — Launches Privy's native login form directly */
+        <div
+          className="flex min-h-screen flex-col items-center justify-center px-6 py-12 text-center"
+          style={{ background: 'var(--color-paper)' }}
+        >
+          <div className="flex w-full max-w-xs flex-col items-center">
+            <Link
+              href="/"
+              rel="home"
+              aria-label="Nogah home"
+              className="inline-flex items-center gap-2 font-display text-xl font-semibold tracking-tight"
+              style={{ color: 'var(--color-ink)' }}
+            >
+              <NogahMark />
+              <span>Nogah</span>
+            </Link>
 
-              <div className="flex items-center gap-2">
-                {privyAuthenticated ? (
+            {!authReady || privyProvisioning || privyModalOpen ? (
+              <div className="mt-6 flex flex-col items-center">
+                <Loader2
+                  className="h-5 w-5 animate-spin"
+                  style={{ color: 'var(--color-muted)' }}
+                />
+                <p className="mt-3 text-sm" style={{ color: 'var(--color-muted)' }}>
+                  {privyProvisioning
+                    ? 'Setting up your Stellar wallet…'
+                    : privyModalOpen
+                      ? 'Continue in the sign-in window'
+                      : 'Checking session…'}
+                </p>
+              </div>
+            ) : privyAuthenticated ? (
+              <div className="mt-6 w-full space-y-3">
+                <p className="text-sm leading-relaxed" style={{ color: 'var(--color-muted)' }}>
+                  {privyError || 'Your Stellar wallet did not finish initializing.'}
+                </p>
+                <button
+                  type="button"
+                  onClick={retryPrivyWallet}
+                  className="coral-btn-ink w-full"
+                  style={{ minHeight: 44 }}
+                >
+                  Retry wallet setup
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDisconnect}
+                  className="inline-flex min-h-[40px] items-center justify-center gap-1.5 text-sm font-medium hover:underline"
+                  style={{ color: 'var(--color-muted)' }}
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span>Sign out</span>
+                </button>
+              </div>
+            ) : (
+              <div className="mt-6 w-full space-y-4">
+                <p className="text-sm leading-relaxed" style={{ color: 'var(--color-muted)' }}>
+                  {gateMeta.title}
+                </p>
+
+                {error || privyError ? (
+                  <p className="text-xs leading-snug" style={{ color: 'var(--color-paid)' }}>
+                    {error || privyError}
+                  </p>
+                ) : null}
+
+                {privyConfigured ? (
                   <button
                     type="button"
-                    onClick={handleDisconnect}
-                    className="coral-btn-card"
-                    style={{ minHeight: 38, padding: '0 14px', fontSize: '0.8125rem' }}
+                    disabled={busy || !privyReady}
+                    onClick={() => connectPrivy(currentWorkspaceUrl)}
+                    className="coral-btn-ink w-full"
+                    style={{ minHeight: 46 }}
                   >
-                    <LogOut className="h-3.5 w-3.5" />
-                    <span>Sign out</span>
+                    {!privyReady ? 'Loading…' : 'Sign in'}
                   </button>
                 ) : (
-                  <>
-                    <Link
-                      href="/proof"
-                      className="hidden min-h-[40px] items-center rounded-full px-3.5 text-[0.875rem] font-medium transition-colors hover:bg-[#f0eee8] sm:inline-flex"
-                      style={{ color: 'var(--color-ink-2)' }}
-                    >
-                      Proof ledger
-                    </Link>
-                    <Link
-                      href="/"
-                      className="coral-btn-card"
-                      style={{ minHeight: 38, padding: '0 14px', fontSize: '0.8125rem' }}
-                    >
-                      <ArrowLeft className="h-3.5 w-3.5" />
-                      <span>Back to home</span>
-                    </Link>
-                  </>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleFreighter()}
+                    className="coral-btn-ink w-full"
+                    style={{ minHeight: 46 }}
+                  >
+                    {busy ? 'Connecting…' : 'Connect Stellar wallet'}
+                  </button>
                 )}
-              </div>
-            </div>
-          </header>
 
-          <main className="flex flex-1 items-center justify-center px-4 py-12 sm:py-16">
-            <div className="w-full max-w-[460px]">
-              <div
-                className="rounded-[28px] border p-2.5 sm:p-3"
-                style={{ background: 'var(--color-paper-2)', borderColor: 'var(--color-rule)' }}
-              >
-                <div
-                  className="rounded-[20px] border p-6 sm:p-8"
-                  style={{ background: 'var(--color-cotton)', borderColor: 'var(--color-rule)' }}
+                <Link
+                  href="/"
+                  className="inline-flex min-h-[40px] items-center justify-center gap-1.5 text-sm font-medium hover:underline"
+                  style={{ color: 'var(--color-muted)' }}
                 >
-                  {!authReady ? (
-                    <div className="flex flex-col items-center py-6 text-center">
-                      <Loader2
-                        className="h-6 w-6 animate-spin"
-                        style={{ color: 'var(--color-ink)' }}
-                      />
-                      <h1
-                        className="mt-4 font-display text-xl font-semibold tracking-tight"
-                        style={{ color: 'var(--color-ink)' }}
-                      >
-                        Checking your session
-                      </h1>
-                      <p className="mt-1.5 text-sm" style={{ color: 'var(--color-muted)' }}>
-                        Confirming your wallet status before opening {gateMeta.label}.
-                      </p>
-                    </div>
-                  ) : privyProvisioning || privyAuthenticated ? (
-                    <div className="py-2">
-                      <div
-                        className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium"
-                        style={{
-                          background: 'var(--color-paper)',
-                          borderColor: 'var(--color-rule)',
-                          color: 'var(--color-ink-2)',
-                        }}
-                      >
-                        {privyProvisioning ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <ShieldCheck className="h-3.5 w-3.5" />
-                        )}
-                        <span>{email || 'Signed in'}</span>
-                      </div>
-
-                      <h1
-                        className="mt-4 font-display text-2xl font-semibold tracking-tight"
-                        style={{ color: 'var(--color-ink)' }}
-                      >
-                        {privyProvisioning
-                          ? 'Setting up your Stellar wallet'
-                          : 'Finish setting up your wallet'}
-                      </h1>
-                      <p
-                        className="mt-2 text-sm leading-relaxed"
-                        style={{ color: 'var(--color-muted)' }}
-                      >
-                        {privyProvisioning
-                          ? 'Creating your non-custodial Ed25519 wallet on Stellar Mainnet. Zero XLM is required to start.'
-                          : 'Your account is signed in, but your Stellar wallet did not finish initializing.'}
-                      </p>
-
-                      {privyError ? (
-                        <div
-                          className="mt-4 rounded-xl border px-3.5 py-2.5 text-sm"
-                          style={{
-                            borderColor: 'var(--color-paid)',
-                            color: 'var(--color-paid)',
-                            background: 'var(--color-paper)',
-                          }}
-                        >
-                          {privyError}
-                        </div>
-                      ) : null}
-
-                      {!privyProvisioning ? (
-                        <div className="mt-6 flex flex-col gap-2.5">
-                          <button
-                            type="button"
-                            onClick={retryPrivyWallet}
-                            className="coral-btn-ink w-full"
-                            style={{ minHeight: 48, borderRadius: 14 }}
-                          >
-                            Retry wallet setup
-                          </button>
-                          <button
-                            type="button"
-                            onClick={handleDisconnect}
-                            className="coral-btn-card w-full"
-                            style={{ minHeight: 44, borderRadius: 14 }}
-                          >
-                            Sign out
-                          </button>
-                        </div>
-                      ) : null}
-                    </div>
-                  ) : (
-                    <div>
-                      <h1
-                        className="font-display text-[1.65rem] font-semibold leading-tight tracking-tight"
-                        style={{ color: 'var(--color-ink)' }}
-                      >
-                        {gateMeta.title}
-                      </h1>
-                      <p
-                        className="mt-2.5 text-sm leading-relaxed"
-                        style={{ color: 'var(--color-muted)' }}
-                      >
-                        {gateMeta.description}
-                      </p>
-
-                      {error || privyError ? (
-                        <div
-                          className="mt-4 rounded-xl border px-3.5 py-2.5 text-sm"
-                          style={{
-                            borderColor: 'var(--color-paid)',
-                            color: 'var(--color-paid)',
-                            background: 'var(--color-paper)',
-                          }}
-                        >
-                          {error || privyError}
-                        </div>
-                      ) : null}
-
-                      <div className="mt-6 space-y-3">
-                        {privyConfigured ? (
-                          <button
-                            type="button"
-                            disabled={busy || !privyReady}
-                            onClick={() => connectPrivy(currentWorkspaceUrl)}
-                            className="coral-btn-ink flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left"
-                            style={{ minHeight: 62, borderRadius: 16 }}
-                          >
-                            <span className="flex min-w-0 items-center gap-3">
-                              <Mail className="h-5 w-5 shrink-0" />
-                              <span className="min-w-0 leading-snug">
-                                <span className="block text-sm font-medium">
-                                  Continue with Email or Google
-                                </span>
-                                <span className="mt-0.5 block text-xs opacity-75">
-                                  Instant Stellar wallet
-                                </span>
-                              </span>
-                            </span>
-                            <span className="shrink-0 whitespace-nowrap text-xs font-medium">
-                              {!privyReady ? 'Loading…' : 'Sign in'}
-                            </span>
-                          </button>
-                        ) : null}
-
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => void handleFreighter()}
-                          className={`${
-                            privyConfigured ? 'coral-btn-card' : 'coral-btn-ink'
-                          } flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left`}
-                          style={{ minHeight: 62, borderRadius: 16 }}
-                        >
-                          <span className="flex min-w-0 items-center gap-3">
-                            <ShieldCheck
-                              className="h-5 w-5 shrink-0"
-                              style={privyConfigured ? { color: 'var(--color-ink)' } : undefined}
-                            />
-                            <span className="min-w-0 leading-snug">
-                              <span
-                                className="block text-sm font-medium"
-                                style={privyConfigured ? { color: 'var(--color-ink)' } : undefined}
-                              >
-                                Freighter / Varial wallet
-                              </span>
-                              <span
-                                className={`mt-0.5 block text-xs ${privyConfigured ? '' : 'opacity-75'}`}
-                                style={
-                                  privyConfigured ? { color: 'var(--color-muted)' } : undefined
-                                }
-                              >
-                                Stellar browser extension
-                              </span>
-                            </span>
-                          </span>
-                          <span
-                            className="shrink-0 whitespace-nowrap text-xs font-medium"
-                            style={privyConfigured ? { color: 'var(--color-ink)' } : undefined}
-                          >
-                            {busy ? 'Connecting…' : 'Connect'}
-                          </span>
-                        </button>
-                      </div>
-
-                      <div
-                        className="mt-6 border-t pt-4 text-xs"
-                        style={{ borderColor: 'var(--color-rule)', color: 'var(--color-muted)' }}
-                      >
-                        <p>Non-custodial Stellar wallet · 0 XLM required to start.</p>
-                        {gateMeta.showGuestCheckoutPreview ? (
-                          <p className="mt-2">
-                            Customers pay without signing up.{' '}
-                            <Link
-                              href="/pay/kola-provisions"
-                              className="font-medium underline underline-offset-4"
-                              style={{ color: 'var(--color-ink)' }}
-                            >
-                              Preview guest checkout
-                            </Link>
-                          </p>
-                        ) : null}
-                      </div>
-                    </div>
-                  )}
-                </div>
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <span>Back to home</span>
+                </Link>
               </div>
-            </div>
-          </main>
+            )}
+          </div>
         </div>
       ) : (
         /* AUTHENTICATED BANKING WORKSPACE SHELL (/app, /ai, /shops) */

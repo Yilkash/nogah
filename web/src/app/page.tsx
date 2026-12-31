@@ -244,9 +244,20 @@ export default function HomePage() {
                   </button>
                 )}
 
-                <Link href="/ai" className="coral-btn-card" style={{ minHeight: 48, padding: '0 22px' }}>
-                  Try Ask Nogah
-                </Link>
+                {isSignedIn ? (
+                  <Link href="/ai" className="coral-btn-card" style={{ minHeight: 48, padding: '0 22px' }}>
+                    Try Ask Nogah
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConnectModalOpen(true, '/ai')}
+                    className="coral-btn-card"
+                    style={{ minHeight: 48, padding: '0 22px' }}
+                  >
+                    Try Ask Nogah
+                  </button>
+                )}
               </div>
 
               {/* Clean ruled key facts anchored quietly below actions */}
@@ -767,14 +778,26 @@ export default function HomePage() {
               </p>
             </div>
 
-            <Link
-              href="/app?tab=deposit"
-              className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 text-sm font-semibold underline underline-offset-4"
-              style={{ color: 'var(--color-ink)', textDecorationColor: 'var(--color-accent)' }}
-            >
-              <span>Open deposit workspace</span>
-              <ArrowRight className="h-4 w-4" />
-            </Link>
+            {isSignedIn ? (
+              <Link
+                href="/app?tab=deposit"
+                className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 text-sm font-semibold underline underline-offset-4"
+                style={{ color: 'var(--color-ink)', textDecorationColor: 'var(--color-accent)' }}
+              >
+                <span>Open deposit workspace</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConnectModalOpen(true, '/app?tab=deposit')}
+                className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 text-sm font-semibold underline underline-offset-4"
+                style={{ color: 'var(--color-ink)', textDecorationColor: 'var(--color-accent)' }}
+              >
+                <span>Open deposit workspace</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            )}
           </div>
 
           {/* Clean Left -> Right Directional Flow (Sources on left, Stellar Settlement & Payout on right) */}
@@ -796,23 +819,42 @@ export default function HomePage() {
                 </div>
 
                 <div className="mt-4 flex flex-wrap gap-2">
-                  {EXTERNAL_CHAINS.map((c) => (
-                    <Link
-                      key={c.id}
-                      href="/app?tab=deposit"
-                      className="inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-sm font-medium transition-colors hover:border-[#b7b2a8]"
-                      style={{
-                        background: 'var(--color-paper)',
-                        borderColor: 'var(--color-rule)',
-                        color: 'var(--color-ink)',
-                      }}
-                    >
-                      <span>{c.name}</span>
-                      <span className="fig text-xs" style={{ color: 'var(--color-muted)' }}>
-                        {c.token}
-                      </span>
-                    </Link>
-                  ))}
+                  {EXTERNAL_CHAINS.map((c) =>
+                    isSignedIn ? (
+                      <Link
+                        key={c.id}
+                        href="/app?tab=deposit"
+                        className="inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-sm font-medium transition-colors hover:border-[#b7b2a8]"
+                        style={{
+                          background: 'var(--color-paper)',
+                          borderColor: 'var(--color-rule)',
+                          color: 'var(--color-ink)',
+                        }}
+                      >
+                        <span>{c.name}</span>
+                        <span className="fig text-xs" style={{ color: 'var(--color-muted)' }}>
+                          {c.token}
+                        </span>
+                      </Link>
+                    ) : (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => setConnectModalOpen(true, '/app?tab=deposit')}
+                        className="inline-flex cursor-pointer items-center gap-2 rounded-full border px-3.5 py-2 text-sm font-medium transition-colors hover:border-[#b7b2a8]"
+                        style={{
+                          background: 'var(--color-paper)',
+                          borderColor: 'var(--color-rule)',
+                          color: 'var(--color-ink)',
+                        }}
+                      >
+                        <span>{c.name}</span>
+                        <span className="fig text-xs" style={{ color: 'var(--color-muted)' }}>
+                          {c.token}
+                        </span>
+                      </button>
+                    )
+                  )}
                 </div>
 
                 <p className="mt-3 text-xs leading-relaxed" style={{ color: 'var(--color-muted)' }}>
@@ -836,29 +878,50 @@ export default function HomePage() {
                 </div>
 
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                  {CORRIDORS.map((row) => (
-                    <Link
-                      key={row.code}
-                      href={`/app?tab=deposit&country=${encodeURIComponent(row.code)}&amount=${row.amount}`}
-                      className="rounded-xl border px-4 py-3 transition-colors hover:border-[#b7b2a8]"
-                      style={{
-                        background: 'var(--color-paper)',
-                        borderColor: 'var(--color-rule)',
-                      }}
-                    >
-                      <div className="flex items-baseline justify-between gap-2">
-                        <span className="text-sm font-semibold" style={{ color: 'var(--color-ink)' }}>
-                          {row.country} ({row.currency})
-                        </span>
-                        <span className="fig text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
-                          From {row.minLabel.replace(' equivalent', '')}
-                        </span>
-                      </div>
-                      <div className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
-                        {row.bank}
-                      </div>
-                    </Link>
-                  ))}
+                  {CORRIDORS.map((row) => {
+                    const corridorTarget = `/app?tab=deposit&country=${encodeURIComponent(row.code)}&amount=${row.amount}`;
+                    const cardInner = (
+                      <>
+                        <div className="flex items-baseline justify-between gap-2">
+                          <span className="text-sm font-semibold" style={{ color: 'var(--color-ink)' }}>
+                            {row.country} ({row.currency})
+                          </span>
+                          <span className="fig text-xs font-medium" style={{ color: 'var(--color-muted)' }}>
+                            From {row.minLabel.replace(' equivalent', '')}
+                          </span>
+                        </div>
+                        <div className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
+                          {row.bank}
+                        </div>
+                      </>
+                    );
+                    return isSignedIn ? (
+                      <Link
+                        key={row.code}
+                        href={corridorTarget}
+                        className="rounded-xl border px-4 py-3 transition-colors hover:border-[#b7b2a8]"
+                        style={{
+                          background: 'var(--color-paper)',
+                          borderColor: 'var(--color-rule)',
+                        }}
+                      >
+                        {cardInner}
+                      </Link>
+                    ) : (
+                      <button
+                        key={row.code}
+                        type="button"
+                        onClick={() => setConnectModalOpen(true, corridorTarget)}
+                        className="cursor-pointer rounded-xl border px-4 py-3 text-left transition-colors hover:border-[#b7b2a8]"
+                        style={{
+                          background: 'var(--color-paper)',
+                          borderColor: 'var(--color-rule)',
+                        }}
+                      >
+                        {cardInner}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </div>
@@ -1121,10 +1184,21 @@ export default function HomePage() {
               for Mainnet deployment.
             </p>
             <div className="mt-6 flex flex-wrap items-center gap-3">
-              <Link href="/ai" className="coral-btn-ink">
-                <span>Open Ask Nogah</span>
-                <ArrowRight className="h-4 w-4" />
-              </Link>
+              {isSignedIn ? (
+                <Link href="/ai" className="coral-btn-ink">
+                  <span>Open Ask Nogah</span>
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConnectModalOpen(true, '/ai')}
+                  className="coral-btn-ink"
+                >
+                  <span>Open Ask Nogah</span>
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              )}
               <a
                 href="/api/x402/supported"
                 target="_blank"
@@ -1226,9 +1300,19 @@ export default function HomePage() {
                 <span>Preview guest checkout</span>
                 <ArrowRight className="h-4 w-4" />
               </Link>
-              <Link href="/shops" className="coral-btn-card">
-                Open merchant studio
-              </Link>
+              {isSignedIn ? (
+                <Link href="/shops" className="coral-btn-card">
+                  Open merchant studio
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConnectModalOpen(true, '/shops')}
+                  className="coral-btn-card"
+                >
+                  Open merchant studio
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -1446,15 +1530,43 @@ export default function HomePage() {
             <span className="font-display font-semibold" style={{ color: 'var(--color-ink)' }}>
               Nogah
             </span>
-            <Link href="/app" className="hover:underline">
-              Wallet
-            </Link>
-            <Link href="/ai" className="hover:underline">
-              Ask Nogah
-            </Link>
-            <Link href="/shops" className="hover:underline">
-              Merchants
-            </Link>
+            {isSignedIn ? (
+              <>
+                <Link href="/app" className="hover:underline">
+                  Wallet
+                </Link>
+                <Link href="/ai" className="hover:underline">
+                  Ask Nogah
+                </Link>
+                <Link href="/shops" className="hover:underline">
+                  Merchants
+                </Link>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setConnectModalOpen(true, '/app')}
+                  className="cursor-pointer hover:underline"
+                >
+                  Wallet
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConnectModalOpen(true, '/ai')}
+                  className="cursor-pointer hover:underline"
+                >
+                  Ask Nogah
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConnectModalOpen(true, '/shops')}
+                  className="cursor-pointer hover:underline"
+                >
+                  Merchants
+                </button>
+              </>
+            )}
             <Link href="/proof" className="hover:underline">
               Proof ledger
             </Link>
